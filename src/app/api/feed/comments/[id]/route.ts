@@ -17,7 +17,11 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/feed/com
   const comment = (await PostComment.findById(id).lean()) as { _id: Types.ObjectId; post: Types.ObjectId; author: Types.ObjectId } | null;
   if (!comment) return NextResponse.json({ error: "Comment not found" }, { status: 404 });
   if (!viewer.isAdmin && String(comment.author) !== viewer.id) return NextResponse.json({ error: "Not your comment" }, { status: 403 });
-  const res = await PostComment.deleteOne({ _id: comment._id });
-  if (res.deletedCount) await Post.updateOne({ _id: comment.post, commentCount: { $gt: 0 } }, { $inc: { commentCount: -1 } });
-  return NextResponse.json({ ok: true });
+  // Removing a comment also removes the replies under it.
+  const res = await PostComment.deleteMany({ $or: [{ _id: comment._id }, { parent: comment._id }] });
+  if (res.deletedCount) {
+    await Post.updateOne({ _id: comment.post }, { $inc: { commentCount: -res.deletedCount } });
+    await Post.updateOne({ _id: comment.post, commentCount: { $lt: 0 } }, { $set: { commentCount: 0 } });
+  }
+  return NextResponse.json({ ok: true, removed: res.deletedCount });
 }

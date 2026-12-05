@@ -218,13 +218,13 @@ export async function assistantAccount() {
   return botAccount(ASSISTANT);
 }
 
-// Replies to a comment that mentions @assistant (called right after the comment is saved).
-export async function replyToMention(postId: Types.ObjectId | string, commentText: string, postText: string) {
+// Replies under a comment that mentions @assistant (called right after the comment is saved).
+export async function replyToMention(postId: Types.ObjectId | string, commentText: string, postText: string, threadId?: Types.ObjectId) {
   await connectDB();
   const account = await assistantAccount();
   const text = await draftAnswer(commentText.replace(/@assistant\b/gi, "").trim(), postText);
   if (!text) return;
-  await PostComment.create({ post: postId, author: account._id, text: text.slice(0, 500) });
+  await PostComment.create({ post: postId, author: account._id, text: text.slice(0, 500), ...(threadId ? { parent: threadId } : {}) });
   await Post.updateOne({ _id: postId }, { $inc: { commentCount: 1 } });
 }
 

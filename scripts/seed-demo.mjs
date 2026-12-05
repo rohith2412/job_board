@@ -174,7 +174,8 @@ for (let i = 0; i < postIds.length; i++) {
     await db.collection("postlikes").insertMany([...likers].map((u) => ({ post: postIds[i], user: new mongoose.Types.ObjectId(u), createdAt: posts[i].createdAt })));
   }
   const comments = Array.from({ length: skewed(12) }, () => {
-    const at = new Date(posts[i].createdAt.getTime() + int(5, 2880) * 60_000);
+    // Replies land after the post but never in the future.
+    const at = new Date(Math.min(posts[i].createdAt.getTime() + int(5, 2880) * 60_000, Date.now() - int(1, 120) * 60_000));
     return { post: postIds[i], author: pick(userIds), text: pick(commentPool), createdAt: at, updatedAt: at };
   });
   if (comments.length) await db.collection("postcomments").insertMany(comments);

@@ -61,7 +61,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
 
   async function remove() {
     setMenu(false);
-    if (!confirm("Delete this post? This can't be undone.")) return;
+    if (!confirm(post.mine ? "Delete this post? This can't be undone." : "Remove this post as admin? This can't be undone.")) return;
     setDeleting(true);
     const res = await fetch(`/api/feed/posts/${post.id}`, { method: "DELETE" });
     if (res.ok) onDeleted?.(post.id);
@@ -108,7 +108,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
                     </button>
                     {post.canDelete && (
                       <button onClick={remove} className="block w-full rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50 cursor-pointer dark:text-red-400 dark:hover:bg-red-950/40">
-                        Delete post
+                        {post.mine ? "Delete post" : "Remove post (admin)"}
                       </button>
                     )}
                   </div>

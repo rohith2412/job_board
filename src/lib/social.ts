@@ -53,6 +53,7 @@ export type PublicPost = {
   likedByMe: boolean;
   createdAt: string;
   canDelete: boolean;
+  mine: boolean;
   job: { slug: string; title: string; company: string; location: string; salary: string; logo: string } | null;
 };
 
@@ -109,6 +110,7 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
       likedByMe: likedSet.has(String(p._id)),
       createdAt: p.createdAt.toISOString(),
       canDelete: Boolean(viewer && (viewer.isAdmin || viewer.id === String(p.author))),
+      mine: Boolean(viewer && viewer.id === String(p.author)),
       job: p.jobSlug ? jobOf.get(p.jobSlug) ?? null : null,
     }));
 }
