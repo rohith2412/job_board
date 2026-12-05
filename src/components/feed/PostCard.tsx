@@ -11,6 +11,7 @@ import PhotoGrid from "./PhotoGrid";
 import RichText from "./RichText";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
+import { topicOf } from "@/lib/topics";
 
 type Props = {
   post: PublicPost;
@@ -27,6 +28,8 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   const [menu, setMenu] = useState(false);
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [saved, setSaved] = useState(post.savedByMe);
+  const topic = topicOf(post.topic);
   const postUrl = `/feed/post/${post.id}`;
 
   async function toggleLike() {
@@ -43,6 +46,18 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
     } catch {
       setLiked(!next);
       setLikes((n) => Math.max(0, n + (next ? -1 : 1)));
+    }
+  }
+
+  async function toggleSave() {
+    if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent(postUrl)}`);
+    setSaved((s) => !s);
+    try {
+      const res = await fetch(`/api/feed/posts/${post.id}/save`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      setSaved((await res.json()).saved);
+    } catch {
+      setSaved((s) => !s);
     }
   }
 
@@ -117,6 +132,17 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             </div>
           </div>
 
+          {topic && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(`/feed?topic=${topic.value}`);
+              }}
+              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold cursor-pointer ${topic.className}`}
+            >
+              {topic.label}
+            </button>
+          )}
           {post.text && <RichText text={post.text} className="mt-1 text-[15px] leading-relaxed text-gray-800 dark:text-zinc-200" />}
           <PhotoGrid images={post.images} />
 
@@ -142,7 +168,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             </Link>
           )}
 
-          <div className="mt-2.5 -ml-2 flex items-center gap-1 text-sm text-gray-500 dark:text-zinc-400" onClick={(e) => e.stopPropagation()}>
+          <div className="mt-2.5 -ml-2 flex max-w-md items-center justify-between text-sm text-gray-500 dark:text-zinc-400" onClick={(e) => e.stopPropagation()}>
             <button
               onClick={toggleLike}
               aria-pressed={liked}
@@ -166,6 +192,16 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
               </svg>
               <span className="tabular-nums">{post.commentCount || ""}</span>
             </Link>
+            <button
+              onClick={toggleSave}
+              aria-pressed={saved}
+              aria-label={saved ? "Remove from saved" : "Save post"}
+              className={`flex items-center rounded-full px-2 py-1.5 transition-colors cursor-pointer ${saved ? "text-green-600 dark:text-green-400" : "hover:bg-green-50 hover:text-green-700 dark:hover:bg-green-500/10 dark:hover:text-green-400"}`}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
+              </svg>
+            </button>
             <button
               onClick={share}
               aria-label="Share"

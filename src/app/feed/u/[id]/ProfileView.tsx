@@ -57,7 +57,7 @@ export default function ProfileView({ id }: { id: string }) {
   const joined = profile ? new Date(profile.user.joinedAt).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "";
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-2xl border-x border-gray-100 dark:border-zinc-800">
+    <main className="min-h-screen w-full">
       <FeedHeader title={profile?.user.name ?? "Profile"} back />
       {missing && <p className="px-6 py-16 text-center text-sm text-gray-500 dark:text-zinc-400">This profile doesn&apos;t exist.</p>}
       {!profile && !missing && (
@@ -107,7 +107,7 @@ export default function ProfileView({ id }: { id: string }) {
             </div>
           </section>
           <FeedList
-            author={id}
+            query={{ author: id, sort: "new" }}
             signedIn={Boolean(session?.user)}
             empty={<p className="text-sm text-gray-500 dark:text-zinc-400">{profile.isMe ? "You haven't posted yet." : "No posts yet."}</p>}
           />

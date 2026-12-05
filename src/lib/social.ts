@@ -10,10 +10,20 @@ import { SavedJob } from "@/models/SavedJob";
 import { CompanyLogo } from "@/models/CompanyLogo";
 import { resolveImage } from "@/lib/avatars";
 import { Company } from "@/models/Company";
+import { Bookmark } from "@/models/Bookmark";
 
 export const ADMIN_EMAIL = "rohithra75@gmail.com";
 export const REBLET_ACCOUNT_EMAIL = "team@reblet.com";
 export const PAGE_SIZE = 15;
+
+// Accounts that aren't real people: Reblet's own, the AI accounts, and demo sample accounts.
+export const BOT_EMAIL = /@(([a-z0-9-]+\.)*reblet\.com|demo\.reblet\.invalid)$/i;
+export function botKind(email: string): "official" | "ai" | "demo" | null {
+  if (email === REBLET_ACCOUNT_EMAIL) return "official";
+  if (email.endsWith("@ai.reblet.com")) return "ai";
+  if (email.endsWith("@demo.reblet.invalid")) return "demo";
+  return BOT_EMAIL.test(email) ? "official" : null;
+}
 export const DAILY_POST_LIMIT = 30;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -51,6 +61,8 @@ export type PublicPost = {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  savedByMe: boolean;
+  topic: string | null;
   createdAt: string;
   canDelete: boolean;
   mine: boolean;
@@ -63,6 +75,7 @@ type PostDoc = {
   text: string;
   images: PostImage[];
   jobSlug?: string;
+  topic?: string;
   likeCount: number;
   commentCount: number;
   createdAt: Date;
@@ -73,7 +86,7 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
   if (!posts.length) return [];
   const authorIds = [...new Set(posts.map((p) => String(p.author)))];
   const slugs = [...new Set(posts.map((p) => p.jobSlug).filter((s): s is string => Boolean(s)))];
-  const [authors, liked, jobs] = await Promise.all([
+  const [authors, liked, jobs, saved] = await Promise.all([
     User.find({ _id: { $in: authorIds } }).select("name image bio email").lean() as unknown as Promise<
       { _id: Types.ObjectId; name: string; image?: string; bio?: string; email: string }[]
     >,
@@ -85,7 +98,11 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
           { slug: string; title: string; company: string; location: string; salary: string }[]
         >)
       : Promise.resolve([]),
+    viewer
+      ? (Bookmark.find({ user: viewer.id, post: { $in: posts.map((p) => p._id) } }).select("post").lean() as unknown as Promise<{ post: Types.ObjectId }[]>)
+      : Promise.resolve([]),
   ]);
+  const savedSet = new Set(saved.map((s) => String(s.post)));
   const companies = [...new Set(jobs.map((j) => j.company))];
   const [feedLogos, employerLogos] = companies.length
     ? await Promise.all([
@@ -108,6 +125,8 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
       likeCount: p.likeCount,
       commentCount: p.commentCount,
       likedByMe: likedSet.has(String(p._id)),
+      savedByMe: savedSet.has(String(p._id)),
+      topic: p.topic ?? null,
       createdAt: p.createdAt.toISOString(),
       canDelete: Boolean(viewer && (viewer.isAdmin || viewer.id === String(p.author))),
       mine: Boolean(viewer && viewer.id === String(p.author)),

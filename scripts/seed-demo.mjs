@@ -147,9 +147,23 @@ console.log(`  users: ${userIds.length}`);
 const postTexts = await writePosts(Math.min(450, Math.round(USERS * 0.45)));
 const commentPool = await writeComments(400);
 
+// Topic tag from the post's wording, like a student picking a flair.
+function guessTopic(text) {
+  const t = text.toLowerCase();
+  if (/\boffer\b|got the job|accepted|signed/.test(t)) return "offer";
+  if (/\boa\b|online assessment|hackerrank|codesignal|coding assessment/.test(t)) return "oa";
+  if (/reject|rejection|didn'?t make it|turned down/.test(t)) return "rejection";
+  if (/resume|cv\b|linkedin profile/.test(t)) return "resume";
+  if (/interview|onsite|final round|recruiter call/.test(t)) return "interview";
+  if (/\?/.test(t)) return "question";
+  if (/shipped|milestone|finally|solved|landed|proud/.test(t)) return "win";
+  return null;
+}
+
 const posts = postTexts.map((text) => {
   const at = daysAgo(Math.pow(rand(), 1.6) * 30);
-  return { author: pick(userIds), text, images: [], likeCount: 0, commentCount: 0, createdAt: at, updatedAt: at };
+  const topic = guessTopic(text);
+  return { author: pick(userIds), text, images: [], ...(topic ? { topic } : {}), likeCount: 0, commentCount: 0, createdAt: at, updatedAt: at };
 });
 const postIds = Object.values((await db.collection("posts").insertMany(posts)).insertedIds);
 

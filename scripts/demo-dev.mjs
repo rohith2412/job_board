@@ -1,4 +1,4 @@
-// Starts `next dev` against the demo database with a "Demo data" banner, on port 3002.
+// Starts `next dev` against the demo database with a "Demo data" banner, on port 3000 (where Google sign-in returns).
 // The live site and live database are untouched.
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
@@ -14,4 +14,4 @@ const uri = new URL(env.MONGODB_URI);
 uri.pathname = "/job_board_demo";
 env.MONGODB_URI = uri.toString();
 env.NEXT_PUBLIC_DEMO_MODE = "1";
-spawn("npx", ["next", "dev", "-p", "3002"], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));
+spawn("npx", ["next", "dev", "-p", "3000"], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));

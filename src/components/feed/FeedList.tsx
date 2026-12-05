@@ -5,15 +5,16 @@ import type { PublicPost } from "@/lib/social";
 import PostCard from "./PostCard";
 
 type Props = {
-  tab?: "for-you" | "following";
-  author?: string;
+  // Filters for /api/feed: sort, tab, topic, q, author.
+  query: Record<string, string | undefined>;
   signedIn: boolean;
   fresh?: PublicPost[];
   empty: React.ReactNode;
 };
 
 // Loads pages of posts as the reader scrolls. Posts the viewer just made are passed in as `fresh`.
-export default function FeedList({ tab = "for-you", author, signedIn, fresh = [], empty }: Props) {
+export default function FeedList({ query, signedIn, fresh = [], empty }: Props) {
+  const qs = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => Boolean(e[1]))).toString();
   const [posts, setPosts] = useState<PublicPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -28,9 +29,8 @@ export default function FeedList({ tab = "for-you", author, signedIn, fresh = []
       if (inFlight.current) return;
       inFlight.current = true;
       setLoading(true);
-      const qs = new URLSearchParams({ tab, ...(author ? { author } : {}), ...(from ? { cursor: from } : {}) });
       try {
-        const res = await fetch(`/api/feed?${qs}`, { cache: "no-store" });
+        const res = await fetch(`/api/feed?${qs}${from ? `&cursor=${from}` : ""}`, { cache: "no-store" });
         if (!res.ok) throw new Error();
         const data = await res.json();
         setPosts((prev) => (from ? [...prev, ...data.posts] : data.posts));
@@ -43,12 +43,11 @@ export default function FeedList({ tab = "for-you", author, signedIn, fresh = []
       setLoading(false);
       inFlight.current = false;
     },
-    [tab, author]
+    [qs]
   );
 
   useEffect(() => {
     let cancelled = false;
-    const qs = new URLSearchParams({ tab, ...(author ? { author } : {}) });
     fetch(`/api/feed?${qs}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data) => {
@@ -62,7 +61,7 @@ export default function FeedList({ tab = "for-you", author, signedIn, fresh = []
     return () => {
       cancelled = true;
     };
-  }, [tab, author]);
+  }, [qs]);
 
   useEffect(() => {
     const el = sentinel.current;

@@ -17,6 +17,8 @@ type Comment = {
   createdAt: string;
   canDelete: boolean;
   mine: boolean;
+  likeCount: number;
+  likedByMe: boolean;
 };
 
 type Viewer = { name: string; image: string } | null;
@@ -131,6 +133,26 @@ function CommentRow({
   onRemove: () => void;
 }) {
   const now = useNow();
+  const [liked, setLiked] = useState(c.likedByMe);
+  const [likes, setLikes] = useState(c.likeCount);
+
+  async function toggleLike() {
+    if (!canReply) return;
+    const next = !liked;
+    setLiked(next);
+    setLikes((n) => Math.max(0, n + (next ? 1 : -1)));
+    try {
+      const res = await fetch(`/api/feed/comments/${c.id}/like`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setLiked(data.liked);
+      setLikes(data.likeCount);
+    } catch {
+      setLiked(!next);
+      setLikes((n) => Math.max(0, n + (next ? -1 : 1)));
+    }
+  }
+
   return (
     <div className="flex gap-3">
       <Link href={`/feed/u/${c.author.id}`} className="shrink-0">
@@ -144,6 +166,18 @@ function CommentRow({
         </div>
         <RichText text={c.text} className="mt-0.5 text-[15px] text-gray-800 dark:text-zinc-200" />
         <div className="mt-1 flex items-center gap-4 text-xs font-medium text-gray-400 dark:text-zinc-500">
+          <button
+            onClick={toggleLike}
+            disabled={!canReply}
+            aria-pressed={liked}
+            aria-label={liked ? "Unlike comment" : "Like comment"}
+            className={`flex items-center gap-1 cursor-pointer disabled:cursor-default ${liked ? "text-pink-600 dark:text-pink-400" : "hover:text-pink-600 dark:hover:text-pink-400"}`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" />
+            </svg>
+            {likes > 0 && <span className="tabular-nums">{likes}</span>}
+          </button>
           {canReply && (
             <button onClick={onReply} className="hover:text-green-700 cursor-pointer dark:hover:text-green-400">
               Reply

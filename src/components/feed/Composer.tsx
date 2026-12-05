@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PublicPost } from "@/lib/social";
 import Avatar from "./Avatar";
+import { TOPICS } from "@/lib/topics";
 
 const MAX_PHOTOS = 4;
 const MAX_CHARS = 2000;
@@ -31,10 +32,21 @@ async function shrink(file: File): Promise<File> {
   }
 }
 
-export default function Composer({ name, image, onPosted }: { name: string; image: string; onPosted: (post: PublicPost) => void }) {
+export default function Composer({
+  name,
+  image,
+  onPosted,
+  defaultTopic,
+}: {
+  name: string;
+  image: string;
+  onPosted: (post: PublicPost) => void;
+  defaultTopic?: string;
+}) {
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [topic, setTopic] = useState<string | null>(defaultTopic ?? null);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -69,6 +81,7 @@ export default function Composer({ name, image, onPosted }: { name: string; imag
     try {
       const form = new FormData();
       form.set("text", text);
+      if (topic) form.set("topic", topic);
       let total = 0;
       for (const p of photos) {
         const small = await shrink(p.file);
@@ -99,6 +112,7 @@ export default function Composer({ name, image, onPosted }: { name: string; imag
         <Avatar name={name} image={image} />
         <div className="min-w-0 flex-1">
           <textarea
+            id="composer"
             ref={area}
             value={text}
             onChange={(e) => {
@@ -137,6 +151,22 @@ export default function Composer({ name, image, onPosted }: { name: string; imag
               ))}
             </div>
           )}
+          <div className="no-scrollbar -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1" role="radiogroup" aria-label="Topic">
+            {TOPICS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                role="radio"
+                aria-checked={topic === t.value}
+                onClick={() => setTopic(topic === t.value ? null : t.value)}
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  topic === t.value ? t.className + " ring-2 ring-current" : "border border-gray-200 text-gray-500 hover:text-gray-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-white"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="mt-2 flex items-center justify-between gap-3 border-t border-gray-100 pt-2.5 dark:border-zinc-800">
             <div className="flex items-center gap-1">

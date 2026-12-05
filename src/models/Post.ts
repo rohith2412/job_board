@@ -1,4 +1,5 @@
 import mongoose, { Schema, models, type Types } from "mongoose";
+import { TOPICS } from "@/lib/topics";
 
 export const POST_TEXT_MAX = 2000;
 export const POST_IMAGES_MAX = 4;
@@ -11,6 +12,7 @@ export interface IPost {
   text: string;
   images: PostImage[];
   jobSlug?: string;
+  topic?: string;
   likeCount: number;
   commentCount: number;
   createdAt: Date;
@@ -29,6 +31,7 @@ const PostSchema = new Schema<IPost>(
       },
     ],
     jobSlug: { type: String },
+    topic: { type: String, enum: TOPICS.map((t) => t.value) },
     likeCount: { type: Number, default: 0 },
     commentCount: { type: Number, default: 0 },
   },

@@ -30,7 +30,7 @@ export default function PostView({ id }: { id: string }) {
   const viewer = session?.user ? { name: session.user.name ?? "You", image: session.user.image ?? "" } : null;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-2xl border-x border-gray-100 dark:border-zinc-800">
+    <main className="min-h-screen w-full">
       <FeedHeader title="Post" back />
       {state === "loading" && (
         <div className="flex justify-center py-16">

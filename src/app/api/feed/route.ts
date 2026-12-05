@@ -1,38 +1,77 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, Types, type PipelineStage } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
-import { cursorFilter, encodeCursor, getViewer, PAGE_SIZE, serializePosts } from "@/lib/social";
+import { getViewer, PAGE_SIZE, serializePosts } from "@/lib/social";
+import { isTopic } from "@/lib/topics";
 import { Post } from "@/models/Post";
 import { Follow } from "@/models/Follow";
+import { Bookmark } from "@/models/Bookmark";
 
-// A page of posts, newest first: everyone ("for-you"), people the viewer follows ("following"), or one author.
+type Sort = "hot" | "new" | "top";
+
+// A page of posts.
+//   sort:   hot (likes and comments, cooling with age), new, top (most engagement this week)
+//   tab:    following | saved   author: one user's posts   topic: a post topic   q: text search
+//   cursor: the page number to load (from nextCursor)
 export async function GET(req: NextRequest) {
   await connection();
   const params = req.nextUrl.searchParams;
-  const tab = params.get("tab") === "following" ? "following" : "for-you";
+  const sort: Sort = (["hot", "new", "top"] as const).find((s) => s === params.get("sort")) ?? "new";
+  const tab = params.get("tab");
   const author = params.get("author");
+  const topic = params.get("topic");
+  const q = params.get("q")?.trim().slice(0, 80);
+  const page = Math.max(0, Number(params.get("cursor")) || 0);
   const viewer = await getViewer();
   await connectDB();
 
-  let scope: Record<string, unknown> = {};
+  const match: Record<string, unknown> = {};
   if (author) {
     if (!isValidObjectId(author)) return NextResponse.json({ posts: [], nextCursor: null });
-    scope = { author };
-  } else if (tab === "following") {
+    // Aggregations don't cast strings to ObjectIds, so ids are converted here.
+    match.author = new Types.ObjectId(author);
+  } else if (tab === "following" || tab === "saved") {
     if (!viewer) return NextResponse.json({ posts: [], nextCursor: null, signedOut: true });
-    const follows = (await Follow.find({ follower: viewer.id }).select("following").lean()) as unknown as { following: unknown }[];
-    scope = { author: { $in: [viewer.id, ...follows.map((f) => f.following)] } };
+    if (tab === "following") {
+      const follows = (await Follow.find({ follower: viewer.id }).select("following").lean()) as unknown as { following: Types.ObjectId }[];
+      match.author = { $in: [new Types.ObjectId(viewer.id), ...follows.map((f) => f.following)] };
+    } else {
+      const saved = (await Bookmark.find({ user: viewer.id }).sort({ createdAt: -1 }).limit(500).select("post").lean()) as unknown as { post: Types.ObjectId }[];
+      match._id = { $in: saved.map((s) => s.post) };
+    }
   }
+  if (isTopic(topic)) match.topic = topic;
+  if (q) match.text = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+  if (sort === "top") match.createdAt = { $gte: new Date(Date.now() - 7 * 86_400_000) };
 
-  const docs = await Post.find({ ...scope, ...cursorFilter(params.get("cursor")) })
-    .sort({ createdAt: -1, _id: -1 })
-    .limit(PAGE_SIZE + 1)
-    .lean();
-  const page = docs.slice(0, PAGE_SIZE);
-  const posts = await serializePosts(page as never, viewer);
+  const now = Date.now();
+  const pipeline: PipelineStage[] = [{ $match: match }];
+  if (sort === "hot") {
+    pipeline.push(
+      {
+        $addFields: {
+          _score: {
+            $divide: [
+              { $add: [1, "$likeCount", { $multiply: [2, "$commentCount"] }] },
+              { $pow: [{ $add: [2, { $divide: [{ $subtract: [new Date(now), "$createdAt"] }, 3_600_000] }] }, 1.4] },
+            ],
+          },
+        },
+      },
+      { $sort: { _score: -1, _id: -1 } }
+    );
+  } else if (sort === "top") {
+    pipeline.push({ $addFields: { _score: { $add: ["$likeCount", { $multiply: [2, "$commentCount"] }] } } }, { $sort: { _score: -1, _id: -1 } });
+  } else {
+    pipeline.push({ $sort: { createdAt: -1, _id: -1 } });
+  }
+  pipeline.push({ $skip: page * PAGE_SIZE }, { $limit: PAGE_SIZE + 1 });
+
+  const docs = await Post.aggregate(pipeline);
+  const posts = await serializePosts(docs.slice(0, PAGE_SIZE) as never, viewer);
   return NextResponse.json(
-    { posts, nextCursor: docs.length > PAGE_SIZE ? encodeCursor(page.at(-1) as never) : null },
+    { posts, nextCursor: docs.length > PAGE_SIZE ? String(page + 1) : null },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
