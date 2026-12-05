@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
+import { REBLET_ACCOUNT_EMAIL } from "@/lib/social";
 
 export async function POST(req: NextRequest) {
   const { name, email, password } = await req.json();
@@ -20,29 +21,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const normalized = String(email).trim().toLowerCase();
+  if (normalized === REBLET_ACCOUNT_EMAIL || normalized.endsWith("@reblet.com")) {
+    return NextResponse.json({ error: "This email can't be used to sign up" }, { status: 403 });
+  }
+
   await connectDB();
 
-  const hashed = await bcrypt.hash(password, 12);
-
-  const existing = await User.findOne({ email });
-  if (existing) {
-    if (existing.password) {
-      return NextResponse.json(
-        { error: "An account with this email already exists" },
-        { status: 409 }
-      );
-    }
-    existing.password = hashed;
-    if (name) existing.name = name;
-    await existing.save();
-  } else {
-    await User.create({
-      name,
-      email,
-      password: hashed,
-      image: "",
-    });
+  // Never attach a password to an account that already exists: without proof of owning the inbox,
+  // that would let anyone take over a Google-created account by signing up with its email.
+  if (await User.exists({ email })) {
+    return NextResponse.json(
+      { error: "An account with this email already exists. Sign in with Google or your password instead." },
+      { status: 409 }
+    );
   }
+
+  const hashed = await bcrypt.hash(password, 12);
+  await User.create({
+    name,
+    email,
+    password: hashed,
+    image: "",
+  });
 
   return NextResponse.json({ success: true });
 }
