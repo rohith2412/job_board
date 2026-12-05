@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import NotificationBell from "@/components/NotificationBell";
+import { FEED_ENABLED } from "@/lib/features";
 
 function NavbarContent() {
   const { data: session, status } = useSession();
@@ -26,7 +27,7 @@ function NavbarContent() {
             <div className="w-8 h-8 rounded-full bg-gray-100 animate-pulse dark:bg-white/10" />
           ) : session?.user ? (
             <>
-            <NotificationBell />
+            {FEED_ENABLED && <NotificationBell />}
             <Link href="/profile">
               {session.user.image ? (
                 <img

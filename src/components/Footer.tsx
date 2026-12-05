@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEED_ENABLED } from "@/lib/features";
 
 export default function Footer() {
   return (
@@ -16,7 +17,7 @@ export default function Footer() {
 
           <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-500">
             <Link href="/jobs" className="hover:text-gray-800 transition-colors dark:hover:text-white">Jobs</Link>
-            <Link href="/feed" className="hover:text-gray-800 transition-colors dark:hover:text-white">Feed</Link>
+            {FEED_ENABLED && <Link href="/feed" className="hover:text-gray-800 transition-colors dark:hover:text-white">Feed</Link>}
             <Link href="/companies" className="hover:text-gray-800 transition-colors">Companies</Link>
             <Link href="/about" className="hover:text-gray-800 transition-colors">About</Link>
             <Link href="/contact" className="hover:text-gray-800 transition-colors">Contact</Link>

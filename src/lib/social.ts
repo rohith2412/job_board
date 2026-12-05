@@ -9,6 +9,7 @@ import { PostLike } from "@/models/PostLike";
 import { SavedJob } from "@/models/SavedJob";
 import { CompanyLogo } from "@/models/CompanyLogo";
 import { resolveImage } from "@/lib/avatars";
+import { FEED_ENABLED } from "@/lib/features";
 import { Company } from "@/models/Company";
 import { Bookmark } from "@/models/Bookmark";
 
@@ -190,6 +191,7 @@ export async function getRebletAccount() {
 
 // Shares a newly added job in the feed from Reblet's account, once per job.
 export async function shareJobInFeed(job: { slug: string; title: string; company: string }) {
+  if (!FEED_ENABLED) return;
   await connectDB();
   if (await Post.exists({ jobSlug: job.slug })) return;
   const account = await getRebletAccount();

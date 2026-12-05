@@ -6,6 +6,7 @@ import { Post } from "@/models/Post";
 import { PostComment } from "@/models/PostComment";
 import { SavedJob } from "@/models/SavedJob";
 import { notify } from "@/lib/notify";
+import { FEED_ENABLED } from "@/lib/features";
 import { getRebletAccount } from "@/lib/social";
 
 // AI accounts that keep the feed useful. Every one is shown with an "AI" badge, never posing as a student,
@@ -260,6 +261,7 @@ async function weeklyRoundup() {
 
 // Posts each bot's daily post once its hour has passed, at most once per Toronto day. Safe to call hourly.
 export async function runContentBots(at = new Date()) {
+  if (!FEED_ENABLED) return { posted: [], paused: true };
   await connectDB();
   const { day, hour, weekday } = torontoParts(at);
   const dayStart = new Date(`${day}T00:00:00-05:00`);
@@ -345,6 +347,7 @@ export async function replyToMention(postId: Types.ObjectId | string, commentTex
 
 // Answers question posts from students that got no reply within two hours. Safe to call hourly.
 export async function answerUnansweredQuestions(limit = 8) {
+  if (!FEED_ENABLED) return { answered: 0, paused: true };
   await connectDB();
   const account = await assistantAccount();
   const aiAuthors = (await User.find({ email: { $regex: `@${AI_EMAIL_DOMAIN.replace(/\./g, "\\.")}$` } }).select("_id").lean()) as unknown as { _id: Types.ObjectId }[];
