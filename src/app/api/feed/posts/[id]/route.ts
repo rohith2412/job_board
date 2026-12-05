@@ -5,6 +5,8 @@ import { findPost, getViewer, serializePosts } from "@/lib/social";
 import { Post } from "@/models/Post";
 import { PostLike } from "@/models/PostLike";
 import { PostComment } from "@/models/PostComment";
+import { CommentLike } from "@/models/CommentLike";
+import { Notification } from "@/models/Notification";
 
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/posts/[id]">) {
   await connection();
@@ -26,7 +28,14 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/feed/pos
   if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
   if (!viewer.isAdmin && String(post.author) !== viewer.id) return NextResponse.json({ error: "Not your post" }, { status: 403 });
 
-  await Promise.all([Post.deleteOne({ _id: post._id }), PostLike.deleteMany({ post: post._id }), PostComment.deleteMany({ post: post._id })]);
+  const commentIds = await PostComment.distinct("_id", { post: post._id });
+  await Promise.all([
+    Post.deleteOne({ _id: post._id }),
+    PostLike.deleteMany({ post: post._id }),
+    PostComment.deleteMany({ post: post._id }),
+    CommentLike.deleteMany({ comment: { $in: commentIds } }),
+    Notification.deleteMany({ post: post._id }),
+  ]);
   for (const image of post.images) {
     const key = r2KeyFromUrl(image.url);
     if (key) await deleteFromR2(key).catch(() => {});

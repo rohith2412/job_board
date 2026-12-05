@@ -5,6 +5,7 @@ import { User } from "@/models/User";
 import { Post } from "@/models/Post";
 import { PostComment } from "@/models/PostComment";
 import { SavedJob } from "@/models/SavedJob";
+import { notify } from "@/lib/notify";
 import { getRebletAccount } from "@/lib/social";
 
 // AI accounts that keep the feed useful. Every one is shown with an "AI" badge, never posing as a student,
@@ -219,13 +220,14 @@ export async function assistantAccount() {
 }
 
 // Replies under a comment that mentions @assistant (called right after the comment is saved).
-export async function replyToMention(postId: Types.ObjectId | string, commentText: string, postText: string, threadId?: Types.ObjectId) {
+export async function replyToMention(postId: Types.ObjectId | string, commentText: string, postText: string, threadId?: Types.ObjectId, askerId?: string) {
   await connectDB();
   const account = await assistantAccount();
   const text = await draftAnswer(commentText.replace(/@assistant\b/gi, "").trim(), postText);
   if (!text) return;
-  await PostComment.create({ post: postId, author: account._id, text: text.slice(0, 500), ...(threadId ? { parent: threadId } : {}) });
+  const reply = await PostComment.create({ post: postId, author: account._id, text: text.slice(0, 500), ...(threadId ? { parent: threadId } : {}) });
   await Post.updateOne({ _id: postId }, { $inc: { commentCount: 1 } });
+  if (askerId) await notify({ user: askerId, actor: account._id, type: "reply", post: postId, comment: reply._id });
 }
 
 // Answers question posts from students that got no reply within two hours. Safe to call hourly.
@@ -242,16 +244,17 @@ export async function answerUnansweredQuestions(limit = 8) {
   })
     .sort({ createdAt: -1 })
     .limit(limit)
-    .select("text")
-    .lean()) as unknown as { _id: Types.ObjectId; text: string }[];
+    .select("text author")
+    .lean()) as unknown as { _id: Types.ObjectId; text: string; author: Types.ObjectId }[];
 
   let answered = 0;
   for (const post of posts) {
     if (await PostComment.exists({ post: post._id, author: account._id })) continue;
     const text = await draftAnswer(post.text);
     if (!text) continue;
-    await PostComment.create({ post: post._id, author: account._id, text: text.slice(0, 500) });
+    const reply = await PostComment.create({ post: post._id, author: account._id, text: text.slice(0, 500) });
     await Post.updateOne({ _id: post._id }, { $inc: { commentCount: 1 } });
+    await notify({ user: post.author, actor: account._id, type: "comment", post: post._id, comment: reply._id });
     answered++;
   }
   return { answered };

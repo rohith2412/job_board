@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { findPost, getViewer } from "@/lib/social";
 import { Post } from "@/models/Post";
 import { PostLike } from "@/models/PostLike";
+import { notify, unnotify } from "@/lib/notify";
 
 // Toggles the viewer's like. The unique (post, user) index makes double taps safe.
 export async function POST(_req: NextRequest, ctx: RouteContext<"/api/feed/posts/[id]/like">) {
@@ -28,5 +29,8 @@ export async function POST(_req: NextRequest, ctx: RouteContext<"/api/feed/posts
     { $inc: { likeCount: liked ? 1 : -1 } },
     { returnDocument: "after", projection: { likeCount: 1 } }
   ).lean()) as { likeCount: number } | null;
+  const event = { user: post.author, actor: viewer.id, type: "like_post" as const, post: post._id };
+  if (liked) await notify(event);
+  else await unnotify(event);
   return NextResponse.json({ liked, likeCount: Math.max(0, updated?.likeCount ?? 0) });
 }

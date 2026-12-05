@@ -8,6 +8,7 @@ export interface IPostComment {
   // Set on replies; replies are one level deep (a reply to a reply attaches to the same top comment).
   parent?: Types.ObjectId;
   text: string;
+  likeCount: number;
   createdAt: Date;
 }
 
@@ -17,6 +18,7 @@ const PostCommentSchema = new Schema<IPostComment>(
     author: { type: Schema.Types.ObjectId, ref: "User", required: true },
     parent: { type: Schema.Types.ObjectId, ref: "PostComment" },
     text: { type: String, required: true, maxlength: COMMENT_TEXT_MAX },
+    likeCount: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
