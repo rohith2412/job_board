@@ -4,7 +4,7 @@ import { useSession, signIn, signOut } from "next-auth/react";
 import { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AVATARS } from "@/lib/avatars";
+import { AVATARS, avatarNumber, avatarToken, resolveImage } from "@/lib/avatars";
 import ThemePicker from "@/components/ThemePicker";
 import FeaturedProfileLink from "@/components/FeaturedProfileLink";
 
@@ -179,7 +179,7 @@ function ProfileContent() {
                 <div className="relative group">
                   {imageValue ? (
                     <img
-                      src={imageValue}
+                      src={resolveImage(imageValue)}
                       alt="Preview"
                       className="w-20 h-20 rounded-full object-cover"
                       referrerPolicy="no-referrer"
@@ -229,8 +229,8 @@ function ProfileContent() {
               <div>
                 <p className="mb-2 text-xs font-medium text-gray-500 dark:text-zinc-400">Or pick an avatar</p>
                 <div role="radiogroup" aria-label="Choose an avatar" className="grid grid-cols-5 gap-2 sm:grid-cols-8">
-                  {AVATARS.map((a) => {
-                    const selected = imageValue === a.src;
+                  {AVATARS.map((a, i) => {
+                    const selected = avatarNumber(imageValue) === i + 1;
                     return (
                       <button
                         key={a.src}
@@ -239,7 +239,7 @@ function ProfileContent() {
                         aria-checked={selected}
                         aria-label={a.label}
                         title={a.label}
-                        onClick={() => setEditImage(a.src)}
+                        onClick={() => setEditImage(avatarToken(i + 1))}
                         className={`aspect-square rounded-full p-0.5 transition-all cursor-pointer ${
                           selected ? "ring-[3px] ring-green-500" : "ring-1 ring-gray-200 dark:ring-white/15 hover:ring-gray-400"
                         }`}

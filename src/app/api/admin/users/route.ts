@@ -1,3 +1,4 @@
+import { resolveImage } from "@/lib/avatars";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -19,7 +20,7 @@ export async function GET() {
   const sanitized = users.map((u) => ({
     email: u.email,
     name: u.name,
-    image: u.image,
+    image: resolveImage(u.image),
     region: u.region,
     lastLoginCity: (u as any).lastLoginCity || "",
     lastLoginCountry: (u as any).lastLoginCountry || "",

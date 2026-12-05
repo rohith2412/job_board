@@ -8,6 +8,7 @@ import { Post, type PostImage } from "@/models/Post";
 import { PostLike } from "@/models/PostLike";
 import { SavedJob } from "@/models/SavedJob";
 import { CompanyLogo } from "@/models/CompanyLogo";
+import { resolveImage } from "@/lib/avatars";
 import { Company } from "@/models/Company";
 
 export const ADMIN_EMAIL = "rohithra75@gmail.com";
@@ -26,18 +27,19 @@ export async function getViewer(): Promise<Viewer | null> {
   await connectDB();
   const user = (await User.findOne({ email }).select("name image").lean()) as { _id: Types.ObjectId; name: string; image?: string } | null;
   if (!user) return null;
-  return { id: String(user._id), name: user.name, image: user.image ?? "", email, isAdmin: email === ADMIN_EMAIL };
+  return { id: String(user._id), name: user.name, image: resolveImage(user.image), email, isAdmin: email === ADMIN_EMAIL };
 }
 
-export type PublicUser = { id: string; name: string; image: string; bio: string; official: boolean };
+export type PublicUser = { id: string; name: string; image: string; bio: string; official: boolean; ai: boolean };
 
 export function toPublicUser(u: { _id: Types.ObjectId | string; name?: string; image?: string; bio?: string; email?: string }): PublicUser {
   return {
     id: String(u._id),
     name: u.name || "Reblet member",
-    image: u.image ?? "",
+    image: resolveImage(u.image),
     bio: u.bio ?? "",
     official: u.email === REBLET_ACCOUNT_EMAIL,
+    ai: Boolean(u.email?.endsWith("@ai.reblet.com")),
   };
 }
 

@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { connectDB } from "./mongodb";
 import { User } from "@/models/User";
+import { resolveImage } from "@/lib/avatars";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -81,7 +82,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.sub!;
         session.user.name = token.name as string;
-        session.user.image = token.picture as string;
+        session.user.image = resolveImage(token.picture as string);
       }
       return session;
     },
