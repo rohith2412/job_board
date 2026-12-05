@@ -22,7 +22,8 @@ export async function POST(req: NextRequest) {
   }
 
   const normalized = String(email).trim().toLowerCase();
-  if (normalized === REBLET_ACCOUNT_EMAIL || normalized.endsWith("@reblet.com")) {
+  // Reblet's own and AI accounts live on reblet.com and its subdomains.
+  if (normalized === REBLET_ACCOUNT_EMAIL || /@([a-z0-9-]+\.)*reblet\.com$/.test(normalized)) {
     return NextResponse.json({ error: "This email can't be used to sign up" }, { status: 403 });
   }
 

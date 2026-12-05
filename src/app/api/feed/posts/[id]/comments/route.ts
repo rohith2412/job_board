@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { connection } from "next/server";
+import { replyToMention } from "@/lib/feed-bots";
 import type { Types } from "mongoose";
 import { findPost, getViewer, toPublicUser } from "@/lib/social";
 import { Post } from "@/models/Post";
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/feed/posts/
 
   const comment = await PostComment.create({ post: post._id, author: viewer.id, text: clean });
   await Post.updateOne({ _id: post._id }, { $inc: { commentCount: 1 } });
+  if (/@assistant\b/i.test(clean)) {
+    after(() => replyToMention(post._id, clean, post.text).catch((err) => console.error("Assistant reply failed:", err)));
+  }
   const [serialized] = await serialize([comment.toObject()], viewer.id, viewer.isAdmin);
   return NextResponse.json({ comment: serialized });
 }

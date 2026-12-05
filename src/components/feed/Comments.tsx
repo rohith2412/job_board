@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/social";
 import Avatar from "./Avatar";
+import AuthorBadge from "./AuthorBadge";
 import RichText from "./RichText";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
@@ -68,7 +69,7 @@ export default function Comments({ postId, viewer }: { postId: string; viewer: {
               }}
               rows={1}
               maxLength={500}
-              placeholder="Write a reply"
+              placeholder="Write a reply · mention @assistant to ask the AI"
               aria-label="Write a reply"
               className="w-full resize-none bg-transparent py-1.5 text-[15px] text-gray-900 placeholder-gray-400 focus:outline-none dark:text-zinc-100 dark:placeholder-zinc-500"
             />
@@ -106,7 +107,8 @@ export default function Comments({ postId, viewer }: { postId: string; viewer: {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="min-w-0 truncate">
-                    <Link href={`/feed/u/${c.author.id}`} className="font-semibold hover:underline">{c.author.name}</Link>
+                    <Link href={`/feed/u/${c.author.id}`} className="font-semibold hover:underline">{c.author.name}</Link>{" "}
+                    <AuthorBadge user={c.author} />
                     <span className="text-gray-400 dark:text-zinc-500"> · {now ? timeAgo(c.createdAt, now) : ""}</span>
                   </span>
                   {c.canDelete && (

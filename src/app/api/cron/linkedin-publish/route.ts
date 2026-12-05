@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { publishDuePosts } from "@/lib/linkedin";
 import { runAutopilot } from "@/lib/linkedin-autopilot";
+import { answerUnansweredQuestions, runContentBots } from "@/lib/feed-bots";
 
 export const maxDuration = 300;
 
@@ -15,5 +16,8 @@ export async function GET(req: NextRequest) {
   const published = await publishDuePosts();
   // Refill the queue after publishing so the next days always have posts lined up.
   const autopilot = await runAutopilot().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
-  return NextResponse.json({ ...published, autopilot });
+  // Feed: each AI account's daily post, and answers to student questions nobody replied to.
+  const feedBots = await runContentBots().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
+  const assistant = await answerUnansweredQuestions().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
+  return NextResponse.json({ ...published, autopilot, feedBots, assistant });
 }

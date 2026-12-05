@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/social";
 import Link from "next/link";
 import Avatar from "@/components/feed/Avatar";
+import AuthorBadge from "@/components/feed/AuthorBadge";
 import FeedHeader from "@/components/feed/FeedHeader";
 import FeedList from "@/components/feed/FeedList";
 
@@ -95,7 +96,7 @@ export default function ProfileView({ id }: { id: string }) {
             </div>
             <div className="mt-3 flex items-center gap-2">
               <h2 className="text-xl font-bold">{profile.user.name}</h2>
-              {profile.user.official && <span className="rounded-full bg-green-300 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-black">Official</span>}
+              <AuthorBadge user={profile.user} />
             </div>
             {profile.user.bio && <p className="mt-1 text-[15px] text-gray-700 dark:text-zinc-300">{profile.user.bio}</p>}
             <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">Joined {joined}</p>

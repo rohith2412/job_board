@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PublicPost } from "@/lib/social";
 import Avatar from "./Avatar";
+import AuthorBadge from "./AuthorBadge";
 import PhotoGrid from "./PhotoGrid";
 import RichText from "./RichText";
 import { timeAgo } from "./time";
@@ -86,9 +87,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
               >
                 {post.author.name}
               </Link>
-              {post.author.official && (
-                <span className="rounded-full bg-green-300 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-black">Official</span>
-              )}
+              <AuthorBadge user={post.author} />
               <span className="text-gray-400 dark:text-zinc-500">· {now ? timeAgo(post.createdAt, now) : ""}</span>
             </div>
             <div className="relative" onClick={(e) => e.stopPropagation()}>
