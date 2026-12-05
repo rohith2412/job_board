@@ -1,8 +1,10 @@
 "use client";
 
 import { useSession, signIn, signOut } from "next-auth/react";
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { AVATARS } from "@/lib/avatars";
 import FeaturedProfileLink from "@/components/FeaturedProfileLink";
 
 const REGION_LABELS: Record<string, string> = {
@@ -22,9 +24,14 @@ function ProfileContent() {
   const [region, setRegion] = useState<string>("");
   const [regionLoading, setRegionLoading] = useState(true);
 
-  const [editing, setEditing] = useState(false);
-  const [editName, setEditName] = useState("");
-  const [editImage, setEditImage] = useState("");
+  // ?edit=1 (from the feed's "Edit profile") opens the editor straight away.
+  const searchParams = useSearchParams();
+  const [editing, setEditing] = useState(() => searchParams.get("edit") === "1");
+  // null means "unchanged": the form shows the saved value until the user edits it.
+  const [editName, setEditName] = useState<string | null>(null);
+  const [editImage, setEditImage] = useState<string | null>(null);
+  const [editBio, setEditBio] = useState<string | null>(null);
+  const [savedBio, setSavedBio] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -41,8 +48,10 @@ function ProfileContent() {
     Promise.all([
       fetch("/api/user/region", { cache: "no-store" }).then((r) => r.json()),
       fetch("/api/user/consent", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/user/profile", { cache: "no-store" }).then((r): Promise<{ bio?: string }> => (r.ok ? r.json() : Promise.resolve({}))),
     ])
-      .then(([regionData, consentData]) => {
+      .then(([regionData, consentData, profileData]) => {
+        setSavedBio(profileData.bio ?? "");
         setRegion(regionData.region || "");
         setEmailConsent(!!consentData.consented);
         setRegionLoading(false);
@@ -55,11 +64,16 @@ function ProfileContent() {
   }, [status]);
 
   function startEditing() {
-    setEditName(session?.user?.name || "");
-    setEditImage(session?.user?.image || "");
+    setEditName(null);
+    setEditImage(null);
+    setEditBio(null);
     setSaveError("");
     setEditing(true);
   }
+
+  const nameValue = editName ?? session?.user?.name ?? "";
+  const imageValue = editImage ?? session?.user?.image ?? "";
+  const bioValue = editBio ?? savedBio;
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -88,7 +102,7 @@ function ProfileContent() {
       const res = await fetch("/api/user/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName, image: editImage }),
+        body: JSON.stringify({ name: nameValue, image: imageValue, bio: bioValue }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
@@ -104,18 +118,18 @@ function ProfileContent() {
 
   if (status === "loading" || regionLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
-        <p className="text-gray-400">Loading...</p>
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f1113]">
+        <p className="text-gray-400 dark:text-zinc-500">Loading...</p>
       </div>
     );
   }
 
   if (!session) {
     return (
-      <main className="min-h-screen bg-white">
+      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
         <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
           <div className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">
-            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-6">
+            <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center mb-6">
               <svg
                 width="32"
                 height="32"
@@ -130,10 +144,10 @@ function ProfileContent() {
                 <circle cx="12" cy="7" r="4" />
               </svg>
             </div>
-            <h1 className="text-xl font-semibold text-gray-800 mb-2">
+            <h1 className="text-xl font-semibold text-gray-800 dark:text-zinc-200 mb-2">
               Sign in to view your profile
             </h1>
-            <p className="text-sm text-gray-500 mb-6 max-w-sm">
+            <p className="text-sm text-gray-500 dark:text-zinc-400 mb-6 max-w-sm">
               Sign in with Google to access your profile and apply to jobs.
             </p>
             <button
@@ -155,23 +169,23 @@ function ProfileContent() {
   const user = session.user;
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         <div className="flex-1 px-6 py-10 flex flex-col gap-8">
           {editing ? (
-            <div className="flex flex-col gap-5 p-5 rounded-2xl border border-gray-200 bg-gray-50/50">
+            <div className="flex flex-col gap-5 p-5 rounded-2xl border border-gray-200 dark:border-white/15 bg-gray-50/50 dark:bg-white/5">
               <div className="flex items-center gap-5">
                 <div className="relative group">
-                  {editImage ? (
+                  {imageValue ? (
                     <img
-                      src={editImage}
+                      src={imageValue}
                       alt="Preview"
                       className="w-20 h-20 rounded-full object-cover"
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center text-2xl font-semibold text-gray-400">
-                      {editName?.[0]?.toUpperCase() || "?"}
+                    <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center text-2xl font-semibold text-gray-400 dark:text-zinc-500">
+                      {nameValue?.[0]?.toUpperCase() || "?"}
                     </div>
                   )}
                   <button
@@ -200,16 +214,53 @@ function ProfileContent() {
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="text-xs font-medium text-gray-500 mb-1 block">Name</label>
+                  <label className="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1 block">Name</label>
                   <input
                     type="text"
-                    value={editName}
+                    value={nameValue}
                     onChange={(e) => setEditName(e.target.value)}
                     maxLength={100}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/15 text-sm text-gray-800 dark:text-zinc-200 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10 bg-white dark:bg-[#0f1113]"
                   />
-                  <p className="text-xs text-gray-400 mt-1">{user?.email}</p>
+                  <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1">{user?.email}</p>
                 </div>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-medium text-gray-500 dark:text-zinc-400">Or pick an avatar</p>
+                <div role="radiogroup" aria-label="Choose an avatar" className="grid grid-cols-5 gap-2 sm:grid-cols-8">
+                  {AVATARS.map((a) => {
+                    const selected = imageValue === a.src;
+                    return (
+                      <button
+                        key={a.src}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={a.label}
+                        title={a.label}
+                        onClick={() => setEditImage(a.src)}
+                        className={`aspect-square rounded-full p-0.5 transition-all cursor-pointer ${
+                          selected ? "ring-[3px] ring-green-500" : "ring-1 ring-gray-200 dark:ring-white/15 hover:ring-gray-400"
+                        }`}
+                      >
+                        <img src={a.src} alt="" className="h-full w-full rounded-full bg-white dark:bg-[#0f1113]" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="profile-bio" className="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1 block">Bio (shown on your feed profile)</label>
+                <textarea
+                  id="profile-bio"
+                  value={bioValue}
+                  onChange={(e) => setEditBio(e.target.value)}
+                  maxLength={160}
+                  rows={2}
+                  placeholder="e.g. CS @ UofT '27 · looking for Summer 2027 SWE internships"
+                  className="w-full resize-none px-3 py-2 rounded-lg border border-gray-200 dark:border-white/15 text-sm text-gray-800 dark:text-zinc-200 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10 bg-white dark:bg-[#0f1113]"
+                />
+                <p className="text-xs text-gray-400 dark:text-zinc-500 text-right">{160 - bioValue.length}</p>
               </div>
               {saveError && (
                 <p className="text-sm text-red-500">{saveError}</p>
@@ -217,15 +268,15 @@ function ProfileContent() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleSave}
-                  disabled={saving || uploading || !editName.trim()}
-                  className="px-5 py-2 rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  disabled={saving || uploading || !nameValue.trim()}
+                  className="px-5 py-2 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-black text-sm font-medium hover:bg-gray-800 dark:hover:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {saving ? "Saving..." : "Save"}
                 </button>
                 <button
                   onClick={() => setEditing(false)}
                   disabled={saving}
-                  className="px-5 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                  className="px-5 py-2 rounded-lg border border-gray-200 dark:border-white/15 text-sm font-medium text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -241,22 +292,22 @@ function ProfileContent() {
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center text-2xl font-semibold text-gray-400">
+              <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center text-2xl font-semibold text-gray-400 dark:text-zinc-500">
                 {user?.name?.[0]?.toUpperCase() || "?"}
               </div>
             )}
             <div className="flex-1">
-              <h1 className="text-xl font-bold text-gray-900">
+              <h1 className="text-xl font-bold text-gray-900 dark:text-zinc-100">
                 {user?.name}
               </h1>
-              <p className="text-sm text-gray-500">{user?.email}</p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-sm text-gray-500 dark:text-zinc-400">{user?.email}</p>
+              <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1">
                 {REGION_LABELS[region] || region}
               </p>
             </div>
             <button
               onClick={startEditing}
-              className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all cursor-pointer"
+              className="p-2 rounded-lg text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-all cursor-pointer"
               title="Edit profile"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -271,9 +322,9 @@ function ProfileContent() {
 
           <Link
             href="/rank"
-            className="flex items-center gap-4 p-5 rounded-2xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-100 hover:border-green-200 hover:shadow-sm transition-all"
+            className="flex items-center gap-4 p-5 rounded-2xl bg-gradient-to-r from-green-50 dark:from-green-500/10 to-emerald-50 dark:to-emerald-500/10 border border-green-100 dark:border-green-500/20 hover:border-green-200 dark:hover:border-green-500/30 hover:shadow-sm transition-all"
           >
-            <div className="w-12 h-12 rounded-full bg-green-200 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-full bg-green-200 dark:bg-green-500/20 flex items-center justify-center shrink-0">
               <svg
                 width="24"
                 height="24"
@@ -288,10 +339,10 @@ function ProfileContent() {
               </svg>
             </div>
             <div className="flex-1">
-              <h2 className="text-base font-semibold text-gray-900">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">
                 Rate My Profile
               </h2>
-              <p className="text-sm text-gray-500 mt-0.5">
+              <p className="text-sm text-gray-500 dark:text-zinc-400 mt-0.5">
                 Get an AI-powered score on your online presence
               </p>
             </div>
@@ -309,15 +360,15 @@ function ProfileContent() {
             </svg>
           </Link>
 
-          <div className="h-px bg-gray-100" />
+          <div className="h-px bg-gray-100 dark:bg-white/10" />
 
           <div className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
+            <h2 className="text-sm font-semibold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
               Quick Links
             </h2>
             <Link
               href="/jobs"
-              className="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+              className="flex items-center justify-between p-4 rounded-xl border border-gray-100 dark:border-white/10 hover:border-gray-200 dark:hover:border-white/15 hover:shadow-sm transition-all"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
@@ -335,7 +386,7 @@ function ProfileContent() {
                     <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
                   </svg>
                 </div>
-                <span className="text-base font-medium text-gray-800">
+                <span className="text-base font-medium text-gray-800 dark:text-zinc-200">
                   Browse Jobs
                 </span>
               </div>
@@ -354,7 +405,7 @@ function ProfileContent() {
             </Link>
             <Link
               href="/post-job"
-              className="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+              className="flex items-center justify-between p-4 rounded-xl border border-gray-100 dark:border-white/10 hover:border-gray-200 dark:hover:border-white/15 hover:shadow-sm transition-all"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center">
@@ -372,7 +423,7 @@ function ProfileContent() {
                     <line x1="5" y1="12" x2="19" y2="12" />
                   </svg>
                 </div>
-                <span className="text-base font-medium text-gray-800">
+                <span className="text-base font-medium text-gray-800 dark:text-zinc-200">
                   Post a Job
                 </span>
               </div>
@@ -391,7 +442,7 @@ function ProfileContent() {
             </Link>
             <Link
               href="/companies"
-              className="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+              className="flex items-center justify-between p-4 rounded-xl border border-gray-100 dark:border-white/10 hover:border-gray-200 dark:hover:border-white/15 hover:shadow-sm transition-all"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
@@ -413,7 +464,7 @@ function ProfileContent() {
                     <path d="M9 17h1" />
                   </svg>
                 </div>
-                <span className="text-base font-medium text-gray-800">
+                <span className="text-base font-medium text-gray-800 dark:text-zinc-200">
                   View Companies
                 </span>
               </div>
@@ -432,13 +483,13 @@ function ProfileContent() {
             </Link>
           </div>
 
-          <div className="h-px bg-gray-100" />
+          <div className="h-px bg-gray-100 dark:bg-white/10" />
 
           <div className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
+            <h2 className="text-sm font-semibold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
               Email Preferences
             </h2>
-            <div className="flex items-center justify-between p-4 rounded-xl border border-gray-100">
+            <div className="flex items-center justify-between p-4 rounded-xl border border-gray-100 dark:border-white/10">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -447,12 +498,12 @@ function ProfileContent() {
                   </svg>
                 </div>
                 <div>
-                  <span className="text-base font-medium text-gray-800">Job alert emails</span>
-                  <p className="text-xs text-gray-400 mt-0.5">Receive new job openings in your inbox</p>
+                  <span className="text-base font-medium text-gray-800 dark:text-zinc-200">Job alert emails</span>
+                  <p className="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">Receive new job openings in your inbox</p>
                 </div>
               </div>
               {emailLoading ? (
-                <div className="w-11 h-6 rounded-full bg-gray-100 animate-pulse" />
+                <div className="w-11 h-6 rounded-full bg-gray-100 dark:bg-white/10 animate-pulse" />
               ) : (
                 <button
                   onClick={async () => {
@@ -470,7 +521,7 @@ function ProfileContent() {
                   }}
                   disabled={emailSaving}
                   className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                    emailConsent ? "bg-green-500" : "bg-gray-200"
+                    emailConsent ? "bg-green-500" : "bg-gray-200 dark:bg-white/15"
                   }`}
                 >
                   <span
@@ -483,7 +534,7 @@ function ProfileContent() {
             </div>
           </div>
 
-          <div className="h-px bg-gray-100" />
+          <div className="h-px bg-gray-100 dark:bg-white/10" />
 
           <button
             onClick={() => signOut({ callbackUrl: "/" })}
@@ -512,5 +563,9 @@ function ProfileContent() {
 }
 
 export default function ProfilePage() {
-  return <ProfileContent />;
+  return (
+    <Suspense fallback={null}>
+      <ProfileContent />
+    </Suspense>
+  );
 }
