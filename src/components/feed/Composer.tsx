@@ -264,7 +264,7 @@ export default function Composer({
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
               }}
               rows={open ? 3 : 2}
-              placeholder="Share an update, a win, or a question about your job search…"
+              placeholder="Share an update, a win, or a question "
               aria-label="Write a post"
               className="block w-full resize-none bg-transparent py-1.5 text-[17px] leading-relaxed text-gray-900 placeholder-gray-500 focus:outline-none dark:text-zinc-100 dark:placeholder-zinc-500"
             />

@@ -4,9 +4,17 @@ import { redirect } from "next/navigation";
 import { FEED_ENABLED } from "@/lib/features";
 import FeedShell from "@/components/feed/FeedShell";
 
+// reblet.com opens the feed, so this is what search results and link previews show for the site.
 export const metadata: Metadata = {
-  title: "Feed | Reblet",
-  description: "Posts, photos and wins from students chasing software engineering internships and new grad roles.",
+  title: "Reblet: The Community for Students & Tech Professionals",
+  description: "Share wins, ask questions and grow your tech career with students and working professionals. Plus SWE internships and new grad jobs, updated daily.",
+  openGraph: {
+    title: "Reblet: The Community for Students & Tech Professionals",
+    description: "Share wins, ask questions and grow your tech career with students and working professionals. Plus SWE internships and new grad jobs, updated daily.",
+    type: "website",
+    url: "https://www.reblet.com/feed",
+    siteName: "Reblet",
+  },
 };
 
 export default function FeedLayout({ children }: LayoutProps<"/feed">) {

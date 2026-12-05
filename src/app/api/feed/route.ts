@@ -14,6 +14,7 @@ type Sort = "hot" | "new" | "top";
 // A page of posts.
 //   sort:   hot (likes and comments, cooling with age), new, top (most engagement this week)
 //   tab:    following | saved   author: one user's posts   topic: a post topic   q: text search
+//   media:  1 = only posts with photos
 //   cursor: the page number to load (from nextCursor)
 export async function GET(req: NextRequest) {
   await connection();
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest) {
     }
   }
   if (isTopic(topic)) match.topic = topic;
+  if (params.get("media") === "1") match["images.0"] = { $exists: true };
   if (q) {
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // "#fish" finds that exact hashtag, not "#fishing".

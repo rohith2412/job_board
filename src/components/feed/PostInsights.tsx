@@ -32,7 +32,7 @@ export default function PostInsights({ postId }: { postId: string }) {
 
   return (
     <section aria-label="Post analytics" className="border-b border-gray-100 px-4 py-4 dark:border-zinc-800">
-      <div className="rounded-2xl border border-gray-200 bg-gradient-to-br from-white to-gray-50 p-4 dark:border-zinc-800 dark:from-zinc-900 dark:to-zinc-900/40">
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-sm font-bold">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d9bf0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 6-6" /></svg>

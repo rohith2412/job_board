@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { dayLabel, fmt, type DayRow, type Metric } from "./analytics";
 
 const W = 600;
@@ -17,7 +17,6 @@ function niceMax(v: number) {
 // One metric over time: a 2px line over a soft fill, recessive gridlines, and a crosshair with the day's
 // value on hover or touch. The numbers are also in a table for screen readers.
 export default function AreaChart({ series, metric, label }: { series: DayRow[]; metric: Metric; label: string }) {
-  const gid = useId();
   const [hover, setHover] = useState<number | null>(null);
   const values = series.map((d) => d[metric]);
   const top = niceMax(Math.max(...values, 0));
@@ -50,16 +49,10 @@ export default function AreaChart({ series, metric, label }: { series: DayRow[];
         aria-label={`${label} per day`}
       >
         <svg viewBox={`0 0 ${W} ${H}`} className="block h-56 w-full sm:h-64" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#1d9bf0" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#1d9bf0" stopOpacity="0" />
-            </linearGradient>
-          </defs>
           {ticks.map((t) => (
             <line key={t} x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} vectorEffect="non-scaling-stroke" className="stroke-gray-200 dark:stroke-zinc-800" strokeDasharray={t ? "3 4" : undefined} />
           ))}
-          <path d={area} fill={`url(#${gid})`} />
+          <path d={area} fill="#1d9bf0" fillOpacity={0.1} />
           <path d={line} fill="none" stroke="#1d9bf0" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {h && hover !== null && (
             <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + ih} vectorEffect="non-scaling-stroke" className="stroke-gray-400 dark:stroke-zinc-500" strokeDasharray="2 3" />

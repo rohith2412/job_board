@@ -9,6 +9,7 @@ import ThemePicker from "@/components/ThemePicker";
 import FeaturedProfileLink from "@/components/FeaturedProfileLink";
 import MenuRow from "@/components/MenuRow";
 import { FEED_ENABLED } from "@/lib/features";
+import DefaultAvatar from "@/components/DefaultAvatar";
 
 const REGION_LABELS: Record<string, string> = {
   US: "United States",
@@ -34,9 +35,7 @@ function Avatar({ user, size }: { user: User; size: string }) {
   return user.image ? (
     <img src={resolveImage(user.image)} alt="" className={`${size} shrink-0 rounded-full object-cover`} referrerPolicy="no-referrer" />
   ) : (
-    <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500 dark:bg-white/10 dark:text-zinc-400`}>
-      {user.name?.[0]?.toUpperCase() || "?"}
-    </span>
+    <DefaultAvatar className={size} />
   );
 }
 
@@ -123,12 +122,20 @@ export default function ProfileMenu({ user }: { user: User }) {
               icon={<><circle cx="12" cy="8" r="6" /><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11" /></>}
             />
             {FEED_ENABLED && (
-              <MenuRow
-                href="/feed/analytics"
-                title="Analytics"
-                subtitle="Impressions, views and followers on your posts"
-                icon={<path d="M3 3v18h18M7 15l4-4 3 3 6-6" />}
-              />
+              <>
+                <MenuRow
+                  href="/feed/analytics"
+                  title="Analytics"
+                  subtitle="Impressions, views and followers on your posts"
+                  icon={<path d="M3 3v18h18M7 15l4-4 3 3 6-6" />}
+                />
+                <MenuRow
+                  href="/feed/monetization"
+                  title="Monetization"
+                  subtitle="Your progress toward monthly payouts"
+                  icon={<path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />}
+                />
+              </>
             )}
           </div>
 

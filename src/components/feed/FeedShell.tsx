@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import RightRail from "./RightRail";
+import { FEED_MENU_EVENT } from "./menu";
 
 type NavItem = { href: string; label: string; icon: string; match: (path: string, tab: string | null) => boolean };
 
@@ -15,6 +16,7 @@ const ICONS: Record<string, string> = {
   saved: "M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z",
   profile: "M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z",
   analytics: "M3 3v18h18M7 15l4-4 3 3 6-6",
+  money: "M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
   plus: "M12 5v14M5 12h14",
 };
 
@@ -24,6 +26,27 @@ function Icon({ name, size = 24, filled = false }: { name: string; size?: number
       <path d={ICONS[name]} />
     </svg>
   );
+}
+
+// Whether the wide left navigation is collapsed to icons, remembered on this device.
+const NAV_KEY = "rb_nav_collapsed";
+const navListeners = new Set<() => void>();
+function subscribeNav(cb: () => void) {
+  navListeners.add(cb);
+  return () => navListeners.delete(cb);
+}
+function readNav() {
+  try {
+    return localStorage.getItem(NAV_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeNav(collapsed: boolean) {
+  try {
+    localStorage.setItem(NAV_KEY, collapsed ? "1" : "0");
+  } catch {}
+  navListeners.forEach((l) => l());
 }
 
 // The feed uses the device's own font, like Instagram on the web; the rest of the site keeps Anaheim.
@@ -36,6 +59,28 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
   const tab = useSearchParams().get("tab");
   const { data: session } = useSession();
   const [meId, setMeId] = useState<string | null>(null);
+  // On wide screens the navigation shows labels unless collapsed; narrower screens always show icons only.
+  const collapsed = useSyncExternalStore(subscribeNav, readNav, () => false);
+  const wide = (cls: string) => (collapsed ? "" : cls);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const open = () => setMenuOpen(true);
+    window.addEventListener(FEED_MENU_EVENT, open);
+    return () => window.removeEventListener(FEED_MENU_EVENT, open);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!session?.user) return;
@@ -55,6 +100,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
     { href: "/notifications", label: "Notifications", icon: "bell", match: (p) => p === "/notifications" },
     { href: "/feed?tab=saved", label: "Saved", icon: "saved", match: (p, t) => p === "/feed" && t === "saved" },
     { href: "/feed/analytics", label: "Analytics", icon: "analytics", match: (p) => p === "/feed/analytics" },
+    { href: "/feed/monetization", label: "Monetization", icon: "money", match: (p) => p === "/feed/monetization" },
     { href: meId ? `/feed/u/${meId}` : "/profile", label: "Profile", icon: "profile", match: (p) => Boolean(meId) && p === `/feed/u/${meId}` },
   ];
 
@@ -66,12 +112,15 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    // The side columns share the leftover width equally, so the page stays centred while the navigation
-    // hugs the left edge and the discovery rail hugs the right.
-    <div className="flex w-full gap-6 px-0 sm:px-6" style={{ fontFamily: FEED_FONT }}>
+    // The navigation sits under the logo, the page fills the space beside it, and the discovery rail hugs
+    // the right edge, so collapsing the navigation hands its width to the page instead of leaving a gutter.
+    <div className="flex w-full gap-6 px-0 sm:pl-4 sm:pr-6" style={{ fontFamily: FEED_FONT }}>
       {/* Left navigation (tablet and up) */}
-      <div className="hidden flex-1 justify-start sm:flex">
-      <nav aria-label="Feed" className="sticky top-[57px] flex h-[calc(100vh-57px)] w-[72px] shrink-0 flex-col items-center gap-1 py-3 xl:w-60 xl:items-stretch">
+      <div className="hidden shrink-0 sm:block">
+      <nav
+        aria-label="Feed"
+        className={`sticky top-[57px] flex h-[calc(100vh-57px)] w-12 shrink-0 flex-col items-center gap-1 py-3 transition-[width] duration-200 ${wide("xl:w-60 xl:items-stretch")}`}
+      >
         {items.map((it) => {
           const active = it.match(pathname, tab);
           return (
@@ -80,33 +129,55 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
               href={it.href}
               aria-current={active ? "page" : undefined}
               title={it.label}
-              className={`flex items-center gap-4 rounded-full p-3 text-lg transition-colors hover:bg-gray-100 dark:hover:bg-white/10 xl:px-4 ${active ? "font-bold" : "text-gray-700 dark:text-zinc-300"}`}
+              className={`flex items-center gap-4 rounded-full p-3 text-[17px] transition-colors ${
+                active
+                  ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white"
+                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+              }`}
             >
-              <Icon name={it.icon} filled={active && it.icon !== "jobs" && it.icon !== "analytics"} />
-              <span className="hidden xl:inline">{it.label}</span>
+              <Icon name={it.icon} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
+              <span className={`hidden ${wide("xl:inline")}`}>{it.label}</span>
             </Link>
           );
         })}
-        <Link
-          href="/feed"
-          onClick={compose}
-          className="mt-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-gray-900 font-bold text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 xl:w-full"
-          aria-label="New post"
-        >
-          <span className="hidden xl:inline">Post</span>
-          <span className="xl:hidden">
-            <Icon name="plus" />
-          </span>
-        </Link>
+
+        <div className={`mt-auto flex flex-col items-center gap-2 pb-2 ${wide("xl:items-stretch")}`}>
+          <Link
+            href="/feed"
+            onClick={compose}
+            className={`flex h-12 w-12 items-center justify-center rounded-full bg-gray-900 font-bold text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 ${wide("xl:w-full")}`}
+            aria-label="New post"
+          >
+            <span className={`hidden ${wide("xl:inline")}`}>Post</span>
+            <span className={wide("xl:hidden")}>
+              <Icon name="plus" />
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => writeNav(!collapsed)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={`hidden items-center gap-4 rounded-full p-3 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 cursor-pointer xl:flex dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-white`}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M9 4v16" />
+              <path d={collapsed ? "M13.5 10l2 2-2 2" : "M16 10l-2 2 2 2"} />
+            </svg>
+            <span className={`hidden ${wide("xl:inline")}`}>Collapse</span>
+          </button>
+        </div>
       </nav>
       </div>
 
       {/* Page */}
-      <div className="min-h-screen w-full min-w-0 max-w-[800px] border-x border-gray-100 pb-20 dark:border-zinc-800 sm:pb-0">{children}</div>
+      <div className="min-h-screen w-full min-w-0 max-w-[1000px] flex-1 border-x border-gray-100 pb-20 dark:border-zinc-800 sm:pb-0">{children}</div>
 
-      {/* Discovery (desktop); on tablets the empty column keeps the page centred */}
-      <div className="hidden flex-1 justify-end sm:flex">
-        <aside className="sticky top-[57px] hidden h-[calc(100vh-57px)] w-[340px] shrink-0 overflow-y-auto py-3 [scrollbar-width:none] lg:block [&::-webkit-scrollbar]:hidden">
+      {/* Discovery (desktop) */}
+      <div className="ml-auto hidden shrink-0 lg:block">
+        <aside className="sticky top-[57px] h-[calc(100vh-57px)] w-[340px] overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <RightRail />
         </aside>
       </div>
@@ -126,12 +197,74 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
             <Icon name="plus" size={20} />
           </span>
         </Link>
-        {[items[2], items[5]].map((it) => (
+        {[items[2], items[items.length - 1]].map((it) => (
           <Link key={it.label} href={it.href} aria-label={it.label} className={`flex justify-center py-3 ${it.match(pathname, tab) ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}`}>
             <Icon name={it.icon} filled={it.match(pathname, tab)} />
           </Link>
         ))}
       </nav>
+
+      {/* Navigation drawer (phones), opened from the menu button in the header */}
+      <div className={`fixed inset-0 z-50 sm:hidden ${menuOpen ? "" : "pointer-events-none"}`} inert={!menuOpen}>
+        <button
+          type="button"
+          aria-label="Close menu"
+          tabIndex={-1}
+          onClick={() => setMenuOpen(false)}
+          className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ${menuOpen ? "opacity-100" : "opacity-0"}`}
+        />
+        <nav
+          aria-label="Menu"
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-xl transition-transform duration-200 dark:bg-[#0f1113] ${
+            menuOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="text-lg font-bold">Menu</span>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-2">
+            {items.map((it) => {
+              const active = it.match(pathname, tab);
+              return (
+                <Link
+                  key={it.label}
+                  href={it.href}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-4 rounded-full px-4 py-3 text-[17px] transition-colors ${
+                    active ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white" : "text-gray-700 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                  }`}
+                >
+                  <Icon name={it.icon} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
+                  {it.label}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="px-4 pt-3">
+            <Link
+              href="/feed"
+              onClick={() => {
+                setMenuOpen(false);
+                compose();
+              }}
+              className="flex h-12 w-full items-center justify-center rounded-full bg-gray-900 font-bold text-white dark:bg-white dark:text-black"
+            >
+              Post
+            </Link>
+          </div>
+        </nav>
+      </div>
     </div>
   );
 }

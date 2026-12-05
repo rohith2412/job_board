@@ -6,19 +6,35 @@ import { usePathname } from "next/navigation";
 import NotificationBell from "@/components/NotificationBell";
 import ProfileMenu from "@/components/ProfileMenu";
 import { FEED_ENABLED } from "@/lib/features";
+import { FEED_MENU_EVENT } from "@/components/feed/menu";
+import FeedSearch from "@/components/feed/FeedSearch";
 
 function NavbarContent() {
   const { data: session, status } = useSession();
   // Notifications are about the feed, so the job pages leave the bell out.
   const pathname = usePathname() ?? "";
   const onJobPages = pathname.startsWith("/jobs");
-  // The feed pages run edge to edge, so the bar spans the full width to line up with their side columns.
-  const fullWidth = /^\/(feed|notifications)(\/|$)/.test(pathname);
+  // The feed pages run edge to edge, so the bar spans the full width to line up with their side columns,
+  // and on phones it holds the button that opens their navigation drawer.
+  const onFeedPages = /^\/(feed|notifications)(\/|$)/.test(pathname);
 
   return (
     <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-100 dark:bg-[#0f1113]/80 dark:border-zinc-800">
-      <div className={`flex items-center justify-between px-6 py-3 ${fullWidth ? "w-full" : "mx-auto max-w-2xl"}`}>
-        <Link href="/jobs" className="flex items-center gap-2.5">
+      <div className={`flex items-center justify-between px-6 py-3 ${onFeedPages ? "w-full" : "mx-auto max-w-2xl"}`}>
+        <div className="flex items-center gap-2">
+        {onFeedPages && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(FEED_MENU_EVENT))}
+            aria-label="Open menu"
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 cursor-pointer sm:hidden dark:text-zinc-300 dark:hover:bg-white/10"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        )}
+        <Link href="/feed" className="flex items-center gap-2.5">
           <img
             src="/favicon.png"
             alt="Reblet"
@@ -28,6 +44,13 @@ function NavbarContent() {
             Reblet
           </span>
         </Link>
+        </div>
+
+        {onFeedPages && (
+          <div className="mx-6 hidden max-w-[440px] flex-1 sm:block">
+            <FeedSearch />
+          </div>
+        )}
 
         <div className="flex items-center gap-4">
           {status === "loading" ? (

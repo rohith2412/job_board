@@ -5,6 +5,8 @@ export interface IUser {
   name: string;
   image: string;
   bio?: string;
+  link?: string;
+  location?: string;
   password?: string;
   region?: string;
   lastLoginCity?: string;
@@ -22,6 +24,9 @@ const UserSchema = new Schema<IUser>(
     image: { type: String, default: "" },
     // Short public line shown on the user's feed profile.
     bio: { type: String, default: "", maxlength: 160 },
+    // A website or portfolio link and a free-text location, shown on the feed profile.
+    link: { type: String, default: "", maxlength: 200 },
+    location: { type: String, default: "", maxlength: 60 },
     password: { type: String },
     region: { type: String, default: "" },
     lastLoginCity: { type: String, default: "" },
@@ -32,5 +37,9 @@ const UserSchema = new Schema<IUser>(
   },
   { timestamps: true }
 );
+
+// In development the model survives hot reloads; rebuild it when this schema has gained fields, or updates
+// to the new fields (link, location) would be silently dropped until the server restarts.
+if (models.User && !models.User.schema.path("location")) mongoose.deleteModel("User");
 
 export const User = models.User || mongoose.model<IUser>("User", UserSchema);

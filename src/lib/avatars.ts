@@ -39,9 +39,12 @@ export function isAvatar(value: unknown): value is string {
   return avatarNumber(value) !== null;
 }
 
-// The image URL to show for a stored profile picture. Numbers beyond the current set wrap around.
-export function resolveImage(value: string | null | undefined): string {
+// The image URL to show for a stored profile picture. People no longer pick built-in avatars: a stored
+// avatar number shows as no photo (the gray silhouette), except for Reblet's own, AI and demo accounts,
+// which pass `builtIn`. Numbers beyond the current set wrap around.
+export function resolveImage(value: string | null | undefined, builtIn = false): string {
   const n = avatarNumber(value);
   if (n === null) return value ?? "";
+  if (!builtIn) return "";
   return AVATARS[(n - 1) % AVATARS.length].src;
 }

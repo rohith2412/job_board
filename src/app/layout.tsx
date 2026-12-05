@@ -21,13 +21,21 @@ const anaheim = Anaheim({
 
 export const metadata: Metadata = {
   title: {
-    default: "Reblet | Curated Software Engineering Jobs in USA & Canada",
+    default: "Reblet: The Community for Students & Tech Professionals",
     template: "%s",
   },
   description:
-    "Discover handpicked software engineering jobs at top tech companies in the USA and Canada.",
+    "Share wins, ask questions and grow your tech career with students and working professionals. Plus SWE internships and new grad jobs, updated daily.",
+  openGraph: {
+    title: "Reblet: The Community for Students & Tech Professionals",
+    description: "Share wins, ask questions and grow your tech career with students and working professionals. Plus SWE internships and new grad jobs, updated daily.",
+    type: "website",
+    url: "https://www.reblet.com",
+    siteName: "Reblet",
+  },
   icons: {
-    icon: "/favicon.png",
+    // The tab icon has rounded corners; favicon.png stays square for the places that round it themselves.
+    icon: "/favicon-round.png",
   },
   metadataBase: new URL("https://www.reblet.com"),
   robots: {

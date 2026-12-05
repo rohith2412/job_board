@@ -163,9 +163,7 @@ export default function AnalyticsView() {
       {data && t && (
         <div className={`flex flex-col gap-4 p-3 transition-opacity sm:p-4 ${stale ? "opacity-60" : ""}`}>
           {/* Audience */}
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-gray-900 via-gray-900 to-zinc-800 p-5 text-white shadow-[0_20px_50px_-20px_rgba(15,23,42,0.6)] ring-1 ring-black/5 sm:p-6 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 dark:ring-white/10">
-            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[#1d9bf0]/25 blur-3xl" />
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-10 h-56 w-56 rounded-full bg-white/5 blur-3xl" />
+          <section className="rounded-3xl bg-gray-900 p-5 text-white sm:p-6 dark:border dark:border-zinc-800 dark:bg-zinc-900">
             <div className="relative flex items-center gap-3">
               <div className="rounded-full ring-2 ring-white/20">
                 <Avatar name={session?.user?.name ?? "You"} image={session?.user?.image ?? ""} size={44} />
@@ -206,6 +204,24 @@ export default function AnalyticsView() {
             </p>
           )}
 
+          <Link
+            href="/feed/monetization"
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 transition-colors hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-white/10">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+                </svg>
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold">Monetization</span>
+                <span className="block truncate text-xs text-gray-500 dark:text-zinc-400">See how close you are to unlocking monthly payouts</span>
+              </span>
+            </span>
+            <span aria-hidden="true" className="text-gray-400 transition-transform group-hover:translate-x-0.5 dark:text-zinc-500">→</span>
+          </Link>
+
           {/* Metrics: pick one to chart */}
           <section aria-label="Metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {CARDS.map((c) => {
@@ -218,8 +234,8 @@ export default function AnalyticsView() {
                   title={c.hint}
                   className={`group flex flex-col rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                     active
-                      ? "border-[#1d9bf0] bg-white shadow-[0_10px_30px_-14px_rgba(29,155,240,0.55)] ring-1 ring-[#1d9bf0] dark:bg-zinc-900"
-                      : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-[0_10px_30px_-14px_rgba(15,23,42,0.2)] dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+                      ? "border-[#1d9bf0] bg-white ring-1 ring-[#1d9bf0] dark:bg-zinc-900"
+                      : "border-gray-200 bg-white hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
                   }`}
                 >
                   <span className="flex items-center justify-between gap-2">

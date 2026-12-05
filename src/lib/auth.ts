@@ -6,6 +6,9 @@ import { connectDB } from "./mongodb";
 import { User } from "@/models/User";
 import { resolveImage } from "@/lib/avatars";
 
+// How often a signed-in session re-reads the user's name and photo from the database.
+const PROFILE_REFRESH_MS = 5 * 60 * 1000;
+
 export const authOptions: NextAuthOptions = {
   providers: [
     GoogleProvider({
@@ -67,14 +70,18 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, trigger }) {
-      // Read the saved photo at sign-in too, so a chosen avatar shows instead of the provider's photo.
-      if (trigger === "update" || trigger === "signIn" || trigger === "signUp") {
+      // The name and photo come from the database, not the Google account, so a chosen avatar or upload
+      // shows everywhere. They're re-read at sign-in, on update(), and every few minutes, so a change made
+      // on another device (or before this session started) shows up without signing out.
+      const stale = Date.now() - Number(token.profileCheckedAt ?? 0) > PROFILE_REFRESH_MS;
+      if (trigger === "update" || trigger === "signIn" || trigger === "signUp" || stale) {
         await connectDB();
-        const dbUser = await User.findOne({ email: token.email }).lean();
+        const dbUser = (await User.findOne({ email: token.email }).select("name image").lean()) as { name?: string; image?: string } | null;
         if (dbUser) {
-          token.name = (dbUser as any).name;
-          token.picture = (dbUser as any).image;
+          if (dbUser.name) token.name = dbUser.name;
+          token.picture = dbUser.image ?? token.picture;
         }
+        token.profileCheckedAt = Date.now();
       }
       return token;
     },

@@ -23,11 +23,10 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-// Search, people to follow, new roles from the job board, and topics.
+// People to follow, new roles from the job board, and topics.
 export default function RightRail() {
   const router = useRouter();
   const [data, setData] = useState<Sidebar | null>(null);
-  const [q, setQ] = useState("");
   const [following, setFollowing] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -57,22 +56,6 @@ export default function RightRail() {
 
   return (
     <div className="flex flex-col gap-4">
-      <form
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          router.push(q.trim() ? `/feed?q=${encodeURIComponent(q.trim())}` : "/feed");
-        }}
-      >
-        <label className="flex items-center gap-3 rounded-full bg-gray-100 px-4 py-2.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-gray-300 dark:focus-within:ring-white/25 dark:bg-white/10 dark:focus-within:bg-[#0f1113]">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-gray-500 dark:text-zinc-400" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts" aria-label="Search posts" className="w-full bg-transparent text-[15px] focus:outline-none" />
-        </label>
-      </form>
-
       {data && data.whoToFollow.length > 0 && (
         <Card title="Who to follow">
           <ul>

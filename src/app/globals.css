@@ -44,3 +44,17 @@ html.dark body {
   color: #f4f4f5;
   color-scheme: dark;
 }
+
+/* Phones zoom in on a form field whose text is under 16px when it's tapped, so on touch screens every
+   field is 16px. Double-tap zoom is off too, so quick taps don't enlarge the page; pinch zoom still works. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+html {
+  touch-action: manipulation;
+}

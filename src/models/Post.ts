@@ -15,6 +15,8 @@ export interface IPost {
   topic?: string;
   likeCount: number;
   commentCount: number;
+  // Set when the author changes the text after posting; shown as "(edited)".
+  editedAt?: Date;
   createdAt: Date;
 }
 
@@ -34,6 +36,7 @@ const PostSchema = new Schema<IPost>(
     topic: { type: String, enum: TOPICS.map((t) => t.value) },
     likeCount: { type: Number, default: 0 },
     commentCount: { type: Number, default: 0 },
+    editedAt: { type: Date },
   },
   { timestamps: true }
 );

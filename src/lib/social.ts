@@ -47,7 +47,7 @@ export function toPublicUser(u: { _id: Types.ObjectId | string; name?: string; i
   return {
     id: String(u._id),
     name: u.name || "Reblet member",
-    image: resolveImage(u.image),
+    image: resolveImage(u.image, Boolean(u.email && BOT_EMAIL.test(u.email))),
     bio: u.bio ?? "",
     official: u.email === REBLET_ACCOUNT_EMAIL,
     ai: Boolean(u.email?.endsWith("@ai.reblet.com")),
@@ -65,6 +65,7 @@ export type PublicPost = {
   savedByMe: boolean;
   topic: string | null;
   createdAt: string;
+  editedAt: string | null;
   canDelete: boolean;
   mine: boolean;
   job: { slug: string; title: string; company: string; location: string; salary: string; logo: string } | null;
@@ -79,6 +80,7 @@ type PostDoc = {
   topic?: string;
   likeCount: number;
   commentCount: number;
+  editedAt?: Date;
   createdAt: Date;
 };
 
@@ -129,6 +131,7 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
       savedByMe: savedSet.has(String(p._id)),
       topic: p.topic ?? null,
       createdAt: p.createdAt.toISOString(),
+      editedAt: p.editedAt ? p.editedAt.toISOString() : null,
       canDelete: Boolean(viewer && (viewer.isAdmin || viewer.id === String(p.author))),
       mine: Boolean(viewer && viewer.id === String(p.author)),
       job: p.jobSlug ? jobOf.get(p.jobSlug) ?? null : null,

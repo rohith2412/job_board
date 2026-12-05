@@ -8,6 +8,7 @@ import type { PublicPost } from "@/lib/social";
 import { topicOf } from "@/lib/topics";
 import Composer from "@/components/feed/Composer";
 import FeedList from "@/components/feed/FeedList";
+import SignInPrompt from "@/components/feed/SignInPrompt";
 
 const TABS = [
   { key: "hot", label: "For you" },
@@ -32,7 +33,7 @@ export default function FeedPage() {
     ? { tab: "saved", sort: "new" }
     : { sort: tab === "following" ? "new" : tab, ...(tab === "following" ? { tab: "following" } : {}), ...(topic ? { topic: topic.value } : {}), ...(q ? { q } : {}) };
   const router = useRouter();
-  // Phones and tablets don't show the right rail, so the header carries its own search box.
+  // Phones have no room for the search box in the top bar, so the page header carries its own.
   const [searchOpen, setSearchOpen] = useState(false);
   const [draft, setDraft] = useState(q);
   const [draftFor, setDraftFor] = useState(q);
@@ -46,6 +47,7 @@ export default function FeedPage() {
 
   return (
     <main className="min-h-screen w-full">
+      <SignInPrompt />
       <div className="sticky top-[57px] z-30 border-b border-gray-100 bg-white/85 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/85">
         <div className="flex items-center gap-3 px-4 pt-3">
           {(saved || q || topic) && (
@@ -63,7 +65,7 @@ export default function FeedPage() {
               }}
               aria-label="Search posts"
               aria-expanded={showSearch}
-              className="-mr-2 rounded-full p-2 text-gray-700 transition-colors hover:bg-gray-100 cursor-pointer lg:hidden dark:text-zinc-300 dark:hover:bg-white/10"
+              className="-mr-2 rounded-full p-2 text-gray-700 transition-colors hover:bg-gray-100 cursor-pointer sm:hidden dark:text-zinc-300 dark:hover:bg-white/10"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
@@ -75,7 +77,7 @@ export default function FeedPage() {
         {showSearch && (
           <form
             role="search"
-            className="px-4 pt-3 lg:hidden"
+            className="px-4 pt-3 sm:hidden"
             onSubmit={(e) => {
               e.preventDefault();
               const next = draft.trim();

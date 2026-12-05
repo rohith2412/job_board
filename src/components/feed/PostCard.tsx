@@ -30,6 +30,13 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saved, setSaved] = useState(post.savedByMe);
+  // Editing: the author can change the text; everyone then sees "(edited)".
+  const [text, setText] = useState(post.text);
+  const [editedAt, setEditedAt] = useState(post.editedAt);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
   const topic = topicOf(post.topic);
   const postUrl = `/feed/post/${post.id}`;
   const card = useRef<HTMLElement>(null);
@@ -100,6 +107,37 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
     } catch {}
   }
 
+  function startEdit() {
+    setMenu(false);
+    setDraft(text);
+    setEditError("");
+    setEditing(true);
+  }
+
+  async function saveEdit() {
+    if (savingEdit) return;
+    const next = draft.trim();
+    if (next === text) return setEditing(false);
+    if (!next && !post.images.length) return setEditError("A post needs text or a photo.");
+    setSavingEdit(true);
+    setEditError("");
+    try {
+      const res = await fetch(`/api/feed/posts/${post.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't save. Try again.");
+      setText(data.post.text);
+      setEditedAt(data.post.editedAt);
+      setEditing(false);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Couldn't save. Try again.");
+    }
+    setSavingEdit(false);
+  }
+
   async function remove() {
     setMenu(false);
     if (!confirm(post.mine ? "Delete this post? This can't be undone." : "Remove this post as admin? This can't be undone.")) return;
@@ -114,7 +152,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   return (
     <article
       ref={card}
-      onClick={linkToPost ? () => router.push(postUrl) : undefined}
+      onClick={linkToPost && !editing ? () => router.push(postUrl) : undefined}
       className={`transition-all duration-200 ${
         linkToPost
           ? "cursor-pointer rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-gray-300 hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)] dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]"
@@ -138,6 +176,11 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
           </div>
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-gray-500 dark:text-zinc-400">
             <time dateTime={post.createdAt}>{now ? timeAgo(post.createdAt, now) : ""}</time>
+            {editedAt && (
+              <span title={`Edited ${new Date(editedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}>
+                (edited)
+              </span>
+            )}
             {topic && (
               <>
                 <span aria-hidden="true">·</span>
@@ -171,6 +214,12 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" /></svg>
                   Copy link
                 </button>
+                {post.mine && (
+                  <button onClick={startEdit} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-white/10">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z" /></svg>
+                    Edit post
+                  </button>
+                )}
                 {post.canDelete && (
                   <button onClick={remove} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50 cursor-pointer dark:text-red-400 dark:hover:bg-red-950/40">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /></svg>
@@ -183,7 +232,52 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
         </div>
       </div>
 
-      {post.text && <RichText text={post.text} className="mt-3 text-[15.5px] leading-[1.6] text-gray-900 dark:text-zinc-100" />}
+      {editing ? (
+        <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+          <textarea
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 400)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setEditing(false);
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveEdit();
+            }}
+            ref={(el) => {
+              if (el && document.activeElement !== el && !el.dataset.ready) {
+                el.dataset.ready = "1";
+                el.style.height = `${Math.min(el.scrollHeight, 400)}px`;
+                el.focus();
+                el.setSelectionRange(el.value.length, el.value.length);
+              }
+            }}
+            maxLength={2000}
+            aria-label="Edit post"
+            className="block w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-[15.5px] leading-[1.6] text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-white/10"
+          />
+          {editError && <p role="alert" className="mt-1.5 text-sm text-red-600 dark:text-red-400">{editError}</p>}
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <span className="mr-auto text-xs tabular-nums text-gray-400 dark:text-zinc-500">{draft.length}/2000</span>
+            <button
+              onClick={() => setEditing(false)}
+              className="rounded-full px-4 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/10"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={saveEdit}
+              disabled={savingEdit}
+              className="rounded-full bg-gray-900 px-4 py-1.5 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            >
+              {savingEdit ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        text && <RichText text={text} className="mt-3 text-[15.5px] leading-[1.6] text-gray-900 dark:text-zinc-100" />
+      )}
       <PhotoGrid images={post.images} />
 
       {post.job && (
