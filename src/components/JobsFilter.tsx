@@ -61,8 +61,8 @@ function Dropdown({
         onClick={() => setOpen(!open)}
         className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border ${
           value
-            ? "bg-gray-900 text-white border-gray-900"
-            : "bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+            ? "bg-gray-900 dark:bg-white text-white dark:text-black border-gray-900"
+            : "bg-white dark:bg-[#0f1113] text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5"
         }`}
       >
         {icon}
@@ -83,7 +83,7 @@ function Dropdown({
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-2 w-56 bg-white rounded-xl border border-gray-200 shadow-lg shadow-gray-100/50 z-50 py-1.5 max-h-64 overflow-y-auto">
+        <div className="absolute top-full left-0 mt-2 w-56 bg-white dark:bg-[#0f1113] rounded-xl border border-gray-200 dark:border-white/15 shadow-lg shadow-gray-100/50 z-50 py-1.5 max-h-64 overflow-y-auto">
           <button
             onClick={() => {
               onChange(null);
@@ -91,8 +91,8 @@ function Dropdown({
             }}
             className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
               !value
-                ? "text-gray-900 font-medium bg-gray-50"
-                : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
+                ? "text-gray-900 dark:text-zinc-100 font-medium bg-gray-50 dark:bg-white/5"
+                : "text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-800 dark:hover:text-zinc-200"
             }`}
           >
             All {label}s
@@ -106,8 +106,8 @@ function Dropdown({
               }}
               className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
                 value === opt
-                  ? "text-gray-900 font-medium bg-gray-50"
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
+                  ? "text-gray-900 dark:text-zinc-100 font-medium bg-gray-50 dark:bg-white/5"
+                  : "text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-800 dark:hover:text-zinc-200"
               }`}
             >
               {opt}
@@ -145,8 +145,8 @@ function DateDropdown({
         onClick={() => setOpen(!open)}
         className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border ${
           value
-            ? "bg-gray-900 text-white border-gray-900"
-            : "bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+            ? "bg-gray-900 dark:bg-white text-white dark:text-black border-gray-900"
+            : "bg-white dark:bg-[#0f1113] text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5"
         }`}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
@@ -172,7 +172,7 @@ function DateDropdown({
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-2 w-56 bg-white rounded-xl border border-gray-200 shadow-lg shadow-gray-100/50 z-50 py-1.5">
+        <div className="absolute top-full left-0 mt-2 w-56 bg-white dark:bg-[#0f1113] rounded-xl border border-gray-200 dark:border-white/15 shadow-lg shadow-gray-100/50 z-50 py-1.5">
           <button
             onClick={() => {
               onChange(null);
@@ -180,8 +180,8 @@ function DateDropdown({
             }}
             className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
               !value
-                ? "text-gray-900 font-medium bg-gray-50"
-                : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
+                ? "text-gray-900 dark:text-zinc-100 font-medium bg-gray-50 dark:bg-white/5"
+                : "text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-800 dark:hover:text-zinc-200"
             }`}
           >
             Any time
@@ -195,8 +195,8 @@ function DateDropdown({
               }}
               className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
                 value === opt.days
-                  ? "text-gray-900 font-medium bg-gray-50"
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
+                  ? "text-gray-900 dark:text-zinc-100 font-medium bg-gray-50 dark:bg-white/5"
+                  : "text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-800 dark:hover:text-zinc-200"
               }`}
             >
               {opt.label}
@@ -230,7 +230,7 @@ function ApplyButton({ link }: { link: string }) {
     return (
       <button
         onClick={(e) => { e.stopPropagation(); signIn("google", { callbackUrl: window.location.href }); }}
-        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-black text-xs font-semibold border border-gray-300 hover:bg-gray-50 transition-all flex-shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#0f1113] text-black dark:text-white text-xs font-semibold border border-gray-300 dark:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5 transition-all flex-shrink-0 cursor-pointer"
       >
         <svg width="14" height="14" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
         Sign in to apply
@@ -341,12 +341,12 @@ function JobsFilterInner({
 
   return (
     <>
-      <div className="border-b border-gray-100">
+      <div className="border-b border-gray-100 dark:border-white/10">
         <div className="px-6 py-4">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <svg
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 pointer-events-none"
                 width="20"
                 height="20"
                 viewBox="0 0 24 24"
@@ -364,12 +364,12 @@ function JobsFilterInner({
                 placeholder="Job title, keyword, or company"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full pl-12 pr-10 py-3.5 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all bg-white"
+                className="w-full pl-12 pr-10 py-3.5 rounded-xl border border-gray-200 dark:border-white/15 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10 transition-all bg-white dark:bg-[#0f1113]"
               />
               {searchInput && (
                 <button
                   onClick={() => { setSearchInput(""); updateFilters({ q: null }); }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-400 cursor-pointer"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 6L6 18" />
@@ -384,8 +384,8 @@ function JobsFilterInner({
                 onClick={() => setFiltersOpen(!filtersOpen)}
                 className={`flex items-center gap-2 px-4 py-3.5 rounded-xl text-sm font-medium transition-all cursor-pointer border whitespace-nowrap ${
                   activeCount > 0
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                    ? "bg-gray-900 dark:bg-white text-white dark:text-black border-gray-900"
+                    : "bg-white dark:bg-[#0f1113] text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5"
                 }`}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -395,14 +395,14 @@ function JobsFilterInner({
                 </svg>
                 Filters
                 {activeCount > 0 && (
-                  <span className="flex items-center justify-center w-5 h-5 rounded-full bg-white text-gray-900 text-xs font-bold">
+                  <span className="flex items-center justify-center w-5 h-5 rounded-full bg-white dark:bg-[#0f1113] text-gray-900 dark:text-zinc-100 text-xs font-bold">
                     {activeCount}
                   </span>
                 )}
               </button>
 
               {filtersOpen && (
-                <div className="absolute top-full right-0 mt-2 w-72 bg-white rounded-xl border border-gray-200 shadow-lg shadow-gray-100/50 z-50 p-4 flex flex-col gap-3">
+                <div className="absolute top-full right-0 mt-2 w-72 bg-white dark:bg-[#0f1113] rounded-xl border border-gray-200 dark:border-white/15 shadow-lg shadow-gray-100/50 z-50 p-4 flex flex-col gap-3">
                   <DateDropdown value={dateFilter} onChange={(v) => updateFilters({ date: v ? String(v) : null })} />
 
                   <Dropdown
@@ -449,8 +449,8 @@ function JobsFilterInner({
                     onClick={() => updateFilters({ remote: remoteOnly ? null : "true" })}
                     className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border whitespace-nowrap ${
                       remoteOnly
-                        ? "bg-gray-900 text-white border-gray-900"
-                        : "bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                        ? "bg-gray-900 dark:bg-white text-white dark:text-black border-gray-900"
+                        : "bg-white dark:bg-[#0f1113] text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5"
                     }`}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0">
@@ -485,8 +485,8 @@ function JobsFilterInner({
 
       <div className="flex-1 px-6 py-5 flex flex-col gap-8">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">
-            <span className="font-semibold text-gray-900">{totalJobs}</span>{" "}
+          <p className="text-sm text-gray-500 dark:text-zinc-400">
+            <span className="font-semibold text-gray-900 dark:text-zinc-100">{totalJobs}</span>{" "}
             {hasFilters ? (totalJobs === 1 ? "match" : "matches") : (totalJobs === 1 ? "job" : "jobs available")}
             {totalPages > 1 && ` · page ${currentPage} of ${totalPages}`}
           </p>
@@ -494,16 +494,16 @@ function JobsFilterInner({
 
         {jobs.length === 0 && hasFilters ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center mb-5">
+            <div className="w-16 h-16 rounded-2xl bg-gray-50 dark:bg-white/5 flex items-center justify-center mb-5">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8" />
                 <path d="M21 21l-4.35-4.35" />
               </svg>
             </div>
-            <p className="text-lg font-semibold text-gray-800 mb-1">
+            <p className="text-lg font-semibold text-gray-800 dark:text-zinc-200 mb-1">
               No matching jobs
             </p>
-            <p className="text-sm text-gray-500 mb-5 max-w-xs">
+            <p className="text-sm text-gray-500 dark:text-zinc-400 mb-5 max-w-xs">
               Try removing some filters or searching for something else
             </p>
             <button
@@ -511,7 +511,7 @@ function JobsFilterInner({
                 setSearchInput("");
                 router.push("/jobs");
               }}
-              className="text-sm font-medium text-gray-900 underline underline-offset-4 hover:text-gray-600 transition-colors cursor-pointer"
+              className="text-sm font-medium text-gray-900 dark:text-zinc-100 underline underline-offset-4 hover:text-gray-600 dark:hover:text-zinc-400 transition-colors cursor-pointer"
             >
               Clear all filters
             </button>
@@ -523,12 +523,12 @@ function JobsFilterInner({
             {jobs.map((job) => (
               <div
                 key={job.slug}
-                className="relative rounded-xl border border-gray-100 overflow-hidden"
+                className="relative rounded-xl border border-gray-100 dark:border-white/10 overflow-hidden"
               >
                 <div
                   onClick={() => session ? router.push(`/jobs/${job.slug}`) : undefined}
                   role="link"
-                  className={`group block p-4 sm:p-5 h-full transition-all ${session ? "cursor-pointer hover:border-gray-200 hover:shadow-md hover:shadow-gray-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
+                  className={`group block p-4 sm:p-5 h-full transition-all ${session ? "cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
                 >
                   <div className="flex flex-col gap-3 h-full">
                     <div className="flex items-center justify-between gap-2">
@@ -537,26 +537,26 @@ function JobsFilterInner({
                           <img
                             src={job.logo}
                             alt=""
-                            className="w-7 h-7 rounded-md object-contain bg-white p-0.5 border border-gray-200 flex-shrink-0"
+                            className="w-7 h-7 rounded-md object-contain bg-white dark:bg-[#0f1113] p-0.5 border border-gray-200 dark:border-white/15 flex-shrink-0"
                           />
                         ) : (
-                          <span className="w-7 h-7 rounded-md bg-green-200 flex items-center justify-center text-green-700 font-bold text-xs flex-shrink-0" aria-hidden="true">
+                          <span className="w-7 h-7 rounded-md bg-green-200 dark:bg-green-500/20 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-xs flex-shrink-0" aria-hidden="true">
                             {job.company.charAt(0)}
                           </span>
                         )}
-                        <span className="text-sm text-gray-500 font-medium truncate">{job.company}</span>
+                        <span className="text-sm text-gray-500 dark:text-zinc-400 font-medium truncate">{job.company}</span>
                       </span>
                       {job.source === "company" && (
-                        <span className="text-[10px] font-semibold text-green-700 bg-green-200/60 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
+                        <span className="text-[10px] font-semibold text-green-700 dark:text-green-400 bg-green-200/60 dark:bg-green-500/20 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
                           Hiring
                         </span>
                       )}
                     </div>
-                    <h3 className="text-[15px] font-semibold text-gray-900 group-hover:text-gray-700 transition-colors line-clamp-2 leading-snug">
+                    <h3 className="text-[15px] font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-gray-700 dark:group-hover:text-zinc-300 transition-colors line-clamp-2 leading-snug">
                       {job.title}
                     </h3>
                     <div className="flex flex-col gap-1.5 mt-auto">
-                      <span className="flex items-center gap-1 text-xs text-gray-400">
+                      <span className="flex items-center gap-1 text-xs text-gray-400 dark:text-zinc-500">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
                           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                           <circle cx="12" cy="10" r="3" />
@@ -564,10 +564,10 @@ function JobsFilterInner({
                         <span className="truncate">{job.location}</span>
                       </span>
                       {job.salary && (
-                        <span className="text-sm font-semibold text-gray-900">{formatSalary(job.salary)}</span>
+                        <span className="text-sm font-semibold text-gray-900 dark:text-zinc-100">{formatSalary(job.salary)}</span>
                       )}
-                      <div className="flex items-center justify-between pt-2 mt-1 border-t border-gray-100">
-                        <p className="text-xs text-gray-400">
+                      <div className="flex items-center justify-between pt-2 mt-1 border-t border-gray-100 dark:border-white/10">
+                        <p className="text-xs text-gray-400 dark:text-zinc-500">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
                         {session ? (
@@ -583,18 +583,18 @@ function JobsFilterInner({
                           {job.postedByImage ? (
                             <img src={job.postedByImage} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />
                           ) : (
-                            <div className="w-4 h-4 rounded-full bg-gray-200 flex items-center justify-center text-[8px] font-semibold text-gray-500">
+                            <div className="w-4 h-4 rounded-full bg-gray-200 dark:bg-white/15 flex items-center justify-center text-[8px] font-semibold text-gray-500 dark:text-zinc-400">
                               {job.postedByName[0]?.toUpperCase()}
                             </div>
                           )}
-                          <span className="text-[11px] text-gray-400 truncate">Shared by {job.postedByName}</span>
+                          <span className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">Shared by {job.postedByName}</span>
                         </div>
                       )}
                     </div>
                   </div>
                 </div>
                 {!session && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-white/30 backdrop-blur-[1px] rounded-xl">
+                  <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-xl">
                     <button
                       onClick={() => signIn("google", { callbackUrl: window.location.href })}
                       className="cursor-pointer hover:opacity-90 transition-opacity"
@@ -612,7 +612,7 @@ function JobsFilterInner({
               job.source === "company" ? (
                 <div
                   key={job.slug}
-                  className="relative rounded-xl border border-green-200 bg-green-50/40 overflow-hidden"
+                  className="relative rounded-xl border border-green-200 dark:border-green-500/30 bg-green-50/40 overflow-hidden"
                 >
                   <div
                     onClick={() => session ? router.push(`/jobs/${job.slug}`) : undefined}
@@ -625,18 +625,18 @@ function JobsFilterInner({
                           <img
                             src={job.logo}
                             alt={job.company}
-                            className="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-gray-200 flex-shrink-0"
+                            className="w-10 h-10 rounded-lg object-contain bg-white dark:bg-[#0f1113] p-0.5 border border-gray-200 dark:border-white/15 flex-shrink-0"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-lg bg-green-200 flex items-center justify-center text-green-700 font-bold text-sm flex-shrink-0">
+                          <div className="w-10 h-10 rounded-lg bg-green-200 dark:bg-green-500/20 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0">
                             {job.company.charAt(0)}
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
-                          <span className="text-sm font-medium text-gray-600">{job.company}</span>
+                          <span className="text-sm font-medium text-gray-600 dark:text-zinc-400">{job.company}</span>
                           <div className="flex items-center gap-2 flex-wrap">
                             {job.location && (
-                              <span className="flex items-center gap-1 text-xs text-gray-400">
+                              <span className="flex items-center gap-1 text-xs text-gray-400 dark:text-zinc-500">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
                                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                                   <circle cx="12" cy="10" r="3" />
@@ -645,27 +645,27 @@ function JobsFilterInner({
                               </span>
                             )}
                             {job.salary && (
-                              <span className="text-xs font-semibold text-gray-700">{formatSalary(job.salary)}</span>
+                              <span className="text-xs font-semibold text-gray-700 dark:text-zinc-300">{formatSalary(job.salary)}</span>
                             )}
                           </div>
                         </div>
-                        <span className="text-[10px] font-semibold text-green-700 bg-green-200/60 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
+                        <span className="text-[10px] font-semibold text-green-700 dark:text-green-400 bg-green-200/60 dark:bg-green-500/20 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
                           Hiring
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-bold text-gray-900 group-hover:text-gray-700 transition-colors">
+                      <h3 className="text-lg font-bold text-gray-900 dark:text-zinc-100 group-hover:text-gray-700 dark:group-hover:text-zinc-300 transition-colors">
                         {job.title}
                       </h3>
 
                       {job.description && (
-                        <p className="text-sm text-gray-600 leading-relaxed line-clamp-3 break-words overflow-hidden">
+                        <p className="text-sm text-gray-600 dark:text-zinc-400 leading-relaxed line-clamp-3 break-words overflow-hidden">
                           {job.description}
                         </p>
                       )}
 
                       <div className="flex items-center justify-between gap-3 pt-1">
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-400 dark:text-zinc-500">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
                         {session ? (
@@ -704,17 +704,17 @@ function JobsFilterInner({
                           {job.postedByImage ? (
                             <img src={job.postedByImage} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />
                           ) : (
-                            <div className="w-4 h-4 rounded-full bg-gray-200 flex items-center justify-center text-[8px] font-semibold text-gray-500">
+                            <div className="w-4 h-4 rounded-full bg-gray-200 dark:bg-white/15 flex items-center justify-center text-[8px] font-semibold text-gray-500 dark:text-zinc-400">
                               {job.postedByName[0]?.toUpperCase()}
                             </div>
                           )}
-                          <span className="text-[11px] text-gray-400 truncate">Shared by {job.postedByName}</span>
+                          <span className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">Shared by {job.postedByName}</span>
                         </div>
                       )}
                     </div>
                   </div>
                   {!session && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 backdrop-blur-[1px] rounded-xl">
+                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-xl">
                       <button
                         onClick={() => signIn("google", { callbackUrl: window.location.href })}
                         className="cursor-pointer hover:opacity-90 transition-opacity"
@@ -727,20 +727,20 @@ function JobsFilterInner({
               ) : (
                 <div
                   key={job.slug}
-                  className="relative rounded-xl border border-gray-100 overflow-hidden"
+                  className="relative rounded-xl border border-gray-100 dark:border-white/10 overflow-hidden"
                 >
                   <div
                     onClick={() => session ? router.push(`/jobs/${job.slug}`) : undefined}
                     role="link"
-                    className={`group block p-4 sm:p-5 transition-all ${session ? "cursor-pointer hover:border-gray-200 hover:shadow-md hover:shadow-gray-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
+                    className={`group block p-4 sm:p-5 transition-all ${session ? "cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
                   >
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-[15px] font-semibold text-gray-900 group-hover:text-gray-700 transition-colors">
+                        <h3 className="text-[15px] font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-gray-700 dark:group-hover:text-zinc-300 transition-colors">
                           {job.title}
                         </h3>
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                          <span className="flex items-center gap-1 text-sm text-gray-500">
+                          <span className="flex items-center gap-1 text-sm text-gray-500 dark:text-zinc-400">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
                               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                               <circle cx="12" cy="10" r="3" />
@@ -753,12 +753,12 @@ function JobsFilterInner({
                             </span>
                           )}
                           {job.salary && (
-                            <span className="text-sm font-semibold text-gray-900">
+                            <span className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
                               {formatSalary(job.salary)}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-400 mt-1.5">
+                        <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1.5">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
                       </div>
@@ -778,16 +778,16 @@ function JobsFilterInner({
                         {job.postedByImage ? (
                           <img src={job.postedByImage} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />
                         ) : (
-                          <div className="w-4 h-4 rounded-full bg-gray-200 flex items-center justify-center text-[8px] font-semibold text-gray-500">
+                          <div className="w-4 h-4 rounded-full bg-gray-200 dark:bg-white/15 flex items-center justify-center text-[8px] font-semibold text-gray-500 dark:text-zinc-400">
                             {job.postedByName[0]?.toUpperCase()}
                           </div>
                         )}
-                        <span className="text-[11px] text-gray-400 truncate">Shared by {job.postedByName}</span>
+                        <span className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">Shared by {job.postedByName}</span>
                       </div>
                     )}
                   </div>
                   {!session && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 backdrop-blur-[1px] rounded-xl">
+                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-xl">
                       <button
                         onClick={() => signIn("google", { callbackUrl: window.location.href })}
                         className="cursor-pointer hover:opacity-90 transition-opacity"
@@ -808,7 +808,7 @@ function JobsFilterInner({
                 <Link
                   href={(() => { const p = new URLSearchParams(searchParams.toString()); if (currentPage === 2) p.delete("page"); else p.set("page", String(currentPage - 1)); const qs = p.toString(); return qs ? `/jobs?${qs}` : "/jobs"; })()}
                   scroll={true}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M15 18l-6-6 6-6" />
@@ -816,21 +816,21 @@ function JobsFilterInner({
                   Previous
                 </Link>
               ) : (
-                <span className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-white opacity-40">
+                <span className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] opacity-40">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M15 18l-6-6 6-6" />
                   </svg>
                   Previous
                 </span>
               )}
-              <span className="text-sm text-gray-500 px-3">
-                Page <span className="font-semibold text-gray-900">{currentPage}</span> of {totalPages}
+              <span className="text-sm text-gray-500 dark:text-zinc-400 px-3">
+                Page <span className="font-semibold text-gray-900 dark:text-zinc-100">{currentPage}</span> of {totalPages}
               </span>
               {currentPage < totalPages ? (
                 <Link
                   href={(() => { const p = new URLSearchParams(searchParams.toString()); p.set("page", String(currentPage + 1)); return `/jobs?${p.toString()}`; })()}
                   scroll={true}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
                 >
                   Next
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -838,7 +838,7 @@ function JobsFilterInner({
                   </svg>
                 </Link>
               ) : (
-                <span className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-white opacity-40">
+                <span className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] opacity-40">
                   Next
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M9 18l6-6-6-6" />

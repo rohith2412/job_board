@@ -74,13 +74,13 @@ export async function FilteredJobsPage({
   );
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         <div className="px-6 pt-8 pb-4">
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-100 tracking-tight">
             {heading}
           </h1>
-          <p className="text-gray-500 mt-2 text-sm sm:text-base">{subheading}</p>
+          <p className="text-gray-500 dark:text-zinc-400 mt-2 text-sm sm:text-base">{subheading}</p>
         </div>
         <JobsFilter
           jobs={serialized}

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import FeedTheme from "@/components/feed/FeedTheme";
 
 export const metadata: Metadata = {
   title: "Feed | Reblet",
@@ -9,8 +8,7 @@ export const metadata: Metadata = {
 export default function FeedLayout({ children }: LayoutProps<"/feed">) {
   return (
     <>
-      <FeedTheme />
-      <div className="flex-1 bg-white text-gray-900 dark:bg-zinc-950 dark:text-zinc-100">{children}</div>
+      <div className="flex-1 bg-white text-gray-900 dark:bg-[#0f1113] dark:text-zinc-100">{children}</div>
     </>
   );
 }

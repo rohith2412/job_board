@@ -70,7 +70,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   return (
     <article
       onClick={linkToPost ? () => router.push(postUrl) : undefined}
-      className={`border-b border-gray-100 px-4 py-4 transition-colors dark:border-zinc-800 ${linkToPost ? "cursor-pointer hover:bg-gray-50/70 dark:hover:bg-zinc-900/50" : ""} ${deleting ? "opacity-40" : ""}`}
+      className={`border-b border-gray-100 px-4 py-4 transition-colors dark:border-zinc-800 ${linkToPost ? "cursor-pointer hover:bg-gray-50/70 dark:hover:bg-[#0f1113]/50" : ""} ${deleting ? "opacity-40" : ""}`}
     >
       <div className="flex gap-3">
         <Link href={`/feed/u/${post.author.id}`} onClick={(e) => e.stopPropagation()} className="shrink-0">
@@ -96,15 +96,15 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
                 onClick={() => setMenu((m) => !m)}
                 aria-label="Post options"
                 aria-expanded={menu}
-                className="-mr-1.5 -mt-1 rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="-mr-1.5 -mt-1 rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-zinc-200"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
               </button>
               {menu && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-                  <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-gray-200 bg-white p-1 text-sm shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-                    <button onClick={() => { setMenu(false); share(); }} className="block w-full rounded-lg px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-zinc-800">
+                  <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-gray-200 bg-white p-1 text-sm shadow-lg dark:border-zinc-800 dark:bg-[#0f1113]">
+                    <button onClick={() => { setMenu(false); share(); }} className="block w-full rounded-lg px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-white/10">
                       Copy link
                     </button>
                     {post.canDelete && (
@@ -170,7 +170,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             <button
               onClick={share}
               aria-label="Share"
-              className="flex items-center gap-1.5 rounded-full px-2 py-1.5 transition-colors hover:bg-gray-100 hover:text-gray-800 cursor-pointer dark:hover:bg-zinc-800 dark:hover:text-white"
+              className="flex items-center gap-1.5 rounded-full px-2 py-1.5 transition-colors hover:bg-gray-100 hover:text-gray-800 cursor-pointer dark:hover:bg-white/10 dark:hover:text-white"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" />

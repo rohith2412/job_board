@@ -27,19 +27,19 @@ export default function CookieConsent() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 p-4 sm:p-6">
-      <div className="mx-auto max-w-xl bg-white rounded-2xl border border-gray-200 shadow-lg p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+      <div className="mx-auto max-w-xl bg-white dark:bg-[#0f1113] rounded-2xl border border-gray-200 dark:border-white/15 shadow-lg p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900 mb-1">
+          <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-1">
             We use cookies
           </p>
-          <p className="text-xs text-gray-500 leading-relaxed">
+          <p className="text-xs text-gray-500 dark:text-zinc-400 leading-relaxed">
             We use cookies and analytics to improve your experience and understand how our site is used.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={decline}
-            className="px-4 py-2 rounded-full text-xs font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-full text-xs font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             Decline
           </button>

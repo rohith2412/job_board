@@ -29,7 +29,7 @@ export default function FeedPage() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className="relative py-3 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:hover:bg-zinc-900"
+              className="relative py-3 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:hover:bg-[#0f1113]"
             >
               <span className={tab === key ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>{label}</span>
               {tab === key && <span className="absolute inset-x-1/3 bottom-0 h-1 rounded-full bg-green-500" />}

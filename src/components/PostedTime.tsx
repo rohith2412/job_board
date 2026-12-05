@@ -22,5 +22,5 @@ export default function PostedTime({ date }: { date: string }) {
 
   if (!label) return null;
 
-  return <span className="text-sm text-gray-400">Posted {label}</span>;
+  return <span className="text-sm text-gray-400 dark:text-zinc-500">Posted {label}</span>;
 }

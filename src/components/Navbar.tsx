@@ -3,6 +3,8 @@
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import ThemeToggle from "@/components/ThemeToggle";
+import { DARK_READY } from "@/lib/theme";
 
 const SECTIONS = [
   { href: "/jobs", label: "Jobs" },
@@ -14,7 +16,7 @@ function NavbarContent() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-100 dark:bg-zinc-950/80 dark:border-zinc-800">
+    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-100 dark:bg-[#0f1113]/80 dark:border-zinc-800">
       <div className="mx-auto max-w-2xl flex items-center justify-between px-6 py-3">
         <Link href="/jobs" className="flex items-center gap-2.5">
           <img
@@ -27,8 +29,9 @@ function NavbarContent() {
           </span>
         </Link>
 
-        <div className="flex items-center gap-3 sm:gap-4">
-          <nav className="flex items-center rounded-full bg-gray-100 p-0.5 dark:bg-zinc-900" aria-label="Sections">
+        <div className="flex items-center gap-2 sm:gap-4">
+          {DARK_READY.test(pathname) && <ThemeToggle />}
+          <nav className="flex items-center rounded-full bg-gray-100 p-0.5 dark:bg-[#0f1113]" aria-label="Sections">
             {SECTIONS.map((s) => {
               const active = pathname === s.href || pathname.startsWith(`${s.href}/`);
               return (
@@ -38,7 +41,7 @@ function NavbarContent() {
                   aria-current={active ? "page" : undefined}
                   className={`rounded-full px-3.5 py-1 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-white text-gray-900 shadow-sm dark:bg-zinc-800 dark:text-white"
+                      ? "bg-white text-gray-900 shadow-sm dark:bg-white/10 dark:text-white"
                       : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
@@ -48,7 +51,7 @@ function NavbarContent() {
             })}
           </nav>
           {status === "loading" ? (
-            <div className="w-8 h-8 rounded-full bg-gray-100 animate-pulse dark:bg-zinc-800" />
+            <div className="w-8 h-8 rounded-full bg-gray-100 animate-pulse dark:bg-white/10" />
           ) : session?.user ? (
             <Link href="/profile">
               {session.user.image ? (
@@ -67,7 +70,7 @@ function NavbarContent() {
           ) : (
             <Link
               href="/login"
-              className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors dark:text-zinc-400 dark:hover:text-white"
+              className="whitespace-nowrap text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors dark:text-zinc-400 dark:hover:text-white"
             >
               Sign in
             </Link>

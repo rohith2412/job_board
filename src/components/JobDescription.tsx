@@ -17,7 +17,7 @@ export default function JobDescription({ text }: { text: string }) {
     <div>
       <div
         ref={ref}
-        className={`text-sm text-gray-600 leading-relaxed whitespace-pre-line break-words overflow-hidden ${
+        className={`text-sm text-gray-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line break-words overflow-hidden ${
           expanded ? "" : "max-h-40"
         }`}
       >
@@ -26,7 +26,7 @@ export default function JobDescription({ text }: { text: string }) {
       {needsClamp && (
         <button
           onClick={() => setExpanded(!expanded)}
-          className="mt-2 text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
+          className="mt-2 text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 transition-colors cursor-pointer"
         >
           {expanded ? "Show less" : "Show more"}
         </button>

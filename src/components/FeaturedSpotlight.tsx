@@ -77,11 +77,11 @@ export default function FeaturedSpotlight() {
       ref={dialogRef}
       aria-labelledby="featured-spotlight-title"
       onClose={handleClosed}
-      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(380px,calc(100vw-1.5rem))] overflow-y-auto rounded-3xl bg-white p-4 outline-none shadow-[0_20px_60px_rgba(0,0,0,0.25)] backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(380px,calc(100vw-1.5rem))] overflow-y-auto rounded-3xl bg-white dark:bg-[#0f1113] p-4 outline-none shadow-[0_20px_60px_rgba(0,0,0,0.25)] backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <div className="mb-3 flex items-center justify-between">
-        <p id="featured-spotlight-title" className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-          <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-green-600" aria-hidden="true">
+        <p id="featured-spotlight-title" className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-zinc-100">
+          <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-green-600 dark:text-green-400" aria-hidden="true">
             <path d={STAR_PATH} />
           </svg>
           Featured student
@@ -90,7 +90,7 @@ export default function FeaturedSpotlight() {
           type="button"
           onClick={close}
           aria-label="Close"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -109,9 +109,9 @@ export default function FeaturedSpotlight() {
           See more students
         </Link>
       </div>
-      <p className="mt-3 text-center text-xs text-gray-500">
+      <p className="mt-3 text-center text-xs text-gray-500 dark:text-zinc-400">
         Want to be here?{" "}
-        <Link href="/featured" onClick={close} className="font-semibold text-green-700 hover:text-green-800">
+        <Link href="/featured" onClick={close} className="font-semibold text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300">
           Get featured →
         </Link>
       </p>

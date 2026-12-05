@@ -23,7 +23,7 @@ export default function PhotoGrid({ images }: { images: PostImage[] }) {
             key={img.url}
             onClick={() => setOpen(i)}
             aria-label={`Open photo ${i + 1} of ${images.length}`}
-            className={`relative block min-h-0 overflow-hidden bg-gray-100 cursor-zoom-in dark:bg-zinc-900 ${images.length === 3 && i === 0 ? "row-span-2" : ""}`}
+            className={`relative block min-h-0 overflow-hidden bg-gray-100 cursor-zoom-in dark:bg-[#0f1113] ${images.length === 3 && i === 0 ? "row-span-2" : ""}`}
           >
             <img
               src={img.url}

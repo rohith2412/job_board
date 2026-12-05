@@ -11,7 +11,7 @@ export default function Avatar({ name, image, size = 40, official = false }: { n
       width={size}
       height={size}
       referrerPolicy="no-referrer"
-      className="shrink-0 rounded-full object-cover bg-gray-100 dark:bg-zinc-800"
+      className="shrink-0 rounded-full object-cover bg-gray-100 dark:bg-white/10"
       style={{ width: size, height: size }}
     />
   ) : (

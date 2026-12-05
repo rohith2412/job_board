@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { Anaheim } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
-import { THEME_BOOT_SCRIPT } from "@/components/feed/theme";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import ThemeController from "@/components/ThemeController";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import PageTracker from "@/components/PageTracker";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="feed-theme" strategy="beforeInteractive">
           {THEME_BOOT_SCRIPT}
         </Script>
+        <Suspense fallback={null}><ThemeController /></Suspense>
         <SessionProvider>
           <Navbar />
           <FeaturedSpotlight />

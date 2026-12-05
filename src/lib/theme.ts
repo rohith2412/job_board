@@ -1,0 +1,23 @@
+// Site theme preference: "system" follows the device; stored per browser.
+export type ThemePref = "system" | "light" | "dark";
+export const THEME_KEY = "rb_theme";
+export const THEME_EVENT = "rb-theme";
+
+// Pages with dark styles. Other pages (admin, blog, ...) stay light until they get them.
+export const DARK_READY = /^\/(jobs|feed|profile)(\/|$)/;
+
+export function readThemePref(): ThemePref {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === "light" || v === "dark" ? v : "system";
+  } catch {
+    return "system";
+  }
+}
+
+export function prefersDark(pref: ThemePref) {
+  return pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+// Runs from the root layout before hydration so dark pages don't flash white.
+export const THEME_BOOT_SCRIPT = `(function(){try{if(!${DARK_READY}.test(location.pathname))return;var t=localStorage.getItem("${THEME_KEY}");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`;

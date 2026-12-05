@@ -15,7 +15,7 @@ export default function AuthJobCard({ children }: { children: React.ReactNode })
         <div className="blur-[3px] opacity-60 select-none pointer-events-none">
           {children}
         </div>
-        <div className="absolute inset-0 flex items-center justify-center bg-white/30 backdrop-blur-[1px] rounded-2xl">
+        <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-2xl">
           <button
             onClick={() => signIn("google", { callbackUrl: window.location.href })}
             className="cursor-pointer hover:opacity-90 transition-opacity"
