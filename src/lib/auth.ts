@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { connectDB } from "./mongodb";
 import { User } from "@/models/User";
+import { isAvatar } from "@/lib/avatars";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -49,12 +50,14 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       if (account?.provider === "google") {
         await connectDB();
+        // A built-in avatar the user picked wins over their Google photo, so only refresh photos they didn't choose.
+        const existing = (await User.findOne({ email: user.email }).select("image").lean()) as { image?: string } | null;
         await User.findOneAndUpdate(
           { email: user.email },
           {
             email: user.email,
             name: user.name,
-            image: user.image,
+            ...(isAvatar(existing?.image) ? {} : { image: user.image }),
           },
           { upsert: true, new: true }
         );
@@ -62,7 +65,8 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, trigger }) {
-      if (trigger === "update") {
+      // Read the saved photo at sign-in too, so a chosen avatar shows instead of the provider's photo.
+      if (trigger === "update" || trigger === "signIn" || trigger === "signUp") {
         await connectDB();
         const dbUser = await User.findOne({ email: token.email }).lean();
         if (dbUser) {
