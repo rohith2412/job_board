@@ -9,6 +9,7 @@ import Avatar from "@/components/feed/Avatar";
 import AuthorBadge from "@/components/feed/AuthorBadge";
 import FeedHeader from "@/components/feed/FeedHeader";
 import FeedList from "@/components/feed/FeedList";
+import { trackProfileView } from "@/components/feed/track";
 
 type Profile = {
   user: PublicUser & { joinedAt: string };
@@ -31,6 +32,7 @@ export default function ProfileView({ id }: { id: string }) {
       .then((d) => {
         if (cancelled) return;
         setProfile(d);
+        trackProfileView(id);
       })
       .catch(() => !cancelled && setMissing(true));
     return () => {
@@ -68,7 +70,7 @@ export default function ProfileView({ id }: { id: string }) {
       {profile && (
         <>
           <section className="border-b border-gray-100 px-4 pb-4 dark:border-zinc-800">
-            <div className="-mx-4 h-24 bg-gradient-to-r from-green-200 via-green-300 to-emerald-200 dark:from-green-950 dark:via-green-900 dark:to-emerald-950" />
+            <div className="-mx-4 h-24 bg-gray-200 dark:bg-zinc-800" />
             <div className="-mt-10 flex items-end justify-between gap-3">
               <div className="rounded-full border-4 border-white dark:border-[#0f1113]">
                 <Avatar name={profile.user.name} image={profile.user.image} official={profile.user.official} size={80} />

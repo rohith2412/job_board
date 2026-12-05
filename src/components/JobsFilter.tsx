@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
@@ -244,7 +244,7 @@ function ApplyButton({ link }: { link: string }) {
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-300 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
+      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
     >
       Apply
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -285,8 +285,11 @@ function JobsFilterInner({
   const dateFilter = searchParams.get("date") ? parseInt(searchParams.get("date")!, 10) : null;
   const searchParam = searchParams.get("q") || "";
   const [searchInput, setSearchInput] = useState(searchParam);
+  // The search last sent to the URL, so the box isn't reset to it when the URL catches up while you type.
+  const sentSearch = useRef(searchParam);
+  const [, startTransition] = useTransition();
 
-  const updateFilters = useCallback((updates: Record<string, string | null>) => {
+  const updateFilters = useCallback((updates: Record<string, string | null>, { replace = false } = {}) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("page");
     for (const [key, value] of Object.entries(updates)) {
@@ -297,18 +300,26 @@ function JobsFilterInner({
       }
     }
     const qs = params.toString();
-    router.push(qs ? `/jobs?${qs}` : "/jobs");
+    const url = qs ? `/jobs?${qs}` : "/jobs";
+    startTransition(() => {
+      if (replace) router.replace(url, { scroll: false });
+      else router.push(url, { scroll: false });
+    });
   }, [searchParams, router]);
 
   useEffect(() => {
-    if (searchInput === searchParam) return;
+    if (searchInput === sentSearch.current) return;
     const timer = setTimeout(() => {
-      updateFilters({ q: searchInput || null });
+      sentSearch.current = searchInput;
+      updateFilters({ q: searchInput || null }, { replace: true });
     }, 400);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, updateFilters]);
 
+  // Follow the URL only when it changes from somewhere else, like the back button or a link.
   useEffect(() => {
+    if (searchParam === sentSearch.current) return;
+    sentSearch.current = searchParam;
     setSearchInput(searchParam);
   }, [searchParam]);
 
@@ -368,7 +379,7 @@ function JobsFilterInner({
               />
               {searchInput && (
                 <button
-                  onClick={() => { setSearchInput(""); updateFilters({ q: null }); }}
+                  onClick={() => { setSearchInput(""); sentSearch.current = ""; updateFilters({ q: null }, { replace: true }); }}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-400 cursor-pointer"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -573,7 +584,7 @@ function JobsFilterInner({
                         {session ? (
                           <ApplyButton link={job.link} />
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-green-300 text-black text-xs font-semibold border-2 border-black shadow-[0_3px_0_0_#000] flex-shrink-0">
+                          <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_3px_0_0_#000] flex-shrink-0">
                             Apply
                           </span>
                         )}
@@ -675,7 +686,7 @@ function JobsFilterInner({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-300 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
+                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
                             >
                               Apply
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -685,13 +696,13 @@ function JobsFilterInner({
                           ) : (
                             <span
                               onClick={(e) => { e.stopPropagation(); router.push(`/jobs/${job.slug}/apply`); }}
-                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-300 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0 cursor-pointer"
                             >
                               Apply on Reblet
                             </span>
                           )
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-300 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] flex-shrink-0">
+                          <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] flex-shrink-0">
                             Apply
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M7 17L17 7" /><path d="M7 7h10v10" />
@@ -736,6 +747,20 @@ function JobsFilterInner({
                   >
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex-1 min-w-0">
+                        <span className="mb-2 flex min-w-0 items-center gap-2">
+                          {job.logo ? (
+                            <img
+                              src={job.logo}
+                              alt=""
+                              className="w-7 h-7 rounded-md object-contain bg-white dark:bg-[#0f1113] p-0.5 border border-gray-200 dark:border-white/15 flex-shrink-0"
+                            />
+                          ) : (
+                            <span className="w-7 h-7 rounded-md bg-green-200 dark:bg-green-500/20 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-xs flex-shrink-0" aria-hidden="true">
+                              {job.company.charAt(0)}
+                            </span>
+                          )}
+                          <span className="text-sm text-gray-500 dark:text-zinc-400 font-medium truncate">{job.company}</span>
+                        </span>
                         <h3 className="text-[15px] font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-gray-700 dark:group-hover:text-zinc-300 transition-colors">
                           {job.title}
                         </h3>
@@ -765,7 +790,7 @@ function JobsFilterInner({
                       {session ? (
                         <ApplyButton link={job.link} />
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-300 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] flex-shrink-0">
+                        <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] flex-shrink-0">
                           Apply
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M5 12h14" /><path d="M12 5l7 7-7 7" />

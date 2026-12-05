@@ -84,7 +84,7 @@ export async function FilteredJobsPage({
         </div>
         <JobsFilter
           jobs={serialized}
-          locations={filterOptions.locations}
+          locations={filterOptions.countries}
           companies={filterOptions.companies}
           experienceTypes={filterOptions.types}
           currentPage={currentPage}

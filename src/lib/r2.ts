@@ -1,4 +1,5 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { usingDemoDatabase } from "@/lib/demo-db";
 
 const s3 = new S3Client({
   region: "auto",
@@ -30,7 +31,11 @@ export function r2KeyFromUrl(url: string): string | null {
   return url.startsWith(prefix) ? url.slice(prefix.length) : null;
 }
 
+// The demo database is a copy of production that shares this bucket, so a delete made from it would remove
+// files live records still use. Deletes are skipped there.
+
 export async function deleteFromR2(key: string) {
+  if (usingDemoDatabase()) return;
   await s3.send(
     new DeleteObjectCommand({ Bucket: process.env.CLOUDFLARE_R2_BUCKET!, Key: key })
   );

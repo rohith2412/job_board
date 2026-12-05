@@ -7,12 +7,14 @@ import { PostLike } from "@/models/PostLike";
 import { PostComment } from "@/models/PostComment";
 import { CommentLike } from "@/models/CommentLike";
 import { Notification } from "@/models/Notification";
+import { hiddenAiAuthors } from "@/lib/ai-content";
 
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/posts/[id]">) {
   await connection();
   const { id } = await ctx.params;
   const post = await findPost(id);
   if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  if ((await hiddenAiAuthors()).some((a) => a.equals(post.author))) return NextResponse.json({ error: "Post not found" }, { status: 404 });
   const [serialized] = await serializePosts([post], await getViewer());
   if (!serialized) return NextResponse.json({ error: "Post not found" }, { status: 404 });
   return NextResponse.json({ post: serialized }, { headers: { "Cache-Control": "no-store" } });

@@ -18,3 +18,20 @@ export function isTopic(v: unknown): v is Topic {
 export function topicOf(v?: string | null) {
   return TOPICS.find((t) => t.value === v) ?? null;
 }
+
+// Picks a topic from what a post says, so posts are filed without the author choosing one.
+// Checked in order: a post about an interview that ends in a question is filed under Interview, not Question.
+const TOPIC_RULES: [Topic, RegExp][] = [
+  ["offer", /\b(got|get|received|accepted|signed|landed|have|had)\b[^.!?\n]{0,40}\boffers?\b|\b(return|verbal|written|competing) offers?\b|\boffers? (from|letter|call|deadline)\b|\bnegotiat(e|ed|ing|ion)\b/i],
+  ["rejection", /\breject(ed|ion|ions)?\b|\bunfortunately\b|\bghosted\b|\bdidn'?t (get|make|pass) (it|the|through)\b|\bnot moving forward\b|\bno luck\b/i],
+  ["oa", /\bOAs?\b|\bonline assessments?\b|\bhackerrank\b|\bcodesignal\b|\bcodility\b|\bcoding (assessment|challenge|test)s?\b|\btake-?home\b/i],
+  ["interview", /\binterview(s|ed|ing)?\b|\bon-?sites?\b|\bphone screens?\b|\btechnical screens?\b|\bsuper ?day\b|\bfinal rounds?\b|\bbehaviou?ral\b|\bmock\b|\bleetcode\b/i],
+  ["resume", /\bresumes?\b|\brésumés?\b|\bCVs?\b|\bcover letters?\b|\bportfolio\b/i],
+  ["win", /\b(landed|passed|cleared|accepted|finally|made it|got (in|the job|the role|the internship)|moved (on )?to the (next|final))\b|\bwin\b|🎉/i],
+];
+const QUESTION = /\?\s*$|^(how|what|which|when|where|why|should|does|do|is|are|can|could|would|anyone|any)\b/im;
+
+export function classifyTopic(text: string): Topic | null {
+  for (const [topic, rule] of TOPIC_RULES) if (rule.test(text)) return topic;
+  return QUESTION.test(text.trim()) ? "question" : null;
+}

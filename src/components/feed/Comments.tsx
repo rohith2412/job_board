@@ -66,7 +66,7 @@ export default function Comments({ postId, viewer }: { postId: string; viewer: V
         </div>
       ) : (
         <p className="border-b border-gray-100 px-4 py-4 text-sm text-gray-500 dark:border-zinc-800 dark:text-zinc-400">
-          <Link href="/login?callbackUrl=/feed" className="font-semibold text-green-700 hover:underline dark:text-green-400">Sign in</Link> to comment.
+          <Link href="/login?callbackUrl=/feed" className="font-semibold text-[#1d9bf0] hover:underline">Sign in</Link> to comment.
         </p>
       )}
 
@@ -179,7 +179,7 @@ function CommentRow({
             {likes > 0 && <span className="tabular-nums">{likes}</span>}
           </button>
           {canReply && (
-            <button onClick={onReply} className="hover:text-green-700 cursor-pointer dark:hover:text-green-400">
+            <button onClick={onReply} className="hover:text-[#1d9bf0] cursor-pointer">
               Reply
             </button>
           )}

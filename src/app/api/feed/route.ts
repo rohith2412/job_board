@@ -7,6 +7,7 @@ import { isTopic } from "@/lib/topics";
 import { Post } from "@/models/Post";
 import { Follow } from "@/models/Follow";
 import { Bookmark } from "@/models/Bookmark";
+import { hiddenAiAuthors } from "@/lib/ai-content";
 
 type Sort = "hot" | "new" | "top";
 
@@ -42,7 +43,15 @@ export async function GET(req: NextRequest) {
     }
   }
   if (isTopic(topic)) match.topic = topic;
-  if (q) match.text = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+  if (q) {
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // "#fish" finds that exact hashtag, not "#fishing".
+    const tag = /^#[A-Za-z][A-Za-z0-9_]*$/.test(q);
+    match.text = { $regex: tag ? `(^|[^\\w&/#])${escaped}(?![A-Za-z0-9_])` : escaped, $options: "i" };
+  }
+  // AI accounts' posts stay out unless the admin has turned AI content on.
+  const hidden = await hiddenAiAuthors();
+  if (hidden.length) match.$and = [{ author: { $nin: hidden } }];
   if (sort === "top") match.createdAt = { $gte: new Date(Date.now() - 7 * 86_400_000) };
 
   const now = Date.now();

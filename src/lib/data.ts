@@ -5,6 +5,7 @@ import { Company } from "@/models/Company";
 import { CompanyLogo } from "@/models/CompanyLogo";
 import { COMPANY_LOGOS_TAG } from "@/lib/company-logos";
 import { User } from "@/models/User";
+import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 
 export interface JobFilters {
   search?: string;
@@ -15,20 +16,37 @@ export interface JobFilters {
   dateDays?: number;
 }
 
-function buildFilterQuery(filters: JobFilters) {
+// Every distinct location of listed jobs, grouped by the countries each one names.
+async function locationsByCountry() {
+  const locations = (await SavedJob.distinct("location", { featured: true })) as string[];
+  const map = new Map<string, string[]>();
+  for (const location of locations) {
+    for (const country of jobCountries(location)) map.set(country, [...(map.get(country) ?? []), location]);
+  }
+  return map;
+}
+
+async function buildFilterQuery(filters: JobFilters) {
   const query: any = { featured: true };
+  const byCountry = filters.location || filters.search ? await locationsByCountry() : null;
 
   if (filters.search) {
     const escaped = filters.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const { patterns, country } = locationSearchTerms(filters.search);
     query.$or = [
       { title: { $regex: escaped, $options: "i" } },
       { company: { $regex: escaped, $options: "i" } },
+      { location: { $regex: escaped, $options: "i" } },
+      ...patterns.map((p) => ({ location: { $regex: p, $options: "i" } })),
+      ...(country ? [{ location: { $in: byCountry?.get(country) ?? [] } }] : []),
     ];
   }
 
   if (filters.location) {
     if (filters.location.startsWith("^")) {
       query.location = { $regex: filters.location, $options: "i" };
+    } else if (byCountry?.has(filters.location)) {
+      query.location = { $in: byCountry.get(filters.location) };
     } else {
       query.location = filters.location;
     }
@@ -92,7 +110,7 @@ export async function getPaginatedFeaturedJobs(page: number, pageSize: number, f
   "use cache";
   cacheLife("minutes");
   await connectDB();
-  const query = buildFilterQuery(filters);
+  const query = await buildFilterQuery(filters);
   const jobs = await SavedJob.find(query)
     .sort({ createdAt: -1 })
     .skip((page - 1) * pageSize)
@@ -105,7 +123,7 @@ export async function getFeaturedJobsCount(filters: JobFilters = {}) {
   "use cache";
   cacheLife("minutes");
   await connectDB();
-  const query = buildFilterQuery(filters);
+  const query = await buildFilterQuery(filters);
   return SavedJob.countDocuments(query);
 }
 
@@ -120,6 +138,8 @@ export async function getJobFilterOptions() {
   ]);
   return JSON.parse(JSON.stringify({
     locations: (locations as string[]).filter((l) => l && !l.toLowerCase().includes("remote")).sort(),
+    // What the Location filter offers: whole countries rather than every raw location string.
+    countries: [...new Set((locations as string[]).flatMap(jobCountries))].sort(),
     companies: (companies as string[]).sort(),
     types: (types as string[]).filter(Boolean).sort(),
   }));

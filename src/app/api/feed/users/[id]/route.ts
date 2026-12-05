@@ -6,6 +6,7 @@ import { getViewer, toPublicUser } from "@/lib/social";
 import { User } from "@/models/User";
 import { Post } from "@/models/Post";
 import { Follow } from "@/models/Follow";
+import { getShowAiContent, isAiEmailAddress } from "@/lib/ai-content";
 
 // Public profile: name, photo, bio, counts, and whether the viewer follows them.
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/users/[id]">) {
@@ -17,6 +18,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/users/
     | { _id: Types.ObjectId; name: string; image?: string; bio?: string; email: string; createdAt: Date }
     | null;
   if (!user) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  if (isAiEmailAddress(user.email) && !(await getShowAiContent())) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
   const viewer = await getViewer();
   const [posts, followers, following, followedByMe] = await Promise.all([
     Post.countDocuments({ author: id }),

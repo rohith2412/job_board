@@ -17,6 +17,9 @@ export interface IFeaturedStudent {
   links?: string[];
   image?: string;
   active: boolean;
+  // The owner can hide a paid profile (kept, not shown) or remove it for good.
+  hidden?: boolean;
+  removedAt?: Date;
   stripeSessionId?: string;
   paidAt?: Date;
   expiresAt?: Date;
@@ -46,6 +49,8 @@ const FeaturedStudentSchema = new Schema<IFeaturedStudent>(
     links: [{ type: String }],
     image: { type: String, default: "" },
     active: { type: Boolean, default: false },
+    hidden: { type: Boolean, default: false },
+    removedAt: { type: Date },
     stripeSessionId: { type: String, unique: true, sparse: true },
     paidAt: { type: Date },
     expiresAt: { type: Date },

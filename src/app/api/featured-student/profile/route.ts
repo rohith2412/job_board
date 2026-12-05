@@ -135,6 +135,9 @@ export async function POST(req: NextRequest) {
   if (!record.expiresAt || record.expiresAt <= new Date()) {
     return NextResponse.json({ error: "This featured period has expired" }, { status: 410 });
   }
+  if (record.removedAt) {
+    return NextResponse.json({ error: "This featured profile was removed" }, { status: 410 });
+  }
   if (!record.image) {
     return NextResponse.json({ error: "Professional photo is required" }, { status: 400 });
   }

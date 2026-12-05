@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import JobReview from "@/components/admin/JobReview";
+import AiContentToggle from "@/components/admin/AiContentToggle";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -486,6 +487,7 @@ export default function AdminPage() {
 
         {tab === "bots" && (
           <div className="px-4 sm:px-6 py-4">
+            <AiContentToggle />
             <p className="mb-3 text-xs text-gray-400">
               Reblet&apos;s own account, the AI accounts and demo sample accounts. They aren&apos;t counted as users in the admin or analytics.
             </p>

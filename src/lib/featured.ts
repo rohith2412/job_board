@@ -33,6 +33,7 @@ export async function getLiveFeaturedStudents(): Promise<(FeaturedCardProfile & 
   await connectDB();
   const docs = await FeaturedStudent.find({
     active: true,
+    hidden: { $ne: true },
     expiresAt: { $gt: new Date() },
     headline: { $ne: "" },
     image: { $ne: "" },

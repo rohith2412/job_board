@@ -8,6 +8,7 @@ import { PostComment, COMMENT_TEXT_MAX } from "@/models/PostComment";
 import { User } from "@/models/User";
 import { CommentLike } from "@/models/CommentLike";
 import { notify } from "@/lib/notify";
+import { getShowAiContent, isAiEmailAddress } from "@/lib/ai-content";
 
 type CommentDoc = { _id: Types.ObjectId; author: Types.ObjectId; parent?: Types.ObjectId; text: string; likeCount?: number; createdAt: Date };
 
@@ -19,7 +20,9 @@ async function serialize(comments: CommentDoc[], viewerId: string | null, isAdmi
     bio?: string;
     email: string;
   }[];
-  const byId = new Map(authors.map((a) => [String(a._id), toPublicUser(a)]));
+  // Comments from AI accounts are left out while AI content is off.
+  const showAi = await getShowAiContent();
+  const byId = new Map(authors.filter((a) => showAi || !isAiEmailAddress(a.email)).map((a) => [String(a._id), toPublicUser(a)]));
   const liked = viewerId
     ? new Set(((await CommentLike.find({ user: viewerId, comment: { $in: comments.map((c) => c._id) } }).select("comment").lean()) as unknown as { comment: Types.ObjectId }[]).map((l) => String(l.comment)))
     : new Set<string>();

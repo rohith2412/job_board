@@ -6,7 +6,7 @@ import { findActiveFeatured, successPath } from "@/lib/featured";
 
 export type FeaturedStatus =
   | { status: "none" }
-  | { status: "draft" | "live"; href: string; expiresAt: string };
+  | { status: "draft" | "live"; href: string; expiresAt: string; hidden: boolean };
 
 export async function GET() {
   await connection();
@@ -24,6 +24,7 @@ export async function GET() {
           status: record.headline ? "live" : "draft",
           href: successPath(record.stripeSessionId),
           expiresAt: record.expiresAt.toISOString(),
+          hidden: Boolean(record.hidden),
         }
       : { status: "none" };
 

@@ -253,6 +253,7 @@ async function studentDraft(when: string, sharedAt: Map<string, Date>): Promise<
   const at = new Date(when).getTime();
   const students = (await FeaturedStudent.find({
     active: true,
+    hidden: { $ne: true },
     $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date(when) } }],
   })
     .sort({ createdAt: -1 })

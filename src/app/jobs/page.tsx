@@ -104,7 +104,7 @@ export default async function JobsPage({
         {currentPage === 1 && !hasFilters && <FeaturedStudentsStrip />}
         <JobsFilter
           jobs={serialized}
-          locations={filterOptions.locations}
+          locations={filterOptions.countries}
           companies={filterOptions.companies}
           experienceTypes={filterOptions.types}
           currentPage={currentPage}

@@ -8,6 +8,7 @@ import { SavedJob } from "@/models/SavedJob";
 import { notify } from "@/lib/notify";
 import { FEED_ENABLED } from "@/lib/features";
 import { getRebletAccount } from "@/lib/social";
+import { getShowAiContent } from "@/lib/ai-content";
 
 // AI accounts that keep the feed useful. Every one is shown with an "AI" badge, never posing as a student,
 // and they only post and reply: no likes or follows, so counts on the site reflect real people.
@@ -267,7 +268,9 @@ export async function runContentBots(at = new Date()) {
   const dayStart = new Date(`${day}T00:00:00-05:00`);
   const posted: string[] = [];
 
-  for (const bot of activeContentBots()) {
+  // The AI accounts don't post while AI content is hidden; Reblet's own roundup still goes out.
+  const aiOn = await getShowAiContent();
+  for (const bot of aiOn ? activeContentBots() : []) {
     if (hour < bot.hour) continue;
     const account = await botAccount(bot);
     if (await Post.exists({ author: account._id, createdAt: { $gte: dayStart } })) continue;
@@ -336,6 +339,7 @@ export async function assistantAccount() {
 
 // Replies under a comment that mentions @assistant (called right after the comment is saved).
 export async function replyToMention(postId: Types.ObjectId | string, commentText: string, postText: string, threadId?: Types.ObjectId, askerId?: string) {
+  if (!(await getShowAiContent())) return;
   await connectDB();
   const account = await assistantAccount();
   const text = await draftAnswer(commentText.replace(/@assistant\b/gi, "").trim(), postText);
@@ -347,7 +351,7 @@ export async function replyToMention(postId: Types.ObjectId | string, commentTex
 
 // Answers question posts from students that got no reply within two hours. Safe to call hourly.
 export async function answerUnansweredQuestions(limit = 8) {
-  if (!FEED_ENABLED) return { answered: 0, paused: true };
+  if (!FEED_ENABLED || !(await getShowAiContent())) return { answered: 0, paused: true };
   await connectDB();
   const account = await assistantAccount();
   const aiAuthors = (await User.find({ email: { $regex: `@${AI_EMAIL_DOMAIN.replace(/\./g, "\\.")}$` } }).select("_id").lean()) as unknown as { _id: Types.ObjectId }[];

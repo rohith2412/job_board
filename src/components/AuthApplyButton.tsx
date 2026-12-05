@@ -13,7 +13,7 @@ export default function AuthApplyButton({
 
   if (status === "loading") {
     return (
-      <div className="mt-2 flex items-center justify-center w-full py-3 sm:py-4 rounded-full text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] opacity-50">
+      <div className="mt-2 flex items-center justify-center w-full py-3 sm:py-4 rounded-full text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-400 shadow-[0_4px_0_0_#000] opacity-50">
         {label}
       </div>
     );
@@ -22,7 +22,7 @@ export default function AuthApplyButton({
   if (!session) {
     return (
       <div className="mt-2 relative w-full">
-        <div className="flex items-center justify-center gap-3 w-full py-3 sm:py-4 rounded-full text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] opacity-40 pointer-events-none select-none">
+        <div className="flex items-center justify-center gap-3 w-full py-3 sm:py-4 rounded-full text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-400 shadow-[0_4px_0_0_#000] opacity-40 pointer-events-none select-none">
           {label}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M7 17L17 7" /><path d="M7 7h10v10" />
@@ -50,7 +50,7 @@ export default function AuthApplyButton({
       data-apply-btn
       target="_blank"
       rel="noopener noreferrer"
-      className="mt-2 flex items-center justify-center gap-3 w-full py-3 sm:py-4 rounded-full transition-all text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px]"
+      className="mt-2 flex items-center justify-center gap-3 w-full py-3 sm:py-4 rounded-full transition-all text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-400 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px]"
     >
       {label}
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

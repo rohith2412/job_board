@@ -1,6 +1,7 @@
 // Site theme preference: "system" follows the device; stored per browser.
 export type ThemePref = "system" | "light" | "dark";
-export const THEME_KEY = "rb_theme";
+// Renamed from "rb_theme" so choices saved while testing reset to the default, Auto (system).
+export const THEME_KEY = "rb_theme_pref";
 export const THEME_EVENT = "rb-theme";
 
 // Pages with dark styles. Other pages (admin, blog, ...) stay light until they get them.

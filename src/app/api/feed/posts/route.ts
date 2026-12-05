@@ -5,7 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { uploadToR2 } from "@/lib/r2";
 import { DAILY_POST_LIMIT, getViewer, MAX_IMAGE_BYTES, processPhoto, serializePosts } from "@/lib/social";
 import { Post, POST_IMAGES_MAX, POST_TEXT_MAX } from "@/models/Post";
-import { isTopic } from "@/lib/topics";
+import { classifyTopic, isTopic } from "@/lib/topics";
 
 // Creates a post from multipart form data: "text" and up to four "photos". Videos are not accepted.
 export async function POST(req: NextRequest) {
@@ -46,7 +46,9 @@ export async function POST(req: NextRequest) {
   }
 
   const topic = form.get("topic");
-  const post = await Post.create({ author: viewer.id, text, images, ...(isTopic(topic) ? { topic } : {}) });
+  // A topic picked by the author wins; otherwise one is worked out from what the post says.
+  const filed = isTopic(topic) ? topic : classifyTopic(text);
+  const post = await Post.create({ author: viewer.id, text, images, ...(filed ? { topic: filed } : {}) });
   const [serialized] = await serializePosts([post.toObject()], viewer);
   return NextResponse.json({ post: serialized });
 }

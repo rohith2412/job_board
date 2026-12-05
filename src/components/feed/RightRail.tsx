@@ -11,7 +11,7 @@ import AuthorBadge from "./AuthorBadge";
 type Sidebar = {
   whoToFollow: PublicUser[];
   jobs: { slug: string; title: string; company: string; location: string; logo: string }[];
-  topics: { value: string; label: string; posts: number }[];
+  topics: { label: string; href: string; posts: number }[];
 };
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -64,7 +64,7 @@ export default function RightRail() {
           router.push(q.trim() ? `/feed?q=${encodeURIComponent(q.trim())}` : "/feed");
         }}
       >
-        <label className="flex items-center gap-3 rounded-full bg-gray-100 px-4 py-2.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-green-500 dark:bg-white/10 dark:focus-within:bg-[#0f1113]">
+        <label className="flex items-center gap-3 rounded-full bg-gray-100 px-4 py-2.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-gray-300 dark:focus-within:ring-white/25 dark:bg-white/10 dark:focus-within:bg-[#0f1113]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-gray-500 dark:text-zinc-400" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3.5-3.5" />
@@ -111,7 +111,7 @@ export default function RightRail() {
                   {j.logo ? (
                     <img src={j.logo} alt="" className="h-9 w-9 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-0.5 dark:border-zinc-700" />
                   ) : (
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-green-200 text-sm font-bold text-green-800">{j.company[0]}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-sm font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{j.company[0]}</span>
                   )}
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{j.title}</span>
@@ -123,20 +123,22 @@ export default function RightRail() {
               </li>
             ))}
           </ul>
-          <Link href="/jobs" className="block px-4 py-3 text-sm font-medium text-green-700 hover:bg-gray-50 dark:text-green-400 dark:hover:bg-white/5">
+          <Link href="/jobs" className="block px-4 py-3 text-sm font-medium text-[#1d9bf0] hover:bg-gray-50 dark:hover:bg-white/5">
             Show all jobs
           </Link>
         </Card>
       )}
 
-      {data && (
+      {data && data.topics.length > 0 && (
         <Card title="Topics">
           <ul className="pb-2">
             {data.topics.map((t) => (
-              <li key={t.value}>
-                <Link href={`/feed?topic=${t.value}`} className="flex items-baseline justify-between px-4 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
-                  <span className="font-semibold">{t.label}</span>
-                  <span className="text-xs text-gray-500 dark:text-zinc-400">{t.posts ? `${t.posts} posts this week` : ""}</span>
+              <li key={t.href}>
+                <Link href={t.href} className="flex items-baseline justify-between gap-3 px-4 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
+                  <span className="truncate font-semibold">{t.label}</span>
+                  <span className="shrink-0 text-xs text-gray-500 dark:text-zinc-400">
+                    {t.posts} {t.posts === 1 ? "post" : "posts"}
+                  </span>
                 </Link>
               </li>
             ))}

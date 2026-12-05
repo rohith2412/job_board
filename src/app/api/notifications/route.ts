@@ -7,6 +7,7 @@ import { Notification } from "@/models/Notification";
 import { User } from "@/models/User";
 import { Post } from "@/models/Post";
 import { PostComment } from "@/models/PostComment";
+import { getShowAiContent, isAiEmailAddress } from "@/lib/ai-content";
 
 type Row = { _id: Types.ObjectId; actor: Types.ObjectId; type: string; post?: Types.ObjectId; comment?: Types.ObjectId; read: boolean; createdAt: Date };
 
@@ -25,7 +26,9 @@ export async function GET(req: NextRequest) {
     Post.find({ _id: { $in: rows.map((r) => r.post).filter(Boolean) } }).select("text").lean() as unknown as Promise<{ _id: Types.ObjectId; text: string }[]>,
     PostComment.find({ _id: { $in: rows.map((r) => r.comment).filter(Boolean) } }).select("text").lean() as unknown as Promise<{ _id: Types.ObjectId; text: string }[]>,
   ]);
-  const actorOf = new Map(actors.map((a) => [String(a._id), toPublicUser(a)]));
+  // Notifications from AI accounts are left out while AI content is off.
+  const showAi = await getShowAiContent();
+  const actorOf = new Map(actors.filter((a) => showAi || !isAiEmailAddress(a.email)).map((a) => [String(a._id), toPublicUser(a)]));
   const postOf = new Map(posts.map((p) => [String(p._id), p.text]));
   const commentOf = new Map(comments.map((c) => [String(c._id), c.text]));
 

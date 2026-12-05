@@ -17,7 +17,7 @@ export default function Avatar({ name, image, size = 40, official = false }: { n
   ) : (
     <span
       aria-hidden="true"
-      className="flex shrink-0 items-center justify-center rounded-full bg-green-200 font-bold text-green-800 dark:bg-green-900 dark:text-green-200"
+      className="flex shrink-0 items-center justify-center rounded-full bg-gray-200 font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200"
       style={{ width: size, height: size, fontSize: size * 0.4 }}
     >
       {initial}

@@ -31,8 +31,8 @@ const VERB: Record<Item["type"], string> = {
 const ICON: Record<Item["type"], { color: string; path: string }> = {
   like_post: { color: "text-pink-500", path: "M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" },
   like_comment: { color: "text-pink-500", path: "M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" },
-  comment: { color: "text-green-500", path: "M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" },
-  reply: { color: "text-green-500", path: "M9 17l-5-5 5-5M4 12h11a5 5 0 015 5v2" },
+  comment: { color: "text-[#1d9bf0]", path: "M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" },
+  reply: { color: "text-[#1d9bf0]", path: "M9 17l-5-5 5-5M4 12h11a5 5 0 015 5v2" },
   follow: { color: "text-sky-500", path: "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6" },
 };
 
@@ -67,7 +67,7 @@ export default function NotificationsPage() {
       </div>
       {status === "unauthenticated" && (
         <p className="px-6 py-16 text-center text-sm text-gray-500 dark:text-zinc-400">
-          <Link href="/login?callbackUrl=/notifications" className="font-semibold text-green-700 hover:underline dark:text-green-400">Sign in</Link> to see your notifications.
+          <Link href="/login?callbackUrl=/notifications" className="font-semibold text-[#1d9bf0] hover:underline">Sign in</Link> to see your notifications.
         </p>
       )}
       {status === "authenticated" && items === null && (
@@ -89,7 +89,7 @@ export default function NotificationsPage() {
             <li key={n.id}>
               <Link
                 href={href}
-                className={`flex gap-3 border-b border-gray-100 px-4 py-3 transition-colors hover:bg-gray-50 dark:border-zinc-800 dark:hover:bg-white/5 ${n.read ? "" : "bg-green-50/60 dark:bg-green-500/5"}`}
+                className={`flex gap-3 border-b border-gray-100 px-4 py-3 transition-colors hover:bg-gray-50 dark:border-zinc-800 dark:hover:bg-white/5 ${n.read ? "" : "bg-[#1d9bf0]/5"}`}
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill={n.type.startsWith("like") ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`mt-1 shrink-0 ${icon.color}`} aria-hidden="true">
                   <path d={icon.path} />

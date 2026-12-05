@@ -6,6 +6,8 @@ import type { PublicPost } from "@/lib/social";
 import Comments from "@/components/feed/Comments";
 import FeedHeader from "@/components/feed/FeedHeader";
 import PostCard from "@/components/feed/PostCard";
+import PostInsights from "@/components/feed/PostInsights";
+import { trackPostView } from "@/components/feed/track";
 
 export default function PostView({ id }: { id: string }) {
   const { data: session } = useSession();
@@ -20,6 +22,7 @@ export default function PostView({ id }: { id: string }) {
         if (cancelled) return;
         setPost(d.post);
         setState("ok");
+        if (!d.post.mine) trackPostView(d.post.id);
       })
       .catch(() => !cancelled && setState("missing"));
     return () => {
@@ -45,6 +48,7 @@ export default function PostView({ id }: { id: string }) {
       {state === "ok" && post && (
         <>
           <PostCard post={post} signedIn={Boolean(viewer)} linkToPost={false} onDeleted={() => setState("deleted")} />
+          {post.mine && <PostInsights postId={post.id} />}
           <Comments postId={post.id} viewer={viewer} />
         </>
       )}

@@ -77,26 +77,40 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
   const shown = [...fresh.filter((p) => !ids.has(p.id)), ...posts].filter((p) => !removed.has(p.id));
 
   return (
-    <div>
+    <div className="flex flex-col gap-3 px-3 py-3 sm:px-4">
       {shown.map((post) => (
         <PostCard key={post.id} post={post} signedIn={signedIn} onDeleted={(id) => setRemoved((s) => new Set(s).add(id))} />
       ))}
-      {!loading && !error && shown.length === 0 && <div className="px-6 py-16 text-center">{empty}</div>}
+      {!loading && !error && shown.length === 0 && <div className="rounded-2xl border border-dashed border-gray-200 px-6 py-14 text-center dark:border-zinc-800">{empty}</div>}
       {error && (
         <div className="px-6 py-10 text-center text-sm text-gray-500 dark:text-zinc-400">
           Couldn&apos;t load posts.{" "}
-          <button onClick={() => load(cursor)} className="font-semibold text-green-700 hover:underline cursor-pointer dark:text-green-400">
+          <button onClick={() => load(cursor)} className="font-semibold text-[#1d9bf0] hover:underline cursor-pointer">
             Try again
           </button>
         </div>
       )}
-      {loading && (
-        <div className="flex justify-center py-10" aria-label="Loading posts">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800 dark:border-zinc-700 dark:border-t-zinc-200" />
-        </div>
-      )}
+      {loading &&
+        // Placeholder cards in the shape of a post while the next page loads.
+        Array.from({ length: shown.length ? 1 : 3 }, (_, i) => (
+          <div key={i} aria-hidden="true" className="animate-pulse rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-full bg-gray-200 dark:bg-zinc-800" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-32 rounded-full bg-gray-200 dark:bg-zinc-800" />
+                <div className="h-2.5 w-16 rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+              </div>
+            </div>
+            <div className="mt-4 space-y-2">
+              <div className="h-3 w-full rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+              <div className="h-3 w-4/5 rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+            </div>
+            <div className="mt-5 h-6 border-t border-gray-100 dark:border-zinc-800" />
+          </div>
+        ))}
+      {loading && <span className="sr-only" role="status">Loading posts</span>}
       <div ref={sentinel} aria-hidden="true" />
-      {done && shown.length > 4 && <p className="py-8 text-center text-xs text-gray-400 dark:text-zinc-500">You&apos;re all caught up</p>}
+      {done && shown.length > 4 && <p className="flex items-center gap-3 py-6 text-xs font-medium text-gray-400 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200 dark:text-zinc-500 dark:before:bg-zinc-800 dark:after:bg-zinc-800">You&apos;re all caught up</p>}
     </div>
   );
 }

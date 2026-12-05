@@ -7,6 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { claimPurchase, successPath } from "@/lib/featured";
 import FeaturedCard from "@/components/FeaturedCard";
 import FeaturedForm, { type FeaturedFormInitial } from "@/components/FeaturedForm";
+import FeaturedManageControls from "@/components/FeaturedManageControls";
 import type { Highlight } from "@/lib/highlights";
 
 export const metadata: Metadata = {
@@ -58,6 +59,23 @@ export default async function FeaturedSuccessPage({
     links: [...(record.links ?? [])],
   };
 
+  if (record.removedAt) {
+    return (
+      <main className="min-h-screen bg-white">
+        <div className="mx-auto max-w-xl px-6 py-16">
+          <h1 className="text-2xl font-bold text-gray-900">Your featured profile was removed</h1>
+          <p className="text-gray-500 mt-2">Recruiters no longer see it, and its details and photo were deleted.</p>
+          <Link
+            href="/featured"
+            className="mt-6 inline-block text-sm font-semibold text-green-700 hover:text-green-800"
+          >
+            Get featured again →
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   if (expired) {
     return (
       <main className="min-h-screen bg-white">
@@ -81,11 +99,22 @@ export default async function FeaturedSuccessPage({
     return (
       <main className="min-h-screen bg-white">
         <div className="mx-auto flex max-w-xl flex-col items-center px-6 py-8 text-center">
-          <h1 className="text-2xl font-bold text-gray-900">You&apos;re featured!</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            This is how recruiters see your profile until {expiresOn}.
-          </p>
-          <div className="mt-6 w-full">
+          {record.hidden ? (
+            <>
+              <h1 className="text-2xl font-bold text-gray-900">Your profile is hidden</h1>
+              <p className="mt-1 text-sm text-gray-500">
+                Recruiters can&apos;t see it right now. Your paid period still runs until {expiresOn}.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold text-gray-900">You&apos;re featured!</h1>
+              <p className="mt-1 text-sm text-gray-500">
+                This is how recruiters see your profile until {expiresOn}.
+              </p>
+            </>
+          )}
+          <div className={`mt-6 w-full ${record.hidden ? "opacity-50" : ""}`}>
             <FeaturedCard profile={profile} />
           </div>
           <div className="mt-6 flex items-center gap-5">
@@ -99,6 +128,7 @@ export default async function FeaturedSuccessPage({
               Back to jobs →
             </Link>
           </div>
+          <FeaturedManageControls sessionId={session_id} hidden={Boolean(record.hidden)} className="mt-5" />
         </div>
       </main>
     );
