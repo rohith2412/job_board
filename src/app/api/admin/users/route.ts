@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
+import { botKind } from "@/lib/social";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -18,6 +19,7 @@ export async function GET() {
   const users = await User.find({}).sort({ createdAt: -1 }).lean();
 
   const sanitized = users.map((u) => ({
+    bot: botKind(u.email),
     email: u.email,
     name: u.name,
     image: resolveImage(u.image),
@@ -30,5 +32,6 @@ export async function GET() {
     createdAt: u.createdAt,
   }));
 
-  return NextResponse.json({ users: sanitized });
+  // Real people only in "users"; Reblet, AI and demo accounts are listed separately.
+  return NextResponse.json({ users: sanitized.filter((u) => !u.bot), bots: sanitized.filter((u) => u.bot) });
 }

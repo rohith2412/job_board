@@ -74,12 +74,13 @@ const COUNTRY_NAMES: Record<string, string> = {
   NL: "Netherlands",
 };
 
-type Tab = "analytics" | "review" | "users" | "jobs" | "ratings" | "post" | "email";
+type Tab = "analytics" | "review" | "users" | "bots" | "jobs" | "ratings" | "post" | "email";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "analytics", label: "Analytics", icon: "chart" },
   { key: "review", label: "Review", icon: "inbox" },
   { key: "users", label: "Users", icon: "users" },
+  { key: "bots", label: "Bots", icon: "bot" },
   { key: "jobs", label: "Jobs", icon: "briefcase" },
   { key: "ratings", label: "Ratings", icon: "star" },
   { key: "post", label: "Post Job", icon: "plus" },
@@ -102,6 +103,8 @@ function TabIcon({ icon }: { icon: string }) {
       return <svg {...props}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>;
     case "plus":
       return <svg {...props}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
+    case "bot":
+      return <svg {...props}><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 8V4M9 13h.01M15 13h.01M9 17h6" /></svg>;
     case "inbox":
       return <svg {...props}><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z" /></svg>;
     case "send":
@@ -122,6 +125,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("analytics");
   const [moreOpen, setMoreOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
+  const [bots, setBots] = useState<(User & { bot: "official" | "ai" | "demo" })[]>([]);
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [ratings, setRatings] = useState<RatingItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -163,6 +167,7 @@ export default function AdminPage() {
     ])
       .then(([userData, jobsData, ratingsData]) => {
         setUsers(userData.users || []);
+        setBots(userData.bots || []);
         setJobs(jobsData.jobs || []);
         setRatings(ratingsData.ratings || []);
         setLoading(false);
@@ -444,6 +449,7 @@ export default function AdminPage() {
                 <TabIcon icon={t.icon} />
                 {t.label}
                 {t.key === "users" && <span className="ml-0.5 text-[10px] opacity-70">{users.length}</span>}
+                {t.key === "bots" && <span className="ml-0.5 text-[10px] opacity-70">{bots.length}</span>}
                 {t.key === "jobs" && <span className="ml-0.5 text-[10px] opacity-70">{jobs.length}</span>}
                 {t.key === "ratings" && <span className="ml-0.5 text-[10px] opacity-70">{ratings.length}</span>}
               </button>
@@ -477,6 +483,36 @@ export default function AdminPage() {
         )}
 
         {tab === "review" && <JobReview />}
+
+        {tab === "bots" && (
+          <div className="px-4 sm:px-6 py-4">
+            <p className="mb-3 text-xs text-gray-400">
+              Reblet&apos;s own account, the AI accounts and demo sample accounts. They aren&apos;t counted as users in the admin or analytics.
+            </p>
+            {bots.length === 0 ? (
+              <p className="text-sm text-gray-400 py-8 text-center">No bot accounts yet</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {bots.map((b) => (
+                  <div key={b.email} className="flex items-center gap-3 p-3 rounded-2xl bg-white border border-gray-100">
+                    {b.image ? <img src={b.image} alt="" className="w-9 h-9 rounded-full bg-gray-50" /> : <div className="w-9 h-9 rounded-full bg-gray-100" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-900">{b.name}</p>
+                      <p className="truncate text-xs text-gray-400">{b.email}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        b.bot === "ai" ? "bg-violet-100 text-violet-800" : b.bot === "official" ? "bg-green-200 text-green-900" : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {b.bot === "ai" ? "AI" : b.bot === "official" ? "Official" : "Demo"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {tab === "users" && (
           <div className="px-4 sm:px-6 py-4">

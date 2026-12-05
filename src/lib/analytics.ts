@@ -4,6 +4,7 @@ import { AnalyticsEvent } from "@/models/AnalyticsEvent";
 import { SavedJob } from "@/models/SavedJob";
 import { User } from "@/models/User";
 import { Visit } from "@/models/Visit";
+import { BOT_EMAIL } from "@/lib/social";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 // The site owner's accounts; their visits are not real traffic.
@@ -135,8 +136,9 @@ export async function buildAnalytics(rangeDays: number) {
       { $group: { _id: { $ifNull: ["$visitorId", "$userEmail", "$ip", "unknown"] }, first: { $min: "$createdAt" }, visits: { $sum: 1 } } },
     ]),
     AnalyticsEvent.find({ ...REAL_EVENTS, createdAt: { $gte: prevStart } }).select("type jobSlug targetHost createdAt").lean(),
-    User.find({ email: { $nin: OWNER_EMAILS }, createdAt: { $gte: prevStart } }).select("createdAt").lean(),
-    User.find({ email: { $nin: OWNER_EMAILS } }).select("email name image region createdAt lastLoginCity lastLoginCountry").lean(),
+    // Reblet, AI and demo accounts are never counted as users or signups.
+    User.find({ email: { $nin: OWNER_EMAILS, $not: BOT_EMAIL }, createdAt: { $gte: prevStart } }).select("createdAt").lean(),
+    User.find({ email: { $nin: OWNER_EMAILS, $not: BOT_EMAIL } }).select("email name image region createdAt lastLoginCity lastLoginCountry").lean(),
     Visit.findOne({ ...REAL_VISITS, device: { $exists: true } }).sort({ createdAt: 1 }).select("createdAt").lean(),
   ]);
 
