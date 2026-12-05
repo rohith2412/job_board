@@ -1,6 +1,6 @@
 // Post text with line breaks kept and links made clickable. Text is rendered as React text, never as HTML.
 export default function RichText({ text, className = "" }: { text: string; className?: string }) {
-  const parts = text.split(/(https?:\/\/[^\s]+)/g);
+  const parts = String(text ?? "").split(/(https?:\/\/[^\s]+)/g);
   return (
     <p className={`whitespace-pre-wrap break-words ${className}`}>
       {parts.map((part, i) =>

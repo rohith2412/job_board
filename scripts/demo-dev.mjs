@@ -1,0 +1,17 @@
+// Starts `next dev` against the demo database with a "Demo data" banner, on port 3002.
+// The live site and live database are untouched.
+import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const env = { ...process.env };
+for (const line of readFileSync(`${root}/.env.local`, "utf8").split("\n")) {
+  const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+  if (m && !(m[1] in env)) env[m[1]] = m[2].replace(/^"|"$/g, "");
+}
+const uri = new URL(env.MONGODB_URI);
+uri.pathname = "/job_board_demo";
+env.MONGODB_URI = uri.toString();
+env.NEXT_PUBLIC_DEMO_MODE = "1";
+spawn("npx", ["next", "dev", "-p", "3002"], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));
