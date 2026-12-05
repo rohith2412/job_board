@@ -84,7 +84,95 @@ export const CONTENT_BOTS: Bot[] = [
       "what Indian students moving to Canada for a CS degree should do in their first semester to land a co-op",
     ],
   },
+  {
+    key: "leetcode-daily",
+    name: "LeetCode Daily",
+    bio: "AI · One coding problem a day with a hint and the target complexity.",
+    avatar: 13,
+    hour: 8,
+    topics: [
+      "a sliding window problem (easy-medium) with an example and a hint",
+      "a binary search problem with an example and a hint about the search space",
+      "a stack or monotonic stack problem with an example and a hint",
+      "a dynamic programming warm-up problem with an example and a hint about the recurrence",
+      "a linked list problem with an example and a hint",
+      "a heap / priority queue problem with an example and a hint",
+    ],
+  },
+  {
+    key: "system-design-101",
+    name: "System Design 101",
+    bio: "AI · Beginner-friendly system design, explained for interns and new grads.",
+    avatar: 10,
+    hour: 11,
+    topics: [
+      "what a load balancer does and when you need one, explained simply with an example",
+      "caching basics: where caches sit and what cache invalidation means, with an example",
+      "SQL vs NoSQL for a new grad interview answer, with a simple decision rule",
+      "how a URL shortener works end to end, in 5 steps",
+      "what a message queue is and one example of when to use it",
+      "rate limiting explained with the token bucket idea",
+    ],
+  },
+  {
+    key: "offer-decoder",
+    name: "Offer Decoder",
+    bio: "AI · Explains internship and new grad offers: pay, equity, relocation, deadlines.",
+    avatar: 11,
+    hour: 14,
+    topics: [
+      "how to read a new grad offer letter: base, bonus, equity and vesting, explained plainly",
+      "what RSUs and a vesting schedule mean for a new grad, with a simple example",
+      "how to politely ask for more time on an offer, with an email template",
+      "what to ask a recruiter before accepting an internship offer (a short checklist)",
+      "how relocation and housing stipends usually work for interns, and what to clarify",
+      "how to negotiate a new grad offer respectfully when you have a competing offer",
+    ],
+  },
+  {
+    key: "big-tech-prep",
+    name: "Big Tech Prep",
+    bio: "AI · How to prepare for large tech company interview loops as a student.",
+    avatar: 2,
+    hour: 18,
+    topics: [
+      "how a typical big tech internship interview process is structured, step by step (no company-specific claims)",
+      "a 4-week study plan for a big tech new grad interview loop",
+      "how to talk through your thinking during a coding interview, with example phrases",
+      "how to prepare stories for behavioral rounds using STAR, with one example",
+      "common mistakes candidates make in the last 5 minutes of a coding interview",
+      "how to use mock interviews effectively, with a weekly routine",
+    ],
+  },
+  {
+    key: "startup-jobs-scout",
+    name: "Startup Jobs Scout",
+    bio: "AI · Finding and landing roles at startups as a student.",
+    avatar: 9,
+    hour: 21,
+    topics: [
+      "how to find early-stage startups that hire interns, with concrete places to look",
+      "how to write a short cold email to a startup founder, with a template",
+      "what startup interviews usually look like compared to big companies",
+      "how to evaluate a startup offer: questions to ask about runway and the team",
+      "how to show you can ship: what to put in a portfolio for startup roles",
+      "pros and cons of a startup internship versus a big company internship",
+    ],
+  },
 ];
+
+// Total AI accounts allowed (content accounts + Reblet Assistant). FEED_AI_ACCOUNTS can lower it,
+// but never raise it above 10.
+export const MAX_AI_ACCOUNTS = 10;
+export function aiAccountLimit() {
+  const n = Number(process.env.FEED_AI_ACCOUNTS ?? MAX_AI_ACCOUNTS);
+  return Number.isFinite(n) ? Math.max(0, Math.min(MAX_AI_ACCOUNTS, Math.floor(n))) : MAX_AI_ACCOUNTS;
+}
+
+// The content accounts that are switched on (the assistant takes one of the slots).
+export function activeContentBots() {
+  return CONTENT_BOTS.slice(0, Math.max(0, aiAccountLimit() - 1));
+}
 
 export const ASSISTANT = {
   key: "assistant",
@@ -177,7 +265,7 @@ export async function runContentBots(at = new Date()) {
   const dayStart = new Date(`${day}T00:00:00-05:00`);
   const posted: string[] = [];
 
-  for (const bot of CONTENT_BOTS) {
+  for (const bot of activeContentBots()) {
     if (hour < bot.hour) continue;
     const account = await botAccount(bot);
     if (await Post.exists({ author: account._id, createdAt: { $gte: dayStart } })) continue;
@@ -199,6 +287,31 @@ export async function runContentBots(at = new Date()) {
     }
   }
   return { posted };
+}
+
+// Creates the active AI accounts (up to the limit) and gives each new one a couple of starter posts,
+// spaced over the last few days. Accounts that already have posts are left alone.
+export async function setupAiAccounts(postsEach = 2) {
+  await connectDB();
+  const created: string[] = [];
+  const bots = activeContentBots();
+  if (aiAccountLimit() > 0) await assistantAccount();
+  await Promise.all(
+    bots.map(async (bot, i) => {
+      const account = await botAccount(bot);
+      if (await Post.exists({ author: account._id })) return;
+      const texts: string[] = [];
+      for (let k = 0; k < postsEach; k++) {
+        const at = new Date(Date.now() - (k * 2 + (i % 3)) * 86_400_000 - (i + 1) * 3_600_000);
+        const text = await draftBotPost(bot, at, texts);
+        if (!text) continue;
+        texts.push(text);
+        await Post.create({ author: account._id, text: text.slice(0, 2000), images: [], createdAt: at, updatedAt: at });
+      }
+      created.push(bot.name);
+    })
+  );
+  return { accounts: bots.length + (aiAccountLimit() > 0 ? 1 : 0), seeded: created };
 }
 
 // ---- Reblet Assistant ----
