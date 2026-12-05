@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Anaheim } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import Script from "next/script";
+import { THEME_BOOT_SCRIPT } from "@/components/feed/theme";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import PageTracker from "@/components/PageTracker";
@@ -39,9 +41,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // The feed theme script may add "dark" before hydration.
+      suppressHydrationWarning
       className={`${anaheim.variable} h-full antialiased bg-white`}
     >
       <body className="min-h-full flex flex-col">
+        <Script id="feed-theme" strategy="beforeInteractive">
+          {THEME_BOOT_SCRIPT}
+        </Script>
         <SessionProvider>
           <Navbar />
           <FeaturedSpotlight />

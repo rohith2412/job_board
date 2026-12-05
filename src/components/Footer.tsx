@@ -2,11 +2,11 @@ import Link from "next/link";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-gray-100 bg-white">
+    <footer className="border-t border-gray-100 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mx-auto max-w-3xl px-6 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div>
-            <Link href="/" className="text-base font-bold text-gray-900">
+            <Link href="/" className="text-base font-bold text-gray-900 dark:text-white">
               Reblet
             </Link>
             <p className="text-xs text-gray-400 mt-1">
@@ -15,14 +15,15 @@ export default function Footer() {
           </div>
 
           <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-500">
-            <Link href="/jobs" className="hover:text-gray-800 transition-colors">Jobs</Link>
+            <Link href="/jobs" className="hover:text-gray-800 transition-colors dark:hover:text-white">Jobs</Link>
+            <Link href="/feed" className="hover:text-gray-800 transition-colors dark:hover:text-white">Feed</Link>
             <Link href="/companies" className="hover:text-gray-800 transition-colors">Companies</Link>
             <Link href="/about" className="hover:text-gray-800 transition-colors">About</Link>
             <Link href="/contact" className="hover:text-gray-800 transition-colors">Contact</Link>
           </nav>
         </div>
 
-        <div className="mt-6 pt-6 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="mt-6 pt-6 border-t border-gray-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <p className="text-xs text-gray-400">
             &copy; 2026 Reblet. All rights reserved.
           </p>

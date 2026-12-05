@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { SavedJob } from "@/models/SavedJob";
+import { shareJobInFeed } from "@/lib/social";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -129,6 +130,8 @@ ${rawText}`;
     featured: true,
     experienceType: parsed.experienceType || "Full-time",
   });
+
+  await shareJobInFeed({ slug, title: job.title, company: job.company }).catch((err) => console.error("Feed share failed:", err));
 
   revalidatePath("/jobs");
   revalidatePath(`/jobs/${slug}`);

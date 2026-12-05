@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode is opt-in per page: the feed adds .dark to <html>; the jobs pages stay light. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -33,4 +36,11 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+html.dark,
+html.dark body {
+  background: #09090b !important;
+  color: #f4f4f5;
+  color-scheme: dark;
 }

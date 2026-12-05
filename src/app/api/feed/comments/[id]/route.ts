@@ -1,0 +1,23 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connection } from "next/server";
+import { isValidObjectId, type Types } from "mongoose";
+import { connectDB } from "@/lib/mongodb";
+import { getViewer } from "@/lib/social";
+import { Post } from "@/models/Post";
+import { PostComment } from "@/models/PostComment";
+
+// Comment authors can delete their own comments; the admin can delete any.
+export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/feed/comments/[id]">) {
+  await connection();
+  const { id } = await ctx.params;
+  const viewer = await getViewer();
+  if (!viewer) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  if (!isValidObjectId(id)) return NextResponse.json({ error: "Comment not found" }, { status: 404 });
+  await connectDB();
+  const comment = (await PostComment.findById(id).lean()) as { _id: Types.ObjectId; post: Types.ObjectId; author: Types.ObjectId } | null;
+  if (!comment) return NextResponse.json({ error: "Comment not found" }, { status: 404 });
+  if (!viewer.isAdmin && String(comment.author) !== viewer.id) return NextResponse.json({ error: "Not your comment" }, { status: 403 });
+  const res = await PostComment.deleteOne({ _id: comment._id });
+  if (res.deletedCount) await Post.updateOne({ _id: comment.post, commentCount: { $gt: 0 } }, { $inc: { commentCount: -1 } });
+  return NextResponse.json({ ok: true });
+}
