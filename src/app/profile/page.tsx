@@ -5,6 +5,7 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AVATARS } from "@/lib/avatars";
+import ThemePicker from "@/components/ThemePicker";
 import FeaturedProfileLink from "@/components/FeaturedProfileLink";
 
 const REGION_LABELS: Record<string, string> = {
@@ -536,9 +537,19 @@ function ProfileContent() {
 
           <div className="h-px bg-gray-100 dark:bg-white/10" />
 
+          <div className="flex flex-col gap-3">
+            <h2 className="text-sm font-semibold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
+              Appearance
+            </h2>
+            <ThemePicker />
+            <p className="text-xs text-gray-400 dark:text-zinc-500">Auto matches your device. Applies to Jobs, Feed and your profile.</p>
+          </div>
+
+          <div className="h-px bg-gray-100 dark:bg-white/10" />
+
           <button
             onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-colors w-fit cursor-pointer"
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors w-fit cursor-pointer"
           >
             <svg
               width="18"
