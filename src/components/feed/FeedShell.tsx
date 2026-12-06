@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import RightRail from "./RightRail";
 import { FEED_MENU_EVENT, MESSAGES_READ_EVENT } from "./menu";
 
-type NavItem = { href: string; label: string; icon: string; match: (path: string, tab: string | null) => boolean; badge?: number };
+type NavItem = { href: string; label: string; icon: string; match: (path: string, tab: string | null) => boolean; badge?: number; newTab?: boolean };
 
 const ICONS: Record<string, string> = {
   home: "M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z",
@@ -19,6 +19,7 @@ const ICONS: Record<string, string> = {
   analytics: "M3 3v18h18M7 15l4-4 3 3 6-6",
   money: "M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
   plus: "M12 5v14M5 12h14",
+  notes: "M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4",
 };
 
 function Icon({ name, size = 24, filled = false }: { name: string; size?: number; filled?: boolean }) {
@@ -136,6 +137,8 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
     { href: "/jobs", label: "Jobs", icon: "jobs", match: (p) => p.startsWith("/jobs") },
     { href: "/notifications", label: "Notifications", icon: "bell", match: (p) => p === "/notifications" },
     { href: "/feed/messages", label: "Messages", icon: "messages", match: (p) => p.startsWith("/feed/messages"), badge: unreadChats },
+    // Notes is its own full-screen app, opened in a new tab.
+    { href: "/notes", label: "Notes", icon: "notes", match: () => false, newTab: true },
     { href: "/feed?tab=saved", label: "Saved", icon: "saved", match: (p, t) => p === "/feed" && t === "saved" },
     { href: "/feed/analytics", label: "Analytics", icon: "analytics", match: (p) => p === "/feed/analytics" },
     { href: "/feed/monetization", label: "Monetization", icon: "money", match: (p) => p === "/feed/monetization" },
@@ -165,15 +168,16 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
             <Link
               key={it.label}
               href={it.href}
+              {...(it.newTab ? { target: "_blank", rel: "noopener" } : {})}
               aria-current={active ? "page" : undefined}
-              title={it.label}
+              title={it.newTab ? `${it.label} (opens in a new tab)` : it.label}
               className={`flex items-center gap-4 rounded-full p-3 text-[17px] transition-colors ${
                 active
                   ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
               }`}
             >
-              <NavIcon item={it} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
+              <NavIcon item={it} filled={active && !["jobs", "analytics", "money", "notes"].includes(it.icon)} />
               <span className={`hidden ${wide("xl:inline")}`}>{it.label}</span>
             </Link>
           );
@@ -279,13 +283,14 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={it.label}
                   href={it.href}
+                  {...(it.newTab ? { target: "_blank", rel: "noopener" } : {})}
                   onClick={() => setMenuOpen(false)}
                   aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-4 rounded-full px-4 py-3 text-[17px] transition-colors ${
                     active ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white" : "text-gray-700 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
                   }`}
                 >
-                  <NavIcon item={it} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
+                  <NavIcon item={it} filled={active && !["jobs", "analytics", "money", "notes"].includes(it.icon)} />
                   {it.label}
                 </Link>
               );

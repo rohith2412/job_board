@@ -14,6 +14,7 @@ import CookieConsent from "@/components/CookieConsent";
 import FeaturedSpotlight from "@/components/FeaturedSpotlight";
 import SessionProvider from "@/components/SessionProvider";
 import Footer from "@/components/Footer";
+import SiteChrome from "@/components/SiteChrome";
 const anaheim = Anaheim({
   variable: "--font-anaheim",
   subsets: ["latin"],
@@ -62,12 +63,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}><ThemeController /></Suspense>
         <SessionProvider>
           <DemoBanner />
-          <Navbar />
-          <FeaturedSpotlight />
+          <SiteChrome>
+            <Navbar />
+            <FeaturedSpotlight />
+          </SiteChrome>
           <Suspense fallback={null}><PageTracker /></Suspense>
           <LocationTracker />
           {children}
-          <Footer />
+          <SiteChrome>
+            <Footer />
+          </SiteChrome>
           <CookieConsent />
         </SessionProvider>
         <Analytics />
