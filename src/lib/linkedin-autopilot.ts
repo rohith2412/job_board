@@ -2,8 +2,15 @@ import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 import { connectDB } from "@/lib/mongodb";
 import { draftDailyPlan, type SlotType } from "@/lib/linkedin-spotlight";
-import { milestoneImage, recapImage, userCounts, weeklyRecap } from "@/lib/promo";
-import { DRAFTED_KINDS, milestonePostText, nextPoll, recapPostText, type WeekSlot } from "@/lib/promo-week";
+import { layoutDesign } from "@/lib/design-drawing";
+import { aiDesignSpec, createDesignPage, drawnTopics, nextDesignTopic } from "@/lib/design-pages";
+import { designImage } from "@/lib/design-image";
+import { milestoneImage, userGrowth } from "@/lib/milestone-image";
+import { noteImage, recapImage, weeklyRecap } from "@/lib/promo";
+import { aboutPostText, nextAboutPost } from "@/lib/promo-about";
+import { aboutImage } from "@/lib/about-image";
+import { makeTemplatePage } from "@/lib/template-pages";
+import { DRAFTED_KINDS, SITE, WEEK_TIMEZONE, drawingPostText, milestonePostText, nextPoll, recapPostText, templatePostText, type WeekSlot } from "@/lib/promo-week";
 import { uploadToR2 } from "@/lib/r2";
 import { LinkedInPost, PROMO_KINDS } from "@/models/LinkedInPost";
 
@@ -22,8 +29,12 @@ const FRESH_LOOKAHEAD_MS = 3 * 60 * 60 * 1000;
 const MIN_LEAD_MS = 30 * 60 * 1000;
 const SLOT_MATCH_MS = 30 * 60 * 1000;
 const LOCK_GAP_MS = 5 * 60 * 1000;
+// A cron run has 300 s. New AI work (a drawing, a template, an AI-written post) only starts in the first 120 s, and
+// retries stop at 210 s; slots left over are filled on the next hourly run.
+const AI_START_MS = 120_000;
+const AI_RETRY_MS = 210_000;
 
-export const DEFAULT_SETTINGS: AutopilotSettings = { enabled: false, timezone: "America/Toronto", slots: [], week: [] };
+export const DEFAULT_SETTINGS: AutopilotSettings = { enabled: false, timezone: WEEK_TIMEZONE, slots: [], week: [] };
 
 function settingsCollection() {
   return mongoose.connection.collection<AutopilotSettings & { _id: string }>("settings");
@@ -116,6 +127,7 @@ export async function runAutopilot({ force = false } = {}) {
   const settings = await getAutopilot();
   if (!settings.enabled || (settings.slots.length === 0 && settings.week.length === 0)) return { enabled: false, scheduled: 0 };
   const now = new Date();
+  const budget = { aiUntil: now.getTime() + AI_START_MS, retryUntil: now.getTime() + AI_RETRY_MS };
   if (!force && !(await takeLock(now))) return { enabled: true, scheduled: 0, skipped: "recently ran" };
 
   const slots = upcomingSlotTimes(settings, now);
@@ -129,7 +141,7 @@ export async function runAutopilot({ force = false } = {}) {
   const open = slots.filter((s) => !taken.some((t) => Math.abs(new Date(t.scheduledFor).getTime() - s.when.getTime()) < SLOT_MATCH_MS));
   if (!open.length) return { enabled: true, scheduled: 0 };
 
-  const week = await fillWeekSlots(open.flatMap((s) => ("slot" in s ? [s] : [])));
+  const week = await fillWeekSlots(open.flatMap((s) => ("slot" in s ? [s] : [])), budget);
   const daily = open.flatMap((s) => ("type" in s ? [s] : []));
   const promoted = await schedulePromoDrafts(daily.filter((s) => s.type === "promo").map((s) => s.when));
   const jobSlots = daily.flatMap((s) => (s.type === "promo" ? [] : [{ when: s.when.toISOString(), type: s.type }]));
@@ -150,46 +162,117 @@ export async function runAutopilot({ force = false } = {}) {
   return { enabled: true, scheduled: drafts.length + promoted + week.filled.length, open: open.length, week };
 }
 
-// Fills calendar slots: drawings, notes pages, templates and carousels take the oldest draft of their kind; polls,
-// recaps and milestones are made here, the pictures drawn on the server and stored in R2. A slot for a kind with no draft waiting stays empty and is listed in `empty`.
-async function fillWeekSlots(open: { when: Date; slot: WeekSlot }[]) {
+type Base = { profile: string; status: string; jobSlugs: string[]; kind: string; slotId: string; scheduledFor: Date };
+type Budget = { aiUntil: number; retryUntil: number };
+
+async function upload(kind: string, image: Response) {
+  return uploadToR2(`linkedin/auto/${kind}-${randomUUID()}.png`, Buffer.from(await image.arrayBuffer()), "image/png");
+}
+
+// Draws the next system design nobody has drawn yet (AI writes the design, the layout code draws it), saves it as a
+// shared drawing page, and schedules a post with its picture.
+async function autoDrawing(base: Base, budget: Budget) {
+  const topic = await nextDesignTopic();
+  if (!topic) return false;
+  const spec = await aiDesignSpec(topic, budget.retryUntil);
+  if (!spec) throw new Error(`AI couldn't design ${topic}`);
+  const page = await createDesignPage(spec);
+  const image = await upload("drawing", await designImage(layoutDesign(spec)));
+  await LinkedInPost.create({
+    ...base,
+    kind: "drawing",
+    ref: page.id,
+    content: drawingPostText(spec.title, `${SITE}/n/${page.shareId}`),
+    image,
+    imageAlt: `Hand-drawn diagram: ${spec.title}`,
+  });
+  return true;
+}
+
+// Makes the next free notes template as a shared page and schedules a post with a picture of it.
+async function autoTemplate(base: Base, budget: Budget) {
+  const page = await makeTemplatePage(budget.retryUntil);
+  if (!page) return false;
+  const image = await upload("template", await noteImage({ title: page.title, icon: page.icon, content: page.content, updatedAt: page.updatedAt }));
+  await LinkedInPost.create({
+    ...base,
+    kind: "template",
+    ref: page.id,
+    content: templatePostText(page.title, `${SITE}/n/${page.shareId}`),
+    image,
+    imageAlt: `Notes template: ${page.title}`,
+  });
+  return true;
+}
+
+// A short post about Reblet with its headline card.
+async function autoAbout(base: Base, budget: Budget) {
+  const post = await nextAboutPost({ allowAI: Date.now() < budget.aiUntil });
+  if (!post) return false;
+  const image = await upload("about", await aboutImage(post));
+  await LinkedInPost.create({ ...base, kind: "about", ref: post.ref, content: aboutPostText(post), image, imageAlt: post.headline });
+  return true;
+}
+
+// Fills calendar slots. Drawings, templates, notes pages and carousels take the oldest draft of their kind first;
+// with none waiting, autopilot draws a drawing or makes a template itself. Posts about Reblet, polls, recaps and
+// milestones are always made here. When making one fails (or a poll has no topics left), an "about Reblet" post
+// goes there instead, so slots don't go empty. AI work that doesn't fit in this run is left for the next (`later`).
+async function fillWeekSlots(open: { when: Date; slot: WeekSlot }[], budget: Budget) {
   const filled: string[] = [];
   const empty: string[] = [];
+  const later: string[] = [];
   const failed: { slot: string; error: string }[] = [];
   for (const { when, slot } of open) {
+    const base: Base = { profile: "personal1", status: "scheduled", jobSlugs: [], kind: slot.kind, slotId: slot.id, scheduledFor: when };
+    const aiKind = slot.kind === "drawing" || slot.kind === "template";
     try {
-      const base = { profile: "personal1", status: "scheduled", jobSlugs: [], kind: slot.kind, slotId: slot.id, scheduledFor: when };
+      let made = false;
       if (DRAFTED_KINDS.includes(slot.kind)) {
         // Only a post that's still a draft is taken, so one edited or scheduled meanwhile is left alone.
-        const post = await LinkedInPost.findOneAndUpdate(
-          { status: "draft", kind: slot.kind },
-          { $set: { status: "scheduled", scheduledFor: when, slotId: slot.id } },
-          { sort: { createdAt: 1 } }
+        made = Boolean(
+          await LinkedInPost.findOneAndUpdate(
+            { status: "draft", kind: slot.kind },
+            { $set: { status: "scheduled", scheduledFor: when, slotId: slot.id } },
+            { sort: { createdAt: 1 } }
+          )
         );
-        if (post) filled.push(slot.id);
-        else empty.push(slot.id);
-      } else if (slot.kind === "poll") {
-        const recent = (await LinkedInPost.find({ kind: "poll" }).sort({ createdAt: -1 }).limit(3).select("poll").lean()) as unknown as {
-          poll?: { options: string[] };
-        }[];
-        const p = nextPoll(recent.flatMap((r) => r.poll?.options ?? []));
-        await LinkedInPost.create({ ...base, content: p.content, poll: { question: p.question, options: p.options } });
-        filled.push(slot.id);
-      } else {
-        const made =
-          slot.kind === "recap"
-            ? await weeklyRecap().then(async (r) => ({ content: recapPostText(r), image: await recapImage(r), alt: "This week on Reblet, in four numbers" }))
-            : await userCounts().then(async (c) => ({ content: milestonePostText(c), image: await milestoneImage(c), alt: `${c.total.toLocaleString("en-US")} people on Reblet` }));
-        const bytes = Buffer.from(await made.image.arrayBuffer());
-        const url = await uploadToR2(`linkedin/auto/${slot.kind}-${randomUUID()}.png`, bytes, "image/png");
-        await LinkedInPost.create({ ...base, content: made.content, image: url, imageAlt: made.alt });
-        filled.push(slot.id);
       }
+      if (!made && aiKind && Date.now() > budget.aiUntil) {
+        later.push(slot.id);
+        continue;
+      }
+      if (!made) {
+        if (slot.kind === "drawing") made = await autoDrawing(base, budget).catch((err) => (failed.push({ slot: slot.id, error: String(err?.message ?? err) }), false));
+        else if (slot.kind === "template") made = await autoTemplate(base, budget).catch((err) => (failed.push({ slot: slot.id, error: String(err?.message ?? err) }), false));
+        else if (slot.kind === "poll") {
+          const recent = (await LinkedInPost.find({ kind: "poll" }).sort({ createdAt: -1 }).limit(3).select("poll").lean()) as unknown as {
+            poll?: { options: string[] };
+          }[];
+          // Only topics not drawn yet, and not offered in the last few polls.
+          const p = nextPoll([...recent.flatMap((r) => r.poll?.options ?? []), ...(await drawnTopics())]);
+          if (p) {
+            await LinkedInPost.create({ ...base, content: p.content, poll: { question: p.question, options: p.options } });
+            made = true;
+          }
+        } else if (slot.kind === "recap" || slot.kind === "milestone") {
+          const post =
+            slot.kind === "recap"
+              ? await weeklyRecap().then(async (r) => ({ content: recapPostText(r), image: await recapImage(r), alt: "This week on Reblet, in four numbers" }))
+              : await userGrowth().then(async (c) => ({ content: milestonePostText(c), image: await milestoneImage(c), alt: `${c.total.toLocaleString("en-US")} people on Reblet` }));
+          await LinkedInPost.create({ ...base, content: post.content, image: await upload(slot.kind, post.image), imageAlt: post.alt });
+          made = true;
+        } else if (slot.kind === "about") made = await autoAbout(base, budget);
+      }
+      // Couldn't make what the slot asks for: a post about Reblet instead (notes pages and carousels stay empty,
+      // they're only ever added by hand).
+      if (!made && slot.kind !== "note" && slot.kind !== "carousel" && slot.kind !== "about") made = await autoAbout(base, budget);
+      (made ? filled : empty).push(slot.id);
     } catch (err) {
       failed.push({ slot: slot.id, error: err instanceof Error ? err.message : String(err) });
     }
   }
-  return { filled, empty, failed };
+  return { filled, empty, later, failed };
 }
 
 // Fills promo slots from promo drafts, oldest first, not posting the same kind twice in a row when another is

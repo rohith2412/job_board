@@ -1,7 +1,7 @@
 // The weekly promo calendar for LinkedIn: each slot has a fixed ID (MON-1, MON-2, …) shown in the admin, so a
 // slot can be pointed at and changed by name. Shared by the admin page and autopilot.
 
-export const WEEK_KINDS = ["drawing", "note", "template", "carousel", "poll", "recap", "milestone"] as const;
+export const WEEK_KINDS = ["about", "drawing", "template", "poll", "recap", "milestone", "note", "carousel"] as const;
 export type WeekKind = (typeof WEEK_KINDS)[number];
 export type WeekSlot = { id: string; day: number; time: string; kind: WeekKind };
 
@@ -10,6 +10,7 @@ export const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
 export const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export const WEEK_KIND_LABELS: Record<WeekKind, string> = {
+  about: "About Reblet",
   drawing: "Drawing",
   note: "Notes page",
   template: "Template",
@@ -19,19 +20,16 @@ export const WEEK_KIND_LABELS: Record<WeekKind, string> = {
   milestone: "Milestone",
 };
 
-// Made by hand ahead of time and kept as drafts; the rest autopilot makes itself when it fills the slot.
+// Kinds that take a draft you added first, oldest first. With none waiting, autopilot makes drawings and templates
+// itself; notes pages and carousels only go out when you've added one.
 export const DRAFTED_KINDS: WeekKind[] = ["drawing", "note", "template", "carousel"];
 
-const PLAN: WeekKind[][] = [
-  ["drawing", "note", "template"],
-  ["carousel", "drawing", "note"],
-  ["drawing", "template", "poll"],
-  ["note", "carousel", "drawing"],
-  ["drawing", "template", "note"],
-  ["carousel", "drawing", "recap"],
-  ["note", "poll", "milestone"],
-];
-const TIMES = ["08:30", "12:30", "18:00"];
+// The default week: five posts a day, at India time (IST). The times end in :30 so they fall exactly on the hourly
+// publishing run (IST is UTC+5:30).
+export const WEEK_TIMEZONE = "Asia/Kolkata";
+const LAST: WeekKind[] = ["drawing", "poll", "template", "drawing", "poll", "recap", "milestone"];
+const PLAN: WeekKind[][] = LAST.map((last) => ["about", "drawing", "template", "about", last]);
+const TIMES = ["08:30", "11:30", "13:30", "17:30", "20:30"];
 
 export const DEFAULT_WEEK: WeekSlot[] = PLAN.flatMap((kinds, day) => kinds.map((kind, i) => ({ id: `${DAYS[day]}-${i + 1}`, day, time: TIMES[i], kind })));
 
@@ -95,7 +93,7 @@ ${link}`;
 }
 
 export function templatePostText(title: string, link: string) {
-  return `${title.trim() || "A notes template"}, free to copy.
+  return `${title.trim() || "A notes template"}. Free on Reblet.
 
 Open it and take what you need:
 ${link}`;
@@ -108,7 +106,9 @@ Numbered so you can follow it step by step. Full size here, zoom into any part:
 ${link}`;
 }
 
-// What the "what should I draw next" polls offer, four at a time, skipping ones offered recently.
+// What the "what should I draw next" polls offer, four at a time, skipping ones drawn or offered recently. Autopilot
+// draws them in this order, then asks the AI for new ones. Each is under 30 characters (LinkedIn's limit for a poll
+// option). The first ones are already drawn; Indian apps come early.
 export const DRAW_TOPICS = [
   "Netflix",
   "WhatsApp",
@@ -116,25 +116,110 @@ export const DRAW_TOPICS = [
   "Instagram",
   "Google Maps",
   "Spotify",
+  "Uber",
+  "UPI payments",
+  "IRCTC Tatkal booking",
+  "Hotstar IPL live streaming",
+  "Swiggy",
+  "Zomato",
+  "Zerodha",
+  "Flipkart Big Billion Days",
+  "Ola",
+  "PhonePe",
+  "Paytm",
+  "Zepto 10-minute delivery",
+  "Razorpay",
+  "BookMyShow",
+  "Dream11",
+  "CRED",
+  "Meesho",
+  "Aadhaar authentication",
+  "Myntra",
+  "Blinkit",
   "Twitter / X",
-  "Dropbox",
-  "Airbnb",
+  "Google Docs",
+  "Google Search",
+  "Gmail",
+  "Amazon checkout",
+  "LinkedIn feed",
+  "Instagram Reels",
+  "Telegram",
   "Zoom",
   "Slack",
-  "TikTok",
-  "Amazon checkout",
-  "Stripe payments",
   "Discord",
   "Reddit",
+  "TikTok",
+  "Dropbox",
+  "Airbnb",
+  "Stripe payments",
+  "GitHub",
+  "Notion",
+  "Figma",
+  "ChatGPT",
+  "LeetCode",
+  "URL shortener",
+  "Rate limiter",
+  "Notification system",
+  "Web crawler",
+  "Search autocomplete",
+  "Distributed cache",
+  "Leaderboard",
+  "Ticket booking",
+  "Hotel booking",
+  "Food delivery",
+  "Ride matching",
+  "Payment gateway",
+  "News feed",
+  "Chat app",
+  "Video calling",
+  "Online code judge",
+  "Google Drive",
+  "Twitch live streaming",
+  "Tinder",
+  "Pinterest",
+  "Shopify",
+  "Coinbase",
+  "Robinhood",
+  "Snapchat stories",
+  "Duolingo",
+  "Canva",
+  "Truecaller",
+  "ShareChat",
+  "JioCinema",
+  "Nykaa",
+  "Groww",
+  "MakeMyTrip",
+  "Practo",
+  "Unacademy live classes",
+  "Rapido",
+  "Lenskart",
+  "Urban Company",
+  "Udemy",
+  "Medium",
+  "Quora",
+  "Wikipedia",
+  "Google Calendar",
+  "Microsoft Teams",
+  "Apple Pay",
+  "Amazon Prime Video",
+  "Swiggy Instamart",
+  "Kafka",
+  "Load balancer",
+  "Key-value store",
+  "Unique ID generator",
+  "Logging system",
+  "Metrics and alerting",
+  "Feature flags",
+  "CI/CD pipeline",
 ];
 
-export function nextPoll(recentlyOffered: string[]) {
-  const fresh = DRAW_TOPICS.filter((t) => !recentlyOffered.includes(t));
-  const pool = fresh.length >= 4 ? fresh : DRAW_TOPICS;
-  const options = pool.slice(0, 4);
+// A poll of four topics nobody has drawn or been offered lately, or null when fewer than four are left.
+export function nextPoll(skip: string[]) {
+  const fresh = DRAW_TOPICS.filter((t) => !skip.includes(t));
+  if (fresh.length < 4) return null;
   return {
     question: "Which system design should I draw next?",
-    options,
+    options: fresh.slice(0, 4),
     content: "Drawing one of these next. Vote and I'll post it here.",
   };
 }

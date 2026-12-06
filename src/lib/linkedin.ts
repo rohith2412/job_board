@@ -31,12 +31,16 @@ export type PublishResult = { profile: string; name: string; success: boolean; e
 
 const API_HEADERS = { "Content-Type": "application/json", "X-Restli-Protocol-Version": "2.0.0", "LinkedIn-Version": "202610" };
 const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+// No LinkedIn call may hang a publish: a post stuck half-way can't tell whether it went out.
+const CALL_TIMEOUT_MS = 30_000;
+// A post still "publishing" after this long was cut off part-way (the server stopped mid-publish).
+const STUCK_AFTER_MS = 10 * 60 * 1000;
 
 // Downloads an attached image once; only our own R2 bucket is ever fetched.
 async function loadImage(url: string): Promise<Buffer> {
   const base = process.env.CLOUDFLARE_R2_PUBLIC_URL;
   if (!base || !url.startsWith(`${base}/linkedin/`)) throw new Error("The image isn't one of ours");
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Couldn't load the image (${res.status})`);
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length > IMAGE_MAX_BYTES) throw new Error("The image is over 10 MB");
@@ -50,6 +54,7 @@ async function uploadImage(token: string, linkedinId: string, bytes: Buffer): Pr
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, ...API_HEADERS },
     body: JSON.stringify({ initializeUploadRequest: { owner: `urn:li:person:${linkedinId}` } }),
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   });
   if (!init.ok) throw new Error(`Image upload couldn't start (${init.status})`);
   const { value } = (await init.json()) as { value?: { uploadUrl?: string; image?: string } };
@@ -58,6 +63,7 @@ async function uploadImage(token: string, linkedinId: string, bytes: Buffer): Pr
     method: "PUT",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
     body: new Uint8Array(bytes),
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS * 2),
   });
   if (!put.ok) throw new Error(`Image upload failed (${put.status})`);
   return value.image;
@@ -115,6 +121,7 @@ async function publishToAccounts(content: string, image?: { url: string; alt: st
           lifecycleState: "PUBLISHED",
           isReshareDisabledByAuthor: false,
         }),
+        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
       if (res.ok) {
         const postUrn = res.headers.get("x-restli-id") ?? res.headers.get("x-linkedin-id") ?? undefined;
@@ -128,8 +135,9 @@ async function publishToAccounts(content: string, image?: { url: string; alt: st
         } catch {}
         results.push({ profile: account.profileKey, name: account.name, success: false, error: message });
       }
-    } catch {
-      results.push({ profile: account.profileKey, name: account.name, success: false, error: "Network error" });
+    } catch (err) {
+      const timedOut = err instanceof Error && err.name === "TimeoutError";
+      results.push({ profile: account.profileKey, name: account.name, success: false, error: timedOut ? "LinkedIn didn't answer in time. Check your profile before retrying." : "Network error" });
     }
   }
   return results;
@@ -164,12 +172,17 @@ export async function publishPost(postId: string, allowedStatuses: string[]) {
   const poll = post.poll?.options?.length >= 2 ? { question: post.poll.question, options: [...post.poll.options] } : undefined;
   const results = await publishToAccounts(post.content, post.image ? { url: post.image, alt: post.imageAlt || "" } : undefined, poll);
   const anySuccess = results.some((r) => r.success);
-  post.status = anySuccess ? "posted" : "failed";
-  if (anySuccess) post.postedAt = new Date();
-  post.publishedUrns = results.flatMap((r) => (r.success && r.postUrn ? [r.postUrn] : []));
   const failures = results.filter((r) => !r.success);
-  post.lastError = failures.length ? failures.map((f) => `${f.name}: ${f.error}`).join("; ") : undefined;
-  await post.save();
+  const outcome = {
+    status: anySuccess ? "posted" : "failed",
+    ...(anySuccess ? { postedAt: new Date() } : {}),
+    publishedUrns: results.flatMap((r) => (r.success && r.postUrn ? [r.postUrn] : [])),
+    lastError: failures.length ? failures.map((f) => `${f.name}: ${f.error}`).join("; ") : null,
+  };
+  // Written straight to the database: once LinkedIn has the post, nothing in our own schema may stop the result
+  // being recorded, or the post sits on "publishing" forever.
+  await LinkedInPost.updateOne({ _id: post._id }, { $set: outcome });
+  Object.assign(post, outcome, { lastError: outcome.lastError ?? undefined });
   return { claimed: true as const, post, results };
 }
 
@@ -177,6 +190,11 @@ const DUE_BATCH = 5;
 
 export async function publishDuePosts() {
   await connectDB();
+  // Posts cut off part-way are shown as failed, so they can be checked on LinkedIn and retried by hand.
+  await LinkedInPost.updateMany(
+    { status: "publishing", updatedAt: { $lt: new Date(Date.now() - STUCK_AFTER_MS) } },
+    { $set: { status: "failed", lastError: "Publishing stopped part-way, so it may or may not be on LinkedIn. Check your profile before retrying." } }
+  );
   const due = await LinkedInPost.find({ status: "scheduled", scheduledFor: { $lte: new Date() } })
     .sort({ scheduledFor: 1 })
     .limit(DUE_BATCH)

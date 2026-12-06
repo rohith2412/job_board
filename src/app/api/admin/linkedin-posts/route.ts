@@ -50,13 +50,17 @@ export async function GET() {
   }
 
   await connectDB();
-  const posts = await LinkedInPost.find({})
-    .sort({ createdAt: -1 })
-    .limit(120)
-    .lean();
+  // Every post still to go out (drafts, queue, failed) plus the latest posted ones; a fixed limit on all posts
+  // hid older drafts once enough had been posted.
+  const [open, posted, postedCount] = await Promise.all([
+    LinkedInPost.find({ status: { $ne: "posted" } }).sort({ createdAt: -1 }).limit(300).lean(),
+    LinkedInPost.find({ status: "posted" }).sort({ postedAt: -1, createdAt: -1 }).limit(60).lean(),
+    LinkedInPost.countDocuments({ status: "posted" }),
+  ]);
 
   return NextResponse.json({
-    posts: JSON.parse(JSON.stringify(posts)),
+    posts: JSON.parse(JSON.stringify([...open, ...posted])),
+    postedCount,
   });
 }
 

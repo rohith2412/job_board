@@ -7,7 +7,7 @@ import { loadExcalidraw } from "@/components/notes/drawing/theme";
 import {
   DAY_NAMES,
   DEFAULT_WEEK,
-  DRAFTED_KINDS,
+  WEEK_TIMEZONE,
   SITE,
   WEEK_KINDS,
   WEEK_KIND_LABELS,
@@ -36,7 +36,7 @@ function nextHour() {
   return d;
 }
 
-type PostKind = "spotlight" | "roundup" | "popular" | "blog" | "student" | "drawing" | "note" | "template" | "carousel" | "poll" | "recap" | "milestone" | "custom";
+type PostKind = "spotlight" | "roundup" | "popular" | "blog" | "student" | "about" | "drawing" | "note" | "template" | "carousel" | "poll" | "recap" | "milestone" | "custom";
 
 type DrawingPage = { id: string; title: string; icon: string };
 const KIND_LABELS: Record<PostKind, string> = {
@@ -45,6 +45,7 @@ const KIND_LABELS: Record<PostKind, string> = {
   popular: "Most viewed",
   blog: "Blog post",
   student: "Featured student",
+  about: "About Reblet",
   drawing: "Drawing",
   note: "Notes page",
   template: "Template",
@@ -86,6 +87,7 @@ const PROFILE_LABELS: Record<string, string> = {
 export default function ContentPage() {
   const { data: session, status } = useSession();
   const [posts, setPosts] = useState<LinkedInPostItem[]>([]);
+  const [postedTotal, setPostedTotal] = useState(0);
   const [accounts, setAccounts] = useState<{ profileKey: string; name: string; connected: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -108,10 +110,11 @@ export default function ContentPage() {
 
   const [view, setView] = useState<"queue" | "drafts" | "posted">("queue");
   const [autopilot, setAutopilot] = useState({ enabled: false, saved: "[]" });
-  const [noteAs, setNoteAs] = useState<"note" | "template">("note");
   const [editPoll, setEditPoll] = useState<{ question: string; options: string[] } | null>(null);
   const [autopilotBusy, setAutopilotBusy] = useState(false);
-  const [createTab, setCreateTab] = useState<"drawing" | "note" | "milestone" | "spotlights" | "roundup">("drawing");
+  const [createTab, setCreateTab] = useState<"spotlights" | "add" | "roundup">("spotlights");
+  const [addKind, setAddKind] = useState<"drawing" | "note" | "template" | "milestone">("drawing");
+  const [addedMsg, setAddedMsg] = useState("");
   const [drawings, setDrawings] = useState<DrawingPage[] | null>(null);
   const [pages, setPages] = useState<DrawingPage[] | null>(null);
   const [counts, setCounts] = useState<{ total: number; week: number; month: number } | null>(null);
@@ -146,6 +149,7 @@ export default function ContentPage() {
         setDrawings(live.filter((n) => n.board).map((n) => ({ id: n.id, title: n.title, icon: n.icon })));
         setPages(live.filter((n) => !n.board).map((n) => ({ id: n.id, title: n.title, icon: n.icon })));
         setPosts(postsData.posts || []);
+        setPostedTotal(postsData.postedCount ?? 0);
         setAccounts(accountsData.accounts || []);
         if (autopilotData) {
           if (autopilotData.week?.length) setWeek(autopilotData.week);
@@ -194,13 +198,33 @@ export default function ContentPage() {
   }
 
   // Uploads a promo picture and opens the editor with the first draft beside it.
-  async function openWithPicture(blob: Blob, post: { content: string; alt: string; kind: PostKind; ref?: string }) {
+  // Uploads the picture, then either saves the post as a draft for autopilot ("add") or opens it in the editor ("edit").
+  async function openWithPicture(blob: Blob, post: { content: string; alt: string; kind: PostKind; ref?: string }, mode: "add" | "edit" = "edit") {
     const form = new FormData();
     form.append("file", new File([blob], "promo.png", { type: "image/png" }));
     form.append("folder", "linkedin");
     const up = await fetch("/api/upload", { method: "POST", body: form });
     const upData = await up.json();
     if (!up.ok || !upData.url) throw new Error(upData.error || "Couldn't upload the picture");
+    if (mode === "add") {
+      const res = await fetch("/api/admin/linkedin-posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...post, image: upData.url, imageAlt: post.alt, profile: "personal1", status: "draft", jobSlugs: [] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Couldn't save the post");
+      // Drafts go out oldest first, so this one waits behind the others of its kind (and any already scheduled).
+      const ahead = posts.filter((p) => p.kind === post.kind && (p.status === "draft" || (p.status === "scheduled" && p.slotId))).length;
+      setPosts((prev) => [data.post, ...prev]);
+      const slot = nextSlotOf(post.kind, ahead + 1);
+      setAddedMsg(
+        slot
+          ? `Added. ${ahead ? `${ahead} ${WEEK_KIND_LABELS[post.kind as WeekKind].toLowerCase()} post${ahead === 1 ? " is" : "s are"} ahead of it, so it goes out around ${slot}.` : `It goes out in the next ${WEEK_KIND_LABELS[post.kind as WeekKind]} slot, ${slot}.`} It's in Drafts if you want to change the text.`
+          : `Added. Your week has no ${String(post.kind)} slot yet, so add one in Autopilot.`
+      );
+      return;
+    }
     setEditContent(post.content);
     setEditProfile("personal1");
     setScheduleAt(toLocalInput(nextHour()));
@@ -215,19 +239,20 @@ export default function ContentPage() {
     return res.blob();
   }
 
-  async function makeNotePost(page: DrawingPage) {
-    setDrawingBusy(page.id);
+  async function makeNotePost(page: DrawingPage, kind: "note" | "template", mode: "add" | "edit") {
+    setDrawingBusy(`${page.id}:${mode}`);
     setDrawingMsg("");
+    setAddedMsg("");
     try {
       const shareId = await sharePage(page.id);
       const blob = await serverPicture(`/api/admin/promo/note-image?id=${page.id}`);
       const link = `${SITE}/n/${shareId}`;
       await openWithPicture(blob, {
-        content: noteAs === "template" ? templatePostText(page.title, link) : notePostText(page.title, link),
+        content: kind === "template" ? templatePostText(page.title, link) : notePostText(page.title, link),
         alt: `A notes page in Reblet: ${page.title || "Untitled"}`,
-        kind: noteAs,
+        kind,
         ref: page.id,
-      });
+      }, mode);
     } catch (err) {
       setDrawingMsg(err instanceof Error && err.message ? err.message : "Couldn't make the post");
     }
@@ -237,6 +262,7 @@ export default function ContentPage() {
   async function makeMilestonePost() {
     setDrawingBusy("milestone");
     setDrawingMsg("");
+    setAddedMsg("");
     try {
       const fresh = await fetch("/api/admin/promo/stats").then((r) => (r.ok ? r.json() : null));
       if (!fresh) throw new Error("Couldn't count users");
@@ -254,10 +280,11 @@ export default function ContentPage() {
   }
 
   // Turns a drawing page into a post: shares it (the post links to it), renders the drawing as a sharp PNG on
-  // white, uploads it, and opens the editor with a first draft.
-  async function makeDrawingPost(d: DrawingPage) {
-    setDrawingBusy(d.id);
+  // white, uploads it, and either adds it to autopilot as a draft or opens the editor with a first draft.
+  async function makeDrawingPost(d: DrawingPage, mode: "add" | "edit") {
+    setDrawingBusy(`${d.id}:${mode}`);
     setDrawingMsg("");
+    setAddedMsg("");
     try {
       const shareId = await sharePage(d.id);
       const page = await fetch(`/api/notes/${d.id}`).then((r) => (r.ok ? r.json() : null));
@@ -284,7 +311,7 @@ export default function ContentPage() {
         alt: `Hand-drawn diagram: ${title || "drawing"}`,
         kind: "drawing",
         ref: d.id,
-      });
+      }, mode);
     } catch (err) {
       setDrawingMsg(err instanceof Error && err.message ? err.message : "Couldn't make the post");
     }
@@ -352,8 +379,8 @@ export default function ContentPage() {
       const res = await fetch("/api/admin/linkedin-autopilot", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        // Only the weekly calendar is used now; the old same-every-day job slots are cleared.
-        body: JSON.stringify({ enabled, slots: [], week, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        // Only the weekly calendar is used now; the old same-every-day job slots are cleared. Times are India time.
+        body: JSON.stringify({ enabled, slots: [], week, timezone: WEEK_TIMEZONE }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -480,6 +507,7 @@ export default function ContentPage() {
           alert(`Published to ${succeeded} account(s). Failed: ${failed.map((f: { name: string; error?: string }) => `${f.name}: ${f.error}`).join(", ")}`);
         }
         setPosts((prev) => prev.map((p) => p._id === postId ? data.post : p));
+        if (succeeded > 0) setPostedTotal((n) => n + 1);
         if (succeeded === 0) alert(`Publishing failed: ${data.post?.lastError || "unknown error"}`);
       } else {
         alert(data.error || "Failed to publish");
@@ -498,7 +526,10 @@ export default function ContentPage() {
         body: JSON.stringify({ id, status: "posted" }),
       });
       const data = await res.json();
-      if (res.ok) setPosts((prev) => prev.map((p) => p._id === id ? data.post : p));
+      if (res.ok) {
+        setPosts((prev) => prev.map((p) => p._id === id ? data.post : p));
+        setPostedTotal((n) => n + 1);
+      }
     } catch {}
   }
 
@@ -533,31 +564,36 @@ export default function ContentPage() {
   }
 
   const weekDirty = JSON.stringify(week) !== autopilot.saved;
+  // What's already been made from a page, so the list can say "In autopilot" or "Posted".
+  const usedAs = (id: string) => {
+    const mine = posts.filter((p) => p.ref === id);
+    if (mine.some((p) => p.status === "draft" || p.status === "scheduled")) return "In autopilot";
+    if (mine.some((p) => p.status === "posted" || p.status === "failed")) return "Posted before";
+    return "";
+  };
   // Drafts waiting per kind, against how many slots a week takes, so a kind about to run out shows.
-  const waiting = (k: WeekKind) => posts.filter((p) => p.status === "draft" && p.kind === k).length;
-  const perWeek = (k: WeekKind) => week.filter((s) => s.kind === k).length;
   const hasSecondProfile = accounts.some((a) => a.profileKey === "personal2" && a.connected);
 
   if (status === "loading" || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
-        <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f1113]">
+        <div className="w-8 h-8 border-2 border-gray-200 dark:border-zinc-800 border-t-gray-800 dark:border-t-zinc-200 rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!session || !isAdmin) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f1113]">
         <div className="text-center">
-          <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+          <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-500/10 flex items-center justify-center mx-auto mb-4">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
               <path d="M7 11V7a5 5 0 0110 0v4" />
             </svg>
           </div>
-          <p className="text-xl font-semibold text-gray-800 mb-2">Access Denied</p>
-          <p className="text-sm text-gray-500">You don&apos;t have permission to view this page.</p>
+          <p className="text-xl font-semibold text-gray-800 dark:text-zinc-200 mb-2">Access Denied</p>
+          <p className="text-sm text-gray-500 dark:text-zinc-400">You don&apos;t have permission to view this page.</p>
         </div>
       </div>
     );
@@ -572,9 +608,24 @@ export default function ContentPage() {
     .filter((p) => p.status === "posted")
     .sort((a, b) => new Date(b.postedAt ?? b.createdAt).getTime() - new Date(a.postedAt ?? a.createdAt).getTime());
 
+  // The server sends only the latest posted posts, with the full count alongside.
+  const postedCount = Math.max(postedTotal, posted.length);
   const primary = accounts.find((a) => a.profileKey === "personal1");
+  // The upcoming slot in the week that posts this kind, by its ID: the first one, or the nth (1-based).
+  function nextSlotOf(kind: PostKind, nth = 1) {
+    const nowDate = new Date();
+    const today = (nowDate.getDay() + 6) % 7;
+    const minutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+    const order = (sl: WeekSlot) => {
+      const [h, m] = sl.time.split(":").map(Number);
+      const d = (sl.day - today + 7) % 7;
+      return d * 1440 + h * 60 + m - (d === 0 && h * 60 + m <= minutes ? -7 * 1440 : 0);
+    };
+    const slots = week.filter((sl) => sl.kind === kind).sort((a, b) => order(a) - order(b));
+    return slots.length ? slots[(nth - 1) % slots.length].id : undefined;
+  }
   const accountName = primary?.connected ? primary.name : "LinkedIn";
-  const next = scheduled.find((p) => p.scheduledFor);
+  const next = scheduled.find((p) => p.status === "scheduled" && p.scheduledFor);
   const last = scheduled.at(-1);
   const coverageMs = last?.scheduledFor ? new Date(last.scheduledFor).getTime() - now : 0;
   const lowQueue = scheduled.length === 0 || coverageMs < DAY_MS;
@@ -593,23 +644,23 @@ export default function ContentPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-gray-50 dark:bg-[#0f1113]">
       <div className="mx-auto flex min-h-screen max-w-5xl flex-col">
         {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 py-4 sm:px-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
               href="/admin"
               aria-label="Back to admin"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 transition-colors hover:bg-gray-100 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-zinc-100"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
               </svg>
             </Link>
             <div>
-              <h1 className="text-lg font-bold leading-tight text-gray-900">LinkedIn content</h1>
-              <p className="text-xs text-gray-500">Schedule job posts and track what went out</p>
+              <h1 className="text-lg font-bold leading-tight text-gray-900 dark:text-zinc-100">LinkedIn content</h1>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">Promote Reblet on LinkedIn and track what went out</p>
             </div>
           </div>
           <AccountMenu
@@ -642,23 +693,25 @@ export default function ContentPage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-green-950/70">Next post</span>
                   <div>
                     <p className="text-2xl font-bold tracking-tight text-black">Nothing scheduled</p>
-                    <p className="mt-1 text-sm text-green-950/80">Draft a daily plan to fill the queue.</p>
+                    <p className="mt-1 text-sm text-green-950/80">Autopilot fills the next two days from your week.</p>
                   </div>
                 </>
               )}
             </div>
             <div className="grid grid-cols-3 gap-3 md:grid-cols-1 md:grid-rows-3">
               <Stat label="Scheduled" value={scheduled.length} hint={last?.scheduledFor ? `through ${shortDay(last.scheduledFor)}` : "queue empty"} tone={lowQueue ? "warn" : "default"} />
-              <Stat label="Posted" value={posted.length} hint={posted[0]?.postedAt ? `last ${shortDay(posted[0].postedAt)}` : "none yet"} />
+              <Stat label="Posted" value={postedCount} hint={posted[0]?.postedAt ? `last ${shortDay(posted[0].postedAt)}` : "none yet"} />
               <Stat label="Drafts" value={drafts.length + failed.length} hint={failed.length ? `${failed.length} failed` : "unscheduled"} tone={failed.length ? "bad" : "default"} />
             </div>
           </section>
 
           {lowQueue && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            <p className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-2.5 text-sm text-amber-900 dark:text-amber-200">
               {scheduled.length === 0
-                ? "The queue is empty, so nothing will post. Draft a few days of posts with the daily plan."
-                : `The queue runs out ${relative(coverageMs)}. Draft more posts to keep posting daily.`}
+                ? autopilot.enabled
+                  ? "Nothing is scheduled yet. Autopilot fills the next two days from your week, so make drafts for the drawing, notes page and template slots."
+                  : "Nothing is scheduled, and autopilot is off. Turn it on in the Autopilot tab, or schedule a post yourself."
+                : `The queue runs out ${relative(coverageMs)}. ${autopilot.enabled ? "Autopilot fills more as long as there are drafts." : "Turn on autopilot to keep it filled."}`}
             </p>
           )}
 
@@ -666,11 +719,11 @@ export default function ContentPage() {
             {/* Posts */}
             <section className="flex min-w-0 flex-col gap-4">
               <div className="flex items-center justify-between gap-3">
-                <div role="tablist" aria-label="Posts" className="inline-flex rounded-xl bg-gray-200/70 p-1">
+                <div role="tablist" aria-label="Posts" className="inline-flex rounded-xl bg-gray-200/70 dark:bg-white/10 p-1">
                   {([
                     ["queue", "Queue", scheduled.length + failed.length],
                     ["drafts", "Drafts", drafts.length],
-                    ["posted", "Posted", posted.length],
+                    ["posted", "Posted", postedCount],
                   ] as const).map(([key, label, n]) => (
                     <button
                       key={key}
@@ -678,11 +731,11 @@ export default function ContentPage() {
                       aria-selected={view === key}
                       onClick={() => setView(key)}
                       className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
-                        view === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+                        view === key ? "bg-white dark:bg-zinc-900 text-gray-900 dark:text-zinc-100 shadow-sm" : "text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200"
                       }`}
                     >
                       {label}
-                      <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${view === key ? "bg-gray-100 text-gray-600" : "text-gray-400"}`}>{n}</span>
+                      <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${view === key ? "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-zinc-400" : "text-gray-400 dark:text-zinc-500"}`}>{n}</span>
                     </button>
                   ))}
                 </div>
@@ -692,7 +745,7 @@ export default function ContentPage() {
                 <div className="flex flex-col gap-5">
                   {failed.length > 0 && (
                     <div className="flex flex-col gap-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-red-500">Needs attention</h3>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-red-500 dark:text-red-400">Needs attention</h3>
                       {failed.map((post) => (
                         <PostCard key={post._id} post={post} onEdit={() => openEditor(post)} {...cardProps} />
                       ))}
@@ -700,13 +753,13 @@ export default function ContentPage() {
                   )}
                   {groupByDay(scheduled, now).map(([label, items]) => (
                     <div key={label} className="flex flex-col gap-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</h3>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">{label}</h3>
                       <ol className="flex flex-col gap-2">
                         {items.map((post) => (
                           <li key={post._id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3">
                             <div className="pt-4 text-right">
-                              <p className="text-sm font-semibold text-gray-900 tabular-nums">{timeOf(post.scheduledFor!)}</p>
-                              <p className="text-[11px] text-gray-400">{relative(new Date(post.scheduledFor!).getTime() - now)}</p>
+                              <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100 tabular-nums">{timeOf(post.scheduledFor!)}</p>
+                              <p className="text-[11px] text-gray-400 dark:text-zinc-500">{relative(new Date(post.scheduledFor!).getTime() - now)}</p>
                             </div>
                             <PostCard post={post} onEdit={() => openEditor(post)} compact {...cardProps} />
                           </li>
@@ -714,7 +767,7 @@ export default function ContentPage() {
                       </ol>
                     </div>
                   ))}
-                  {scheduled.length === 0 && failed.length === 0 && <Empty text="Nothing in the queue. Draft a daily plan to schedule the next few days." />}
+                  {scheduled.length === 0 && failed.length === 0 && <Empty text="Nothing in the queue yet. Autopilot adds posts here two days before each slot." />}
                 </div>
               )}
 
@@ -739,13 +792,11 @@ export default function ContentPage() {
 
             {/* Create */}
             <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
-              <div className="rounded-2xl border border-gray-200 bg-white">
-                <div className="flex border-b border-gray-100 p-1.5">
+              <div className="rounded-2xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                <div className="flex border-b border-gray-100 dark:border-zinc-800 p-1.5">
                   {([
-                    ["drawing", "Drawing"],
-                    ["note", "Notes page"],
-                    ["milestone", "Milestone"],
                     ["spotlights", "Autopilot"],
+                    ["add", "Add a post"],
                   ] as const).map(([key, label]) => (
                     <button
                       key={key}
@@ -753,7 +804,7 @@ export default function ContentPage() {
                         setCreateTab(key);
                       }}
                       className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
-                        createTab === key ? "bg-gray-900 text-white" : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
+                        createTab === key ? "bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 text-white" : "text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] hover:text-gray-800 dark:hover:text-zinc-200"
                       }`}
                     >
                       {label}
@@ -761,121 +812,130 @@ export default function ContentPage() {
                   ))}
                 </div>
 
-                {createTab === "drawing" ? (
+                {createTab === "add" ? (
                   <div className="flex flex-col gap-3 p-4">
-                    <p className="text-xs leading-relaxed text-gray-500">
-                      Pick one of your drawing pages. It becomes a sharp picture under the post, with a link to the full-size drawing. Edit the
-                      text, then schedule it.
-                    </p>
-                    {drawings === null ? (
-                      <div className="flex justify-center py-6">
-                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />
-                      </div>
-                    ) : drawings.length === 0 ? (
-                      <p className="rounded-xl bg-gray-50 px-3 py-4 text-center text-xs text-gray-500">
-                        No drawing pages yet.{" "}
-                        <Link href="/notes" className="font-semibold text-gray-900 hover:underline">
-                          Make one in Notes
-                        </Link>
-                      </p>
-                    ) : (
-                      <div className="-mx-1 flex max-h-80 flex-col gap-1 overflow-y-auto px-1">
-                        {drawings.map((d) => (
-                          <button
-                            key={d.id}
-                            onClick={() => makeDrawingPost(d)}
-                            disabled={drawingBusy !== ""}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:border-gray-200 hover:bg-gray-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
-                          >
-                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-base">
-                              {d.icon || "✏️"}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-medium text-gray-800">{d.title || "Untitled drawing"}</span>
-                              <span className="block truncate text-[11px] text-gray-400">Its public link is turned on when you use it</span>
-                            </span>
-                            <span className="shrink-0 text-xs font-semibold text-gray-500">{drawingBusy === d.id ? "Making…" : "Use"}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {drawingMsg && <p className="text-xs text-red-600">{drawingMsg}</p>}
-                  </div>
-                ) : createTab === "note" ? (
-                  <div className="flex flex-col gap-3 p-4">
-                    <p className="text-xs leading-relaxed text-gray-500">
-                      Pick a notes page. It&apos;s drawn like a screenshot of the app and goes under the post, with a link to the page.
-                    </p>
-                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
+                    <div className="grid grid-cols-4 gap-1 rounded-lg bg-gray-100 dark:bg-white/10 p-1">
                       {([
-                        ["note", "Notes page"],
-                        ["template", "Template to copy"],
+                        ["drawing", "Drawing"],
+                        ["note", "Notes"],
+                        ["template", "Template"],
+                        ["milestone", "Users"],
                       ] as const).map(([k, label]) => (
                         <button
                           key={k}
-                          onClick={() => setNoteAs(k)}
-                          className={`rounded-md py-1.5 text-xs font-medium cursor-pointer ${noteAs === k ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
+                          onClick={() => {
+                            setAddKind(k);
+                            setAddedMsg("");
+                            setDrawingMsg("");
+                          }}
+                          className={`rounded-md py-1.5 text-xs font-medium cursor-pointer ${
+                            addKind === k ? "bg-white dark:bg-zinc-900 text-gray-900 dark:text-zinc-100 shadow-sm" : "text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200"
+                          }`}
                         >
                           {label}
                         </button>
                       ))}
                     </div>
-                    {pages === null ? (
-                      <div className="flex justify-center py-6">
-                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />
-                      </div>
-                    ) : pages.length === 0 ? (
-                      <p className="rounded-xl bg-gray-50 px-3 py-4 text-center text-xs text-gray-500">No pages yet.</p>
-                    ) : (
-                      <div className="-mx-1 flex max-h-80 flex-col gap-1 overflow-y-auto px-1">
-                        {pages.map((pg) => (
-                          <button
-                            key={pg.id}
-                            onClick={() => makeNotePost(pg)}
-                            disabled={drawingBusy !== ""}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:border-gray-200 hover:bg-gray-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
-                          >
-                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-base">
-                              {pg.icon || "📄"}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-medium text-gray-800">{pg.title || "Untitled"}</span>
-                              <span className="block truncate text-[11px] text-gray-400">Its public link is turned on when you use it</span>
-                            </span>
-                            <span className="shrink-0 text-xs font-semibold text-gray-500">{drawingBusy === pg.id ? "Making…" : "Use"}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {drawingMsg && <p className="text-xs text-red-600">{drawingMsg}</p>}
-                  </div>
-                ) : createTab === "milestone" ? (
-                  <div className="flex flex-col gap-4 p-4">
-                    <p className="text-xs leading-relaxed text-gray-500">A card with how many people have joined, counted right now. AI accounts aren&apos;t counted.</p>
-                    <div className="rounded-xl bg-gray-50 p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">People on Reblet</p>
-                      <p className="mt-1 text-4xl font-extrabold tracking-tight text-gray-900">{counts ? counts.total.toLocaleString("en-US") : "—"}</p>
-                      {counts && (
-                        <p className="mt-1 text-xs text-gray-500">
-                          +{counts.week.toLocaleString("en-US")} this week · +{counts.month.toLocaleString("en-US")} this month
+                    <p className="text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
+                      {addKind === "drawing"
+                        ? "Your drawings from Notes. Add one and autopilot posts it with a picture of the drawing and a link to it."
+                        : addKind === "note"
+                          ? "Your notes pages. Add one and autopilot posts it with a picture of the page and a link to it."
+                          : addKind === "template"
+                            ? "A notes page people can copy, like a study plan or checklist. Add one and autopilot posts it as a free template."
+                            : "A card with how many people have joined. Autopilot already posts this every week on its own."}
+                    </p>
+
+                    {addKind === "milestone" ? (
+                      <>
+                        <div className="rounded-xl bg-gray-50 dark:bg-white/[0.04] p-4">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">People on Reblet</p>
+                          <p className="mt-1 text-4xl font-extrabold tracking-tight text-gray-900 dark:text-zinc-100">{counts ? counts.total.toLocaleString("en-US") : "—"}</p>
+                          {counts && (
+                            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
+                              +{counts.week.toLocaleString("en-US")} this week · +{counts.month.toLocaleString("en-US")} this month
+                            </p>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-gray-400 dark:text-zinc-500">
+                          {nextSlotOf("milestone") ? `Next one goes out in ${nextSlotOf("milestone")}.` : "Add a Milestone slot to your week to post it every week."}
                         </p>
-                      )}
-                    </div>
-                    <button
-                      onClick={makeMilestonePost}
-                      disabled={drawingBusy !== ""}
-                      className="rounded-lg bg-gray-900 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 cursor-pointer disabled:cursor-wait disabled:opacity-50"
-                    >
-                      {drawingBusy === "milestone" ? "Making…" : "Make milestone post"}
-                    </button>
-                    {drawingMsg && <p className="text-xs text-red-600">{drawingMsg}</p>}
+                        <button
+                          onClick={makeMilestonePost}
+                          disabled={drawingBusy !== ""}
+                          className="rounded-lg border border-gray-200 dark:border-zinc-800 py-2 text-sm font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/[0.06] cursor-pointer disabled:cursor-wait disabled:opacity-50"
+                        >
+                          {drawingBusy === "milestone" ? "Making…" : "Write one now instead"}
+                        </button>
+                      </>
+                    ) : (
+                      (() => {
+                        const list = addKind === "drawing" ? drawings : pages;
+                        const kind = addKind;
+                        if (list === null)
+                          return (
+                            <div className="flex justify-center py-6">
+                              <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 dark:border-zinc-800 border-t-gray-800 dark:border-t-zinc-200" />
+                            </div>
+                          );
+                        if (list.length === 0)
+                          return (
+                            <p className="rounded-xl bg-gray-50 dark:bg-white/[0.04] px-3 py-4 text-center text-xs text-gray-500 dark:text-zinc-400">
+                              {kind === "drawing" ? "No drawings yet." : "No pages yet."}{" "}
+                              <Link href="/notes" className="font-semibold text-gray-900 dark:text-zinc-100 hover:underline">
+                                Make one in Notes
+                              </Link>
+                            </p>
+                          );
+                        return (
+                          <div className="-mx-1 flex max-h-96 flex-col gap-1 overflow-y-auto px-1">
+                            {list.map((item) => {
+                              const used = usedAs(item.id);
+                              const make = (mode: "add" | "edit") => (kind === "drawing" ? makeDrawingPost(item, mode) : makeNotePost(item, kind, mode));
+                              return (
+                                <div key={item.id} className="flex items-center gap-3 rounded-xl border border-gray-100 dark:border-zinc-800 px-3 py-2">
+                                  <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 dark:bg-white/10 text-base">
+                                    {item.icon || (kind === "drawing" ? "✏️" : "📄")}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-sm font-medium text-gray-800 dark:text-zinc-200">{item.title || "Untitled"}</span>
+                                    <span className="flex items-center gap-2 text-[11px] text-gray-400 dark:text-zinc-500">
+                                      {used && <span className="font-medium text-green-700 dark:text-green-300">{used}</span>}
+                                      <button
+                                        onClick={() => make("edit")}
+                                        disabled={drawingBusy !== ""}
+                                        className="hover:text-gray-800 dark:hover:text-zinc-200 cursor-pointer disabled:cursor-wait"
+                                      >
+                                        {drawingBusy === `${item.id}:edit` ? "Opening…" : "Edit first"}
+                                      </button>
+                                    </span>
+                                  </span>
+                                  <button
+                                    onClick={() => make("add")}
+                                    disabled={drawingBusy !== ""}
+                                    className="shrink-0 rounded-lg bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800 dark:hover:bg-white cursor-pointer disabled:cursor-wait disabled:opacity-50"
+                                  >
+                                    {drawingBusy === `${item.id}:add` ? "Adding…" : "Add to autopilot"}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()
+                    )}
+                    {addedMsg && <p className="rounded-lg bg-green-50 dark:bg-green-500/10 px-3 py-2 text-xs text-green-800 dark:text-green-300">{addedMsg}</p>}
+                    {drawingMsg && <p className="text-xs text-red-600 dark:text-red-400">{drawingMsg}</p>}
+                    <p className="text-[11px] leading-relaxed text-gray-400 dark:text-zinc-500">
+                      Polls and the weekly recap are made by autopilot on their own; nothing to add for those.
+                    </p>
                   </div>
                 ) : createTab === "spotlights" ? (
                   <div className="flex flex-col gap-4 p-4">
-                    <div className={`flex items-start gap-3 rounded-xl p-3 ${autopilot.enabled ? "bg-green-50" : "bg-gray-50"}`}>
+                    <div className={`flex items-start gap-3 rounded-xl p-3 ${autopilot.enabled ? "bg-green-50 dark:bg-green-500/10" : "bg-gray-50 dark:bg-white/[0.04]"}`}>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-gray-900">Autopilot {autopilot.enabled ? "on" : "off"}</p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                        <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Autopilot {autopilot.enabled ? "on" : "off"}</p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500 dark:text-zinc-400">
                           {autopilot.enabled
                             ? "Every hour, empty slots in the next two days are filled from this week. Edit or delete any post in the queue before it goes out."
                             : "Turn on to fill the queue two days ahead from this week, every week."}
@@ -887,67 +947,57 @@ export default function ContentPage() {
                         aria-label="Autopilot"
                         disabled={autopilotBusy}
                         onClick={() => saveAutopilot(!autopilot.enabled)}
-                        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${autopilot.enabled ? "bg-green-600" : "bg-gray-300"}`}
+                        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${autopilot.enabled ? "bg-green-600" : "bg-gray-300 dark:bg-zinc-700"}`}
                       >
-                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${autopilot.enabled ? "left-[22px]" : "left-0.5"}`} />
+                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-zinc-900 shadow transition-all ${autopilot.enabled ? "left-[22px]" : "left-0.5"}`} />
                       </button>
                     </div>
                     {weekDirty && (
                       <button
                         onClick={() => saveAutopilot(autopilot.enabled)}
                         disabled={autopilotBusy}
-                        className="rounded-lg bg-gray-900 py-2 text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
+                        className="rounded-lg bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 py-2 text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
                       >
                         {autopilotBusy ? "Saving..." : "Save the week"}
                       </button>
                     )}
-                    {spotlightMsg && <p className="text-xs text-gray-600">{spotlightMsg}</p>}
-                    <p className="text-xs leading-relaxed text-gray-500">
-                      Each slot has an ID that never changes, so you can point at one by name. Drawings, notes pages, templates and carousels
-                      take your oldest draft of that kind; polls, recaps and milestones are made for you. Times are your local time.
+                    {spotlightMsg && <p className="text-xs text-gray-600 dark:text-zinc-400">{spotlightMsg}</p>}
+                    <p className="text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
+                      Five posts a day, all made for you: short posts about Reblet, system design drawings, free templates, polls, a weekly
+                      recap and the user count. Drawings and templates you add yourself go out first. Times are India time (IST). Each slot
+                      has an ID (like MON-1) so you can point at it.
                     </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {DRAFTED_KINDS.map((k) => {
-                        const n = waiting(k);
-                        const need = perWeek(k);
-                        return (
-                          <div key={k} className={`rounded-lg px-2.5 py-1.5 text-[11px] ${need > n ? "bg-amber-50 text-amber-800" : "bg-gray-50 text-gray-600"}`}>
-                            <span className="font-semibold">{WEEK_KIND_LABELS[k]}</span> · {n} ready, {need}/week
-                          </div>
-                        );
-                      })}
-                    </div>
                     <div className="flex flex-col gap-3">
                       {DAY_NAMES.map((name, day) => {
                         const slots = week.filter((s) => s.day === day).sort((a, b) => a.time.localeCompare(b.time));
                         return (
                           <div key={name} className="flex flex-col gap-1">
                             <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{name}</span>
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">{name}</span>
                               <button
-                                onClick={() => setWeek((w) => [...w, { id: nextSlotId(w, day), day, time: "12:00", kind: "drawing" }])}
-                                className="text-[11px] font-medium text-gray-400 hover:text-gray-800 cursor-pointer"
+                                onClick={() => setWeek((w) => [...w, { id: nextSlotId(w, day), day, time: "12:30", kind: "about" }])}
+                                className="text-[11px] font-medium text-gray-400 dark:text-zinc-500 hover:text-gray-800 dark:hover:text-zinc-200 cursor-pointer"
                               >
                                 + Add
                               </button>
                             </div>
-                            <div className="flex flex-col divide-y divide-gray-100 rounded-xl border border-gray-200">
-                              {slots.length === 0 && <p className="px-3 py-2 text-[11px] text-gray-400">No posts</p>}
+                            <div className="flex flex-col divide-y divide-gray-100 dark:divide-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-800">
+                              {slots.length === 0 && <p className="px-3 py-2 text-[11px] text-gray-400 dark:text-zinc-500">No posts</p>}
                               {slots.map((slot) => (
                                 <div key={slot.id} className="flex items-center gap-1.5 px-2 py-1.5">
-                                  <span className="w-[52px] shrink-0 rounded-md bg-gray-900 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-white">{slot.id}</span>
+                                  <span className="w-[52px] shrink-0 rounded-md bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-white">{slot.id}</span>
                                   <input
                                     type="time"
                                     value={slot.time}
                                     aria-label={`${slot.id} time`}
                                     onChange={(e) => e.target.value && setWeek((w) => w.map((x) => (x.id === slot.id ? { ...x, time: e.target.value } : x)))}
-                                    className="rounded-lg px-1 py-1 text-xs font-medium text-gray-900 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+                                    className="rounded-lg px-1 py-1 text-xs font-medium text-gray-900 dark:text-zinc-100 hover:bg-gray-50 dark:hover:bg-white/[0.06] focus:bg-gray-50 dark:focus:bg-white/[0.06] focus:outline-none"
                                   />
                                   <select
                                     value={slot.kind}
                                     aria-label={`${slot.id} post type`}
                                     onChange={(e) => setWeek((w) => w.map((x) => (x.id === slot.id ? { ...x, kind: e.target.value as WeekKind } : x)))}
-                                    className="min-w-0 flex-1 rounded-lg bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 focus:outline-none"
+                                    className="min-w-0 flex-1 rounded-lg bg-gray-50 dark:bg-white/[0.04] px-2 py-1 text-xs font-medium text-gray-700 dark:text-zinc-300 focus:outline-none"
                                   >
                                     {WEEK_KINDS.map((k) => (
                                       <option key={k} value={k}>
@@ -958,7 +1008,7 @@ export default function ContentPage() {
                                   <button
                                     onClick={() => setWeek((w) => w.filter((x) => x.id !== slot.id))}
                                     aria-label={`Remove ${slot.id}`}
-                                    className="rounded-md px-1.5 py-0.5 text-sm text-gray-300 hover:bg-red-50 hover:text-red-500 cursor-pointer"
+                                    className="rounded-md px-1.5 py-0.5 text-sm text-gray-300 dark:text-zinc-600 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-500 dark:hover:text-red-400 cursor-pointer"
                                   >
                                     ×
                                   </button>
@@ -974,17 +1024,17 @@ export default function ContentPage() {
                         setCreateTab("roundup");
                         if (availableJobs.length === 0 && !loadingJobs) openJobPicker();
                       }}
-                      className="self-start text-xs font-medium text-gray-400 hover:text-gray-700 cursor-pointer"
+                      className="self-start text-xs font-medium text-gray-400 dark:text-zinc-500 hover:text-gray-700 dark:hover:text-zinc-200 cursor-pointer"
                     >
                       Write a job roundup instead
                     </button>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 p-4">
-                    <p className="text-xs leading-relaxed text-gray-500">One post listing several jobs. Pick the jobs, then edit and schedule it.</p>
+                    <p className="text-xs leading-relaxed text-gray-500 dark:text-zinc-400">One post listing several jobs. Pick the jobs, then edit and schedule it.</p>
                     {loadingJobs ? (
                       <div className="flex justify-center py-6">
-                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />
+                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 dark:border-zinc-800 border-t-gray-800 dark:border-t-zinc-200" />
                       </div>
                     ) : (
                       <div className="-mx-1 flex max-h-72 flex-col gap-1 overflow-y-auto px-1">
@@ -992,7 +1042,7 @@ export default function ContentPage() {
                           <label
                             key={job.slug}
                             className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors ${
-                              selectedSlugs.has(job.slug) ? "border-green-300 bg-green-50" : "border-transparent hover:bg-gray-50"
+                              selectedSlugs.has(job.slug) ? "border-green-300 dark:border-green-500/40 bg-green-50 dark:bg-green-500/10" : "border-transparent hover:bg-gray-50 dark:hover:bg-white/[0.06]"
                             }`}
                           >
                             <input
@@ -1002,8 +1052,8 @@ export default function ContentPage() {
                               className="h-4 w-4 cursor-pointer accent-green-600"
                             />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-medium text-gray-800">{job.title}</span>
-                              <span className="block truncate text-[11px] text-gray-400">
+                              <span className="block truncate text-sm font-medium text-gray-800 dark:text-zinc-200">{job.title}</span>
+                              <span className="block truncate text-[11px] text-gray-400 dark:text-zinc-500">
                                 {job.company}
                                 {job.location ? ` · ${job.location}` : ""}
                               </span>
@@ -1016,14 +1066,14 @@ export default function ContentPage() {
                       <button
                         onClick={() => handleGenerate(Array.from(selectedSlugs))}
                         disabled={selectedSlugs.size === 0 || generating}
-                        className="flex-1 rounded-lg bg-gray-900 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-gray-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
+                        className="flex-1 rounded-lg bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-gray-800 dark:hover:bg-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
                       >
                         {generating ? "Writing..." : `Write with ${selectedSlugs.size}`}
                       </button>
                       <button
                         onClick={() => handleGenerate()}
                         disabled={generating}
-                        className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-200 cursor-pointer disabled:opacity-50"
+                        className="rounded-lg bg-gray-100 dark:bg-white/10 px-3 py-2 text-sm font-medium text-gray-600 dark:text-zinc-400 transition-colors hover:bg-gray-200 dark:hover:bg-white/15 cursor-pointer disabled:opacity-50"
                       >
                         Latest 5
                       </button>
@@ -1044,11 +1094,11 @@ export default function ContentPage() {
             role="dialog"
             aria-label={editingPost._id ? "Edit post" : "New post"}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-zinc-900 shadow-2xl sm:rounded-2xl"
           >
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5">
-              <h2 className="text-base font-semibold text-gray-900">{editingPost._id ? "Edit post" : "New post"}</h2>
-              <button onClick={closeEditor} aria-label="Close" className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 px-5 py-3.5">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">{editingPost._id ? "Edit post" : "New post"}</h2>
+              <button onClick={closeEditor} aria-label="Close" className="rounded-full p-1.5 text-gray-400 dark:text-zinc-500 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-gray-700 dark:hover:text-zinc-200 cursor-pointer">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
                   <path d="M18 6L6 18M6 6l12 12" />
                 </svg>
@@ -1063,7 +1113,7 @@ export default function ContentPage() {
                         key={p}
                         onClick={() => setEditProfile(p)}
                         className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                          editProfile === p ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          editProfile === p ? "bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 text-white" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-white/15"
                         }`}
                       >
                         {PROFILE_LABELS[p]}
@@ -1075,26 +1125,26 @@ export default function ContentPage() {
                   value={editContent}
                   onChange={(e) => setEditContent(e.target.value)}
                   rows={14}
-                  className="w-full flex-1 resize-y rounded-xl border border-gray-200 px-4 py-3 text-sm leading-relaxed text-gray-800 placeholder-gray-400 transition-all focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                  className="w-full flex-1 resize-y rounded-xl border border-gray-200 dark:border-zinc-800 px-4 py-3 text-sm leading-relaxed text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 transition-all focus:border-gray-400 dark:focus:border-zinc-600 focus:outline-none focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10"
                   placeholder="Write the post..."
                 />
                 <div className="flex items-center justify-between gap-3">
                   <CharCount n={editContent.length} />
                   {editImage && (
-                    <button onClick={() => setEditImage(null)} className="text-xs font-medium text-gray-500 hover:text-red-600 cursor-pointer">
+                    <button onClick={() => setEditImage(null)} className="text-xs font-medium text-gray-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer">
                       Remove picture
                     </button>
                   )}
                 </div>
                 {editPoll && (
-                  <div className="flex flex-col gap-1.5 rounded-xl border border-gray-200 p-3">
-                    <span className="text-[11px] font-medium text-gray-500">Poll (2 to 4 options, open 3 days)</span>
+                  <div className="flex flex-col gap-1.5 rounded-xl border border-gray-200 dark:border-zinc-800 p-3">
+                    <span className="text-[11px] font-medium text-gray-500 dark:text-zinc-400">Poll (2 to 4 options, open 3 days)</span>
                     <input
                       value={editPoll.question}
                       maxLength={140}
                       aria-label="Poll question"
                       onChange={(e) => setEditPoll({ ...editPoll, question: e.target.value })}
-                      className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 focus:border-gray-400 focus:outline-none"
+                      className="rounded-lg border border-gray-200 dark:border-zinc-800 px-3 py-1.5 text-sm font-medium text-gray-800 dark:text-zinc-200 focus:border-gray-400 dark:focus:border-zinc-600 focus:outline-none"
                     />
                     {[0, 1, 2, 3].map((i) => (
                       <input
@@ -1107,19 +1157,19 @@ export default function ContentPage() {
                           const options = [0, 1, 2, 3].map((j) => (j === i ? e.target.value : editPoll.options[j] ?? ""));
                           setEditPoll({ ...editPoll, options: options.filter((o, j) => o || j < 2 || options.slice(j).some(Boolean)) });
                         }}
-                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-800 focus:border-gray-400 focus:outline-none"
+                        className="rounded-lg border border-gray-200 dark:border-zinc-800 px-3 py-1.5 text-sm text-gray-800 dark:text-zinc-200 focus:border-gray-400 dark:focus:border-zinc-600 focus:outline-none"
                       />
                     ))}
                   </div>
                 )}
                 {editImage && (
                   <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-gray-500">Picture description (for screen readers)</span>
+                    <span className="text-[11px] font-medium text-gray-500 dark:text-zinc-400">Picture description (for screen readers)</span>
                     <input
                       value={editImage.alt}
                       maxLength={300}
                       onChange={(e) => setEditImage({ ...editImage, alt: e.target.value })}
-                      className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-gray-400 focus:outline-none"
+                      className="rounded-xl border border-gray-200 dark:border-zinc-800 px-3 py-2 text-sm text-gray-800 dark:text-zinc-200 focus:border-gray-400 dark:focus:border-zinc-600 focus:outline-none"
                     />
                   </label>
                 )}
@@ -1135,46 +1185,46 @@ export default function ContentPage() {
                       }
                     }}
                     placeholder="Ask AI to change it, e.g. make it shorter"
-                    className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-gray-400 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-gray-200 dark:border-zinc-800 px-3 py-2 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:border-gray-400 dark:focus:border-zinc-600 focus:outline-none"
                   />
                   <button
                     onClick={handleRefine}
                     disabled={refining || !aiInstruction.trim()}
-                    className="whitespace-nowrap rounded-xl bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                    className="whitespace-nowrap rounded-xl bg-gray-100 dark:bg-white/10 px-3 py-2 text-sm font-semibold text-gray-800 dark:text-zinc-200 transition-colors hover:bg-gray-200 dark:hover:bg-white/15 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {refining ? "Rewriting..." : "Rewrite"}
                   </button>
                 </div>
               </div>
-              <div className="border-t border-gray-100 bg-gray-50 p-5 md:border-l md:border-t-0">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Preview</p>
+              <div className="border-t border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-white/[0.04] p-5 md:border-l md:border-t-0">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">Preview</p>
                 <LinkedInPreview content={editContent} name={accountName} image={editImage?.url} poll={editPoll ?? undefined} />
               </div>
             </div>
-            <div className="flex flex-col gap-3 border-t border-gray-100 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex items-center gap-2 text-sm text-gray-600">
+            <div className="flex flex-col gap-3 border-t border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-zinc-400">
                 <span className="whitespace-nowrap">Post at</span>
                 <input
                   type="datetime-local"
                   value={scheduleAt}
                   min={toLocalInput(new Date(now))}
                   onChange={(e) => setScheduleAt(e.target.value)}
-                  className="min-w-0 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-800 focus:border-gray-400 focus:outline-none"
+                  className="min-w-0 rounded-lg border border-gray-200 dark:border-zinc-800 px-3 py-1.5 text-sm text-gray-800 dark:text-zinc-200 focus:border-gray-400 dark:focus:border-zinc-600 focus:outline-none"
                 />
               </label>
               <div className="flex items-center gap-2">
-                {saveError && <p className="mr-1 text-sm text-red-600">{saveError}</p>}
+                {saveError && <p className="mr-1 text-sm text-red-600 dark:text-red-400">{saveError}</p>}
                 <button
                   onClick={() => handleSave("draft")}
                   disabled={saving || !editContent.trim() || editContent.length > MAX_CHARS}
-                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-zinc-300 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.06] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Save draft
                 </button>
                 <button
                   onClick={() => handleSave("scheduled")}
                   disabled={saving || !editContent.trim() || editContent.length > MAX_CHARS || !scheduleAt}
-                  className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-gray-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-gray-800 dark:hover:bg-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Schedule"}
                 </button>
@@ -1221,12 +1271,12 @@ function groupByDay(items: LinkedInPostItem[], now: number): [string, LinkedInPo
 }
 
 function Stat({ label, value, hint, tone = "default" }: { label: string; value: number; hint: string; tone?: "default" | "warn" | "bad" }) {
-  const hintColor = tone === "warn" ? "text-amber-700" : tone === "bad" ? "text-red-600" : "text-gray-400";
+  const hintColor = tone === "warn" ? "text-amber-700 dark:text-amber-300" : tone === "bad" ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-zinc-500";
   return (
-    <div className="flex min-w-0 flex-col justify-center rounded-2xl border border-gray-200 bg-white px-4 py-3 md:flex-row md:items-center md:justify-between">
-      <p className="text-xs font-medium text-gray-500">{label}</p>
+    <div className="flex min-w-0 flex-col justify-center rounded-2xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 md:flex-row md:items-center md:justify-between">
+      <p className="text-xs font-medium text-gray-500 dark:text-zinc-400">{label}</p>
       <div className="md:text-right">
-        <p className="text-xl font-bold text-gray-900 tabular-nums">{value}</p>
+        <p className="text-xl font-bold text-gray-900 dark:text-zinc-100 tabular-nums">{value}</p>
         <p className={`truncate text-[11px] ${hintColor}`}>{hint}</p>
       </div>
     </div>
@@ -1234,13 +1284,13 @@ function Stat({ label, value, hint, tone = "default" }: { label: string; value: 
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-400">{text}</p>;
+  return <p className="rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-10 text-center text-sm text-gray-400 dark:text-zinc-500">{text}</p>;
 }
 
 function CharCount({ n }: { n: number }) {
   const over = n > MAX_CHARS;
   return (
-    <p role={over ? "alert" : undefined} className={`text-[11px] tabular-nums ${over ? "font-semibold text-red-600" : n > MAX_CHARS - 200 ? "text-amber-600" : "text-gray-400"}`}>
+    <p role={over ? "alert" : undefined} className={`text-[11px] tabular-nums ${over ? "font-semibold text-red-600 dark:text-red-400" : n > MAX_CHARS - 200 ? "text-amber-600 dark:text-amber-400" : "text-gray-400 dark:text-zinc-500"}`}>
       {n.toLocaleString()} / {MAX_CHARS.toLocaleString()} characters{over ? ` · ${(n - MAX_CHARS).toLocaleString()} over LinkedIn's limit` : ""}
     </p>
   );
@@ -1272,30 +1322,30 @@ function LinkedInPreview({ content, name, image, poll }: { content: string; name
   const folded = !expanded && (lines.length > 3 || content.length > 210);
   const shown = folded ? lines.slice(0, 3).join("\n").slice(0, 210) : content;
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2.5">
         <Avatar name={name} />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-900">{name}</p>
-          <p className="text-[11px] text-gray-500">Founder at Reblet · now · 🌐</p>
+          <p className="truncate text-sm font-semibold text-gray-900 dark:text-zinc-100">{name}</p>
+          <p className="text-[11px] text-gray-500 dark:text-zinc-400">Founder at Reblet · now · 🌐</p>
         </div>
       </div>
       {content.trim() ? (
-        <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-900">
+        <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-900 dark:text-zinc-100">
           {highlight(shown)}
           {folded && (
-            <button onClick={() => setExpanded(true)} className="text-gray-500 hover:underline cursor-pointer">
+            <button onClick={() => setExpanded(true)} className="text-gray-500 dark:text-zinc-400 hover:underline cursor-pointer">
               …see more
             </button>
           )}
         </p>
       ) : (
-        <p className="text-sm text-gray-400">Your post preview shows up here.</p>
+        <p className="text-sm text-gray-400 dark:text-zinc-500">Your post preview shows up here.</p>
       )}
       {poll && !image && <PollPreview poll={poll} />}
       {image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="-mx-4 -mb-4 mt-3 block w-[calc(100%+2rem)] max-w-none rounded-b-xl border-t border-gray-100" />
+        <img src={image} alt="" className="-mx-4 -mb-4 mt-3 block w-[calc(100%+2rem)] max-w-none rounded-b-xl border-t border-gray-100 dark:border-zinc-800" />
       )}
     </div>
   );
@@ -1303,10 +1353,10 @@ function LinkedInPreview({ content, name, image, poll }: { content: string; name
 
 function PollPreview({ poll }: { poll: { question: string; options: string[] } }) {
   return (
-    <div className="mt-3 flex flex-col gap-1.5 rounded-xl border border-gray-200 p-3">
-      <p className="text-[13px] font-semibold text-gray-900">{poll.question}</p>
+    <div className="mt-3 flex flex-col gap-1.5 rounded-xl border border-gray-200 dark:border-zinc-800 p-3">
+      <p className="text-[13px] font-semibold text-gray-900 dark:text-zinc-100">{poll.question}</p>
       {poll.options.filter(Boolean).map((o) => (
-        <span key={o} className="rounded-full border border-[#0a66c2] px-3 py-1 text-center text-xs font-semibold text-[#0a66c2]">
+        <span key={o} className="rounded-full border border-[#0a66c2] px-3 py-1 text-center text-xs font-semibold text-[#0a66c2] dark:text-[#70b5f9]">
           {o}
         </span>
       ))}
@@ -1317,7 +1367,7 @@ function PollPreview({ poll }: { poll: { question: string; options: string[] } }
 function highlight(text: string) {
   return text.split(/(https?:\/\/\S+|#\w+)/g).map((part, i) =>
     /^(https?:\/\/|#\w)/.test(part) ? (
-      <span key={i} className="font-semibold text-[#0a66c2]">
+      <span key={i} className="font-semibold text-[#0a66c2] dark:text-[#70b5f9]">
         {part}
       </span>
     ) : (
@@ -1354,33 +1404,33 @@ function AccountMenu({
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-3 text-sm transition-colors hover:border-gray-300 cursor-pointer"
+        className="flex items-center gap-2 rounded-full border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-1 pl-1 pr-3 text-sm transition-colors hover:border-gray-300 dark:hover:border-zinc-700 cursor-pointer"
       >
         <Avatar name={account.name} size={28} />
-        <span className="font-medium text-gray-800">{account.name}</span>
+        <span className="font-medium text-gray-800 dark:text-zinc-200">{account.name}</span>
         <span className="h-2 w-2 rounded-full bg-green-500" title="Connected" />
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-gray-400" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-gray-400 dark:text-zinc-500" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-1.5 text-sm shadow-lg">
-            <p className="px-3 py-2 text-xs text-gray-500">Posting as {account.name}{hasSecondProfile && secondName ? ` and ${secondName}` : ""}</p>
-            <a href="/api/admin/linkedin-auth?profile=personal1" className="block rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-50">
+          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 text-sm shadow-lg">
+            <p className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">Posting as {account.name}{hasSecondProfile && secondName ? ` and ${secondName}` : ""}</p>
+            <a href="/api/admin/linkedin-auth?profile=personal1" className="block rounded-lg px-3 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/[0.06]">
               Reconnect
             </a>
             {hasSecondProfile ? (
-              <button onClick={() => onDisconnect("personal2")} className="block w-full rounded-lg px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer">
+              <button onClick={() => onDisconnect("personal2")} className="block w-full rounded-lg px-3 py-2 text-left text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/[0.06] cursor-pointer">
                 Remove second profile
               </button>
             ) : (
-              <a href="/api/admin/linkedin-auth?profile=personal2" className="block rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-50">
+              <a href="/api/admin/linkedin-auth?profile=personal2" className="block rounded-lg px-3 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/[0.06]">
                 Add a second profile (optional)
               </a>
             )}
-            <button onClick={() => onDisconnect("personal1")} className="block w-full rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50 cursor-pointer">
+            <button onClick={() => onDisconnect("personal1")} className="block w-full rounded-lg px-3 py-2 text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer">
               Disconnect
             </button>
           </div>
@@ -1429,26 +1479,26 @@ function PostCard({
 
   const badge =
     post.status === "posted"
-      ? "bg-green-50 text-green-700"
+      ? "bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-300"
       : post.status === "failed"
-        ? "bg-red-50 text-red-700"
+        ? "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300"
         : post.status === "draft"
-          ? "bg-gray-100 text-gray-600"
-          : "bg-amber-50 text-amber-700";
+          ? "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-zinc-400"
+          : "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300";
 
   return (
-    <article className={`min-w-0 rounded-2xl border bg-white p-4 transition-colors ${post.status === "failed" ? "border-red-200" : "border-gray-200 hover:border-gray-300"}`}>
+    <article className={`min-w-0 rounded-2xl border bg-white dark:bg-zinc-900 p-4 transition-colors ${post.status === "failed" ? "border-red-200 dark:border-red-500/30" : "border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-900">{title}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500">
-            {post.slotId && <span className="rounded-md bg-gray-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{post.slotId}</span>}
-            <span className="font-mono text-[10px] text-gray-400" title="Post ID">#{post._id.slice(-6)}</span>
+          <p className="truncate text-sm font-semibold text-gray-900 dark:text-zinc-100">{title}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500 dark:text-zinc-400">
+            {post.slotId && <span className="rounded-md bg-gray-900 dark:bg-zinc-100 dark:text-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{post.slotId}</span>}
+            <span className="font-mono text-[10px] text-gray-400 dark:text-zinc-500" title="Post ID">#{post._id.slice(-6)}</span>
             {!compact && <span className={`rounded-full px-2 py-0.5 font-semibold capitalize ${badge}`}>{busy ? "publishing" : post.status}</span>}
             {post.kind && post.kind !== "custom" && <KindTag kind={post.kind} />}
             {showProfile && <span>{PROFILE_LABELS[post.profile]}</span>}
             {post.status === "scheduled" && post.scheduledFor && !compact && <span>Posts {formatWhen(post.scheduledFor)}</span>}
-            {busy && compact && <span className="font-semibold text-amber-700">Publishing…</span>}
+            {busy && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">Publishing…</span>}
             {post.status === "posted" && post.postedAt && <span>Posted {formatWhen(post.postedAt)}</span>}
             {post.status === "draft" && <span>Saved {formatWhen(post.createdAt)}</span>}
             {post.status === "posted" &&
@@ -1458,7 +1508,7 @@ function PostCard({
                   href={`https://www.linkedin.com/feed/update/${urn}/`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-[#0a66c2] hover:underline"
+                  className="font-semibold text-[#0a66c2] dark:text-[#70b5f9] hover:underline"
                 >
                   View on LinkedIn{post.publishedUrns && post.publishedUrns.length > 1 ? ` (${i + 1})` : ""} ↗
                 </a>
@@ -1466,14 +1516,14 @@ function PostCard({
           </div>
         </div>
         <div className="relative flex shrink-0 items-center gap-1">
-          <button onClick={onEdit} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 cursor-pointer">
+          <button onClick={onEdit} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer">
             Edit
           </button>
           <button
             onClick={() => setMenu((m) => !m)}
             aria-label="More actions"
             aria-expanded={menu}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
+            className="rounded-lg p-1.5 text-gray-400 dark:text-zinc-500 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-gray-700 dark:hover:text-zinc-200 cursor-pointer"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
@@ -1482,7 +1532,7 @@ function PostCard({
           {menu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-              <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-gray-200 bg-white p-1 text-sm shadow-lg" onClick={() => setMenu(false)}>
+              <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 text-sm shadow-lg" onClick={() => setMenu(false)}>
                 <MenuItem onClick={() => onCopy(post)}>{copied === post._id ? "Copied" : "Copy text"}</MenuItem>
                 {post.status === "scheduled" && <MenuItem onClick={() => onUnschedule(post._id)}>Move to drafts</MenuItem>}
                 {post.status !== "posted" && !busy && <MenuItem onClick={() => onMarkPosted(post._id)}>Mark as posted</MenuItem>}
@@ -1494,26 +1544,26 @@ function PostCard({
       </div>
 
       {post.status === "failed" && post.lastError && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{post.lastError}</p>
+        <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">{post.lastError}</p>
       )}
 
       {post.image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={post.image} alt={post.imageAlt || ""} loading="lazy" className="mt-3 aspect-[16/9] w-full rounded-xl border border-gray-100 object-cover" />
+        <img src={post.image} alt={post.imageAlt || ""} loading="lazy" className="mt-3 aspect-[16/9] w-full rounded-xl border border-gray-100 dark:border-zinc-800 object-cover" />
       )}
 
       {post.poll && !post.image && <PollPreview poll={post.poll} />}
 
       {rest && (
         <button onClick={() => setExpanded((e) => !e)} className="mt-2 block w-full text-left cursor-pointer">
-          <p className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-600 ${expanded ? "" : "line-clamp-3"}`}>{highlight(rest)}</p>
-          <span className="mt-1 inline-block text-[11px] font-medium text-gray-400 hover:text-gray-700">{expanded ? "Show less" : "Show full post"}</span>
+          <p className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-600 dark:text-zinc-400 ${expanded ? "" : "line-clamp-3"}`}>{highlight(rest)}</p>
+          <span className="mt-1 inline-block text-[11px] font-medium text-gray-400 dark:text-zinc-500 hover:text-gray-700 dark:hover:text-zinc-200">{expanded ? "Show less" : "Show full post"}</span>
         </button>
       )}
 
       {canPublish && (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
-          <span className="truncate text-[11px] text-gray-400">as {accountName}</span>
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 dark:border-zinc-800 pt-3">
+          <span className="truncate text-[11px] text-gray-400 dark:text-zinc-500">as {accountName}</span>
           <button
             onClick={() => onPublish(post._id)}
             disabled={publishing === post._id}
@@ -1534,7 +1584,7 @@ function MenuItem({ children, onClick, danger = false }: { children: React.React
   return (
     <button
       onClick={onClick}
-      className={`block w-full rounded-lg px-3 py-2 text-left cursor-pointer ${danger ? "text-red-600 hover:bg-red-50" : "text-gray-700 hover:bg-gray-50"}`}
+      className={`block w-full rounded-lg px-3 py-2 text-left cursor-pointer ${danger ? "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10" : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/[0.06]"}`}
     >
       {children}
     </button>
@@ -1542,19 +1592,20 @@ function MenuItem({ children, onClick, danger = false }: { children: React.React
 }
 
 const KIND_COLORS: Record<PostKind, string> = {
-  spotlight: "bg-green-50 text-green-800",
-  roundup: "bg-sky-50 text-sky-800",
-  popular: "bg-orange-50 text-orange-800",
-  blog: "bg-violet-50 text-violet-800",
-  student: "bg-pink-50 text-pink-800",
-  drawing: "bg-indigo-50 text-indigo-800",
-  note: "bg-sky-50 text-sky-800",
-  template: "bg-teal-50 text-teal-800",
-  carousel: "bg-fuchsia-50 text-fuchsia-800",
-  poll: "bg-lime-50 text-lime-800",
-  recap: "bg-emerald-50 text-emerald-800",
-  milestone: "bg-amber-50 text-amber-800",
-  custom: "bg-gray-100 text-gray-700",
+  spotlight: "bg-green-50 dark:bg-green-500/10 text-green-800 dark:text-green-300",
+  roundup: "bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300",
+  popular: "bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-orange-300",
+  blog: "bg-violet-50 dark:bg-violet-500/10 text-violet-800 dark:text-violet-300",
+  student: "bg-pink-50 dark:bg-pink-500/10 text-pink-800 dark:text-pink-300",
+  about: "bg-green-50 dark:bg-green-500/10 text-green-800 dark:text-green-300",
+  drawing: "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-800 dark:text-indigo-300",
+  note: "bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300",
+  template: "bg-teal-50 dark:bg-teal-500/10 text-teal-800 dark:text-teal-300",
+  carousel: "bg-fuchsia-50 dark:bg-fuchsia-500/10 text-fuchsia-800 dark:text-fuchsia-300",
+  poll: "bg-lime-50 dark:bg-lime-500/10 text-lime-800 dark:text-lime-300",
+  recap: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+  milestone: "bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  custom: "bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-zinc-300",
 };
 
 function KindTag({ kind }: { kind: PostKind }) {

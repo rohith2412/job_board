@@ -96,47 +96,6 @@ function Brand({ src, size = 44 }: { src: string; size?: number }) {
   );
 }
 
-// 1920×1080 (16:9): how many people have joined, and how many this week.
-export async function milestoneImage(counts: { total: number; week: number }) {
-  const [src, fontList] = await Promise.all([logo(), fonts()]);
-  const n = counts.total.toLocaleString("en-US");
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "96px 120px",
-          fontFamily: "Inter",
-          background: "#f7f6f2",
-          backgroundImage: "radial-gradient(circle at 88% 18%, rgba(29,155,240,0.16), transparent 38%), radial-gradient(circle at 6% 96%, rgba(0,186,124,0.14), transparent 36%)",
-        }}
-      >
-        <Brand src={src} size={52} />
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontSize: 34, fontWeight: 600, color: MUTED, letterSpacing: "0.14em" }}>PEOPLE ON REBLET</span>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 48, marginTop: 16 }}>
-            <span style={{ fontSize: 300, fontWeight: 800, color: INK, letterSpacing: "-0.05em", lineHeight: 0.9 }}>{n}</span>
-            {counts.week > 0 && (
-              <span style={{ fontSize: 40, fontWeight: 600, color: "#00875a", background: "rgba(0,186,124,0.14)", padding: "16px 32px", borderRadius: 999, marginBottom: 24 }}>
-                +{counts.week.toLocaleString("en-US")} this week
-              </span>
-            )}
-          </div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
-          <span style={{ fontSize: 36, color: MUTED }}>Jobs, a community and free notes for students and new tech grads.</span>
-          <span style={{ fontSize: 36, fontWeight: 600, color: INK }}>reblet.com</span>
-        </div>
-      </div>
-    ),
-    { width: 1920, height: 1080, fonts: fontList },
-  );
-}
-
 // 1920×1080 (16:9): the week in four numbers.
 export async function recapImage(r: Recap) {
   const [src, fontList] = await Promise.all([logo(), fonts()]);

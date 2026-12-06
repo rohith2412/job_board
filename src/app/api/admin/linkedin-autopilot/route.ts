@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getAutopilot, runAutopilot, saveAutopilot, type AutopilotSlot } from "@/lib/linkedin-autopilot";
-import { isWeekSlot, type WeekSlot } from "@/lib/promo-week";
+import { WEEK_TIMEZONE, isWeekSlot, type WeekSlot } from "@/lib/promo-week";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 const SLOT_TYPES = ["promo", "spotlight", "roundup", "rotating"];
@@ -32,7 +32,7 @@ export async function PUT(req: NextRequest) {
     .filter((s: unknown) => isWeekSlot(s) && !ids.has(s.id) && ids.add(s.id))
     .map((s: WeekSlot) => ({ id: s.id, day: s.day, time: s.time, kind: s.kind }))
     .slice(0, 42);
-  let timezone = "America/Toronto";
+  let timezone = WEEK_TIMEZONE;
   try {
     if (typeof body.timezone === "string") {
       new Intl.DateTimeFormat("en-US", { timeZone: body.timezone });
