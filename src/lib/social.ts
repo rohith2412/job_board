@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { cache } from "react";
 import { getServerSession } from "next-auth";
 import { isValidObjectId, type Types } from "mongoose";
 import { authOptions } from "@/lib/auth";
@@ -31,7 +32,8 @@ export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export type Viewer = { id: string; name: string; image: string; email: string; isAdmin: boolean };
 
 // The signed-in user's database record; feed data is keyed by the user's _id, never their email.
-export async function getViewer(): Promise<Viewer | null> {
+// Cached per request, so a page and its metadata share one lookup.
+export const getViewer = cache(async (): Promise<Viewer | null> => {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) return null;
@@ -39,7 +41,7 @@ export async function getViewer(): Promise<Viewer | null> {
   const user = (await User.findOne({ email }).select("name image").lean()) as { _id: Types.ObjectId; name: string; image?: string } | null;
   if (!user) return null;
   return { id: String(user._id), name: user.name, image: resolveImage(user.image), email, isAdmin: email === ADMIN_EMAIL };
-}
+});
 
 export type PublicUser = { id: string; name: string; image: string; bio: string; official: boolean; ai: boolean };
 

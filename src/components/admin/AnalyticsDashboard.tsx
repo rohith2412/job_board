@@ -127,12 +127,12 @@ function downloadCsv(name: string, rows: Record<string, unknown>[]) {
 }
 
 function Delta({ now, before, invert = false, suffix = "" }: { now: number | null; before: number | null; invert?: boolean; suffix?: string }) {
-  if (now == null || before == null || before === 0) return <span className="text-[11px] text-gray-300">no prior data</span>;
+  if (now == null || before == null || before === 0) return <span className="text-[11px] text-gray-300 dark:text-zinc-600">no prior data</span>;
   const change = Math.round(((now - before) / before) * 100);
-  if (change === 0) return <span className="text-[11px] text-gray-400">no change</span>;
+  if (change === 0) return <span className="text-[11px] text-gray-400 dark:text-zinc-500">no change</span>;
   const good = invert ? change < 0 : change > 0;
   return (
-    <span className={`text-[11px] font-semibold ${good ? "text-green-600" : "text-red-500"}`}>
+    <span className={`text-[11px] font-semibold ${good ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
       {change > 0 ? "▲" : "▼"} {Math.abs(change)}%{suffix}
     </span>
   );
@@ -140,9 +140,9 @@ function Delta({ now, before, invert = false, suffix = "" }: { now: number | nul
 
 function Card({ title, actions, children, className = "" }: { title: string; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-gray-100 bg-white p-4 sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-2xl border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 sm:p-5 ${className}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
+        <h3 className="text-sm font-semibold text-gray-800 dark:text-zinc-200">{title}</h3>
         {actions}
       </div>
       {children}
@@ -152,12 +152,12 @@ function Card({ title, actions, children, className = "" }: { title: string; act
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex rounded-lg bg-gray-100 p-0.5">
+    <div className="inline-flex rounded-lg bg-gray-100 dark:bg-white/10 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${value === o.value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${value === o.value ? "bg-white dark:bg-zinc-900/60 text-gray-900 dark:text-zinc-100 shadow-sm" : "text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200"}`}
         >
           {o.label}
         </button>
@@ -171,7 +171,7 @@ function BarList({ rows, total, limit = 8, onSelect }: { rows: Named[]; total?: 
   const shown = expanded ? rows : rows.slice(0, limit);
   const max = Math.max(1, ...rows.map((r) => r.count));
   const sum = total ?? rows.reduce((s, r) => s + r.count, 0);
-  if (!rows.length) return <p className="py-6 text-center text-xs text-gray-400">No data yet for this range</p>;
+  if (!rows.length) return <p className="py-6 text-center text-xs text-gray-400 dark:text-zinc-500">No data yet for this range</p>;
   return (
     <div className="flex flex-col gap-1.5">
       {shown.map((r) => (
@@ -180,15 +180,15 @@ function BarList({ rows, total, limit = 8, onSelect }: { rows: Named[]; total?: 
           onClick={() => onSelect?.(r.name)}
           className={`group relative flex items-center justify-between overflow-hidden rounded-lg px-2.5 py-1.5 text-left text-xs ${onSelect ? "cursor-pointer" : "cursor-default"}`}
         >
-          <span className="absolute inset-y-0 left-0 rounded-lg bg-green-100 transition-all group-hover:bg-green-200" style={{ width: `${(r.count / max) * 100}%` }} />
-          <span className="relative truncate pr-3 font-medium text-gray-800">{r.name}</span>
-          <span className="relative shrink-0 tabular-nums text-gray-600">
-            {fmt(r.count)} <span className="text-gray-400">· {sum ? Math.round((r.count / sum) * 100) : 0}%</span>
+          <span className="absolute inset-y-0 left-0 rounded-lg bg-green-100 dark:bg-green-500/15 transition-all group-hover:bg-green-200 dark:group-hover:bg-green-500/25" style={{ width: `${(r.count / max) * 100}%` }} />
+          <span className="relative truncate pr-3 font-medium text-gray-800 dark:text-zinc-200">{r.name}</span>
+          <span className="relative shrink-0 tabular-nums text-gray-600 dark:text-zinc-400">
+            {fmt(r.count)} <span className="text-gray-400 dark:text-zinc-500">· {sum ? Math.round((r.count / sum) * 100) : 0}%</span>
           </span>
         </button>
       ))}
       {rows.length > limit && (
-        <button onClick={() => setExpanded((e) => !e)} className="mt-1 self-start text-xs font-medium text-green-700 hover:text-green-800 cursor-pointer">
+        <button onClick={() => setExpanded((e) => !e)} className="mt-1 self-start text-xs font-medium text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 cursor-pointer">
           {expanded ? "Show less" : `Show all ${rows.length}`}
         </button>
       )}
@@ -223,8 +223,8 @@ function useSorted<T>(rows: T[], initial: keyof T) {
 
 function Th<T>({ label, k, sort, align = "right" }: { label: string; k: keyof T; sort: { toggle: (k: keyof T) => void; indicator: (k: keyof T) => string }; align?: "left" | "right" }) {
   return (
-    <th className={`whitespace-nowrap px-2 py-2 font-medium text-gray-500 ${align === "left" ? "text-left" : "text-right"}`}>
-      <button onClick={() => sort.toggle(k)} className="cursor-pointer hover:text-gray-900">
+    <th className={`whitespace-nowrap px-2 py-2 font-medium text-gray-500 dark:text-zinc-400 ${align === "left" ? "text-left" : "text-right"}`}>
+      <button onClick={() => sort.toggle(k)} className="cursor-pointer hover:text-gray-900 dark:hover:text-white">
         {label}
         {sort.indicator(k)}
       </button>
@@ -237,7 +237,7 @@ function Heatmap({ rows }: { rows: Data["heatmap"] }) {
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[560px]">
-        <div className="mb-1 grid grid-cols-[36px_repeat(24,minmax(0,1fr))] gap-[3px] text-[10px] text-gray-400">
+        <div className="mb-1 grid grid-cols-[36px_repeat(24,minmax(0,1fr))] gap-[3px] text-[10px] text-gray-400 dark:text-zinc-500">
           <span />
           {Array.from({ length: 24 }, (_, h) => (
             <span key={h} className="text-center">{h % 3 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : ""}</span>
@@ -245,13 +245,13 @@ function Heatmap({ rows }: { rows: Data["heatmap"] }) {
         </div>
         {rows.map((r) => (
           <div key={r.day} className="mb-[3px] grid grid-cols-[36px_repeat(24,minmax(0,1fr))] gap-[3px]">
-            <span className="text-[11px] text-gray-500">{r.day}</span>
+            <span className="text-[11px] text-gray-500 dark:text-zinc-400">{r.day}</span>
             {r.hours.map((n, h) => (
               <span
                 key={h}
                 title={`${r.day} ${h}:00 — ${fmt(n)} page views`}
                 className="aspect-square rounded-[3px]"
-                style={{ backgroundColor: n ? `rgba(22, 163, 74, ${0.12 + (n / max) * 0.88})` : "#f3f4f6" }}
+                style={{ backgroundColor: n ? `rgba(22, 163, 74, ${0.12 + (n / max) * 0.88})` : "var(--chart-empty)" }}
               />
             ))}
           </div>
@@ -262,13 +262,13 @@ function Heatmap({ rows }: { rows: Data["heatmap"] }) {
 }
 
 function Cohorts({ rows }: { rows: Data["cohorts"] }) {
-  if (!rows.length) return <p className="py-6 text-center text-xs text-gray-400">Not enough history yet</p>;
+  if (!rows.length) return <p className="py-6 text-center text-xs text-gray-400 dark:text-zinc-500">Not enough history yet</p>;
   const width = Math.max(...rows.map((r) => r.retention.length));
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-gray-500">
+          <tr className="text-gray-500 dark:text-zinc-400">
             <th className="px-2 py-1.5 text-left font-medium">First seen (week of)</th>
             <th className="px-2 py-1.5 text-right font-medium">Visitors</th>
             {Array.from({ length: width }, (_, i) => (
@@ -279,8 +279,8 @@ function Cohorts({ rows }: { rows: Data["cohorts"] }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.week}>
-              <td className="px-2 py-1 text-gray-700">{shortDate(r.week)}</td>
-              <td className="px-2 py-1 text-right tabular-nums text-gray-600">{fmt(r.size)}</td>
+              <td className="px-2 py-1 text-gray-700 dark:text-zinc-300">{shortDate(r.week)}</td>
+              <td className="px-2 py-1 text-right tabular-nums text-gray-600 dark:text-zinc-400">{fmt(r.size)}</td>
               {Array.from({ length: width }, (_, i) => {
                 const v = r.retention[i];
                 return (
@@ -288,7 +288,7 @@ function Cohorts({ rows }: { rows: Data["cohorts"] }) {
                     {v == null ? null : (
                       <span
                         className="block rounded px-1 py-1 text-center tabular-nums"
-                        style={{ backgroundColor: i === 0 ? "#dcfce7" : `rgba(22, 163, 74, ${Math.min(1, 0.08 + v / 60)})`, color: v > 35 && i > 0 ? "white" : "#14532d" }}
+                        style={{ backgroundColor: i === 0 ? "var(--cohort-base)" : `rgba(22, 163, 74, ${Math.min(1, 0.08 + v / 60)})`, color: v > 35 && i > 0 ? "white" : "var(--cohort-ink)" }}
                       >
                         {v}%
                       </span>
@@ -334,70 +334,70 @@ function JourneyPanel({ email, onClose }: { email: string; onClose: () => void }
   }, [data]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/30 dark:bg-black/60" onClick={onClose}>
       <aside
-        className="flex h-full w-full max-w-md flex-col bg-white shadow-xl"
+        className="flex h-full w-full max-w-md flex-col bg-white dark:bg-zinc-900/60 shadow-xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={`Activity for ${email}`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-gray-100 p-5">
+        <div className="flex items-start justify-between gap-3 border-b border-gray-100 dark:border-zinc-800 p-5">
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-gray-900">{data?.user?.name || email}</p>
-            <p className="truncate text-xs text-gray-500">{email}</p>
-            {data?.user?.createdAt && <p className="mt-1 text-xs text-gray-400">Signed up {when(data.user.createdAt)}</p>}
+            <p className="truncate text-base font-semibold text-gray-900 dark:text-zinc-100">{data?.user?.name || email}</p>
+            <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{email}</p>
+            {data?.user?.createdAt && <p className="mt-1 text-xs text-gray-400 dark:text-zinc-500">Signed up {when(data.user.createdAt)}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer">
+          <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-gray-400 dark:text-zinc-500 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-gray-700 dark:hover:text-zinc-300 cursor-pointer">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-5">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          {!data && !error && <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />}
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {!data && !error && <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-gray-200 dark:border-zinc-800 border-t-gray-800" />}
           {data && (
             <>
               <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-gray-50 p-2">
-                  <p className="text-lg font-bold text-gray-900">{fmt(data.visits.length)}</p>
-                  <p className="text-[10px] text-gray-500">page views</p>
+                <div className="rounded-xl bg-gray-50 dark:bg-white/[0.03] p-2">
+                  <p className="text-lg font-bold text-gray-900 dark:text-zinc-100">{fmt(data.visits.length)}</p>
+                  <p className="text-[10px] text-gray-500 dark:text-zinc-400">page views</p>
                 </div>
-                <div className="rounded-xl bg-gray-50 p-2">
-                  <p className="text-lg font-bold text-gray-900">{new Set(data.visits.map((v) => new Date(v.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }))).size}</p>
-                  <p className="text-[10px] text-gray-500">days active</p>
+                <div className="rounded-xl bg-gray-50 dark:bg-white/[0.03] p-2">
+                  <p className="text-lg font-bold text-gray-900 dark:text-zinc-100">{new Set(data.visits.map((v) => new Date(v.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }))).size}</p>
+                  <p className="text-[10px] text-gray-500 dark:text-zinc-400">days active</p>
                 </div>
-                <div className="rounded-xl bg-gray-50 p-2">
-                  <p className="text-lg font-bold text-gray-900">{fmt(data.events.length)}</p>
-                  <p className="text-[10px] text-gray-500">apply clicks</p>
+                <div className="rounded-xl bg-gray-50 dark:bg-white/[0.03] p-2">
+                  <p className="text-lg font-bold text-gray-900 dark:text-zinc-100">{fmt(data.events.length)}</p>
+                  <p className="text-[10px] text-gray-500 dark:text-zinc-400">apply clicks</p>
                 </div>
               </div>
               <ol className="flex flex-col gap-2">
                 {timeline.map((item) =>
                   item.kind === "visit" ? (
-                    <li key={item.v._id} className="rounded-lg border border-gray-100 px-3 py-2">
+                    <li key={item.v._id} className="rounded-lg border border-gray-100 dark:border-zinc-800 px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-gray-800">{item.v.path}</span>
-                        <span className="shrink-0 text-[10px] text-gray-400">{when(item.v.createdAt)}</span>
+                        <span className="truncate text-xs font-medium text-gray-800 dark:text-zinc-200">{item.v.path}</span>
+                        <span className="shrink-0 text-[10px] text-gray-400 dark:text-zinc-500">{when(item.v.createdAt)}</span>
                       </div>
-                      <p className="mt-0.5 text-[10px] text-gray-400">
+                      <p className="mt-0.5 text-[10px] text-gray-400 dark:text-zinc-500">
                         {[item.v.device, item.v.browser, item.v.city, item.v.durationMs ? `${Math.round(item.v.durationMs / 1000)}s on page` : null, item.v.referrerHost ? `from ${item.v.referrerHost}` : null, item.v.utmCampaign ? `campaign ${item.v.utmCampaign}` : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
                     </li>
                   ) : (
-                    <li key={item.e._id} className="rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                    <li key={item.e._id} className="rounded-lg border border-green-200 dark:border-green-500/30 bg-green-50 dark:bg-green-500/10 px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-semibold text-green-800">Clicked Apply{item.e.jobSlug ? ` · ${item.e.jobSlug}` : ""}</span>
-                        <span className="shrink-0 text-[10px] text-green-700">{when(item.e.createdAt)}</span>
+                        <span className="truncate text-xs font-semibold text-green-800 dark:text-green-300">Clicked Apply{item.e.jobSlug ? ` · ${item.e.jobSlug}` : ""}</span>
+                        <span className="shrink-0 text-[10px] text-green-700 dark:text-green-400">{when(item.e.createdAt)}</span>
                       </div>
-                      {item.e.targetHost && <p className="mt-0.5 text-[10px] text-green-700">to {item.e.targetHost}</p>}
+                      {item.e.targetHost && <p className="mt-0.5 text-[10px] text-green-700 dark:text-green-400">to {item.e.targetHost}</p>}
                     </li>
                   )
                 )}
               </ol>
-              {timeline.length === 0 && <p className="text-center text-xs text-gray-400">No tracked activity yet</p>}
+              {timeline.length === 0 && <p className="text-center text-xs text-gray-400 dark:text-zinc-500">No tracked activity yet</p>}
             </>
           )}
         </div>
@@ -474,11 +474,11 @@ export default function AnalyticsDashboard() {
   if (loading) {
     return (
       <div className="flex justify-center py-20">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 dark:border-zinc-800 border-t-gray-800" />
       </div>
     );
   }
-  if (!data) return <p className="py-10 text-center text-sm text-red-600">{error || "No data"}</p>;
+  if (!data) return <p className="py-10 text-center text-sm text-red-600 dark:text-red-400">{error || "No data"}</p>;
 
   const s = data.summary;
   const p = data.previous;
@@ -510,7 +510,7 @@ export default function AnalyticsDashboard() {
               setRange(Number(v));
             }}
           />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 dark:bg-green-500/10 px-2.5 py-1 text-xs font-medium text-green-700 dark:text-green-400">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
@@ -518,22 +518,22 @@ export default function AnalyticsDashboard() {
             {data.liveNow} on site now
           </span>
         </div>
-        <div className="flex items-center gap-3 text-xs text-gray-500">
+        <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-zinc-400">
           <label className="flex cursor-pointer items-center gap-1.5">
             <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} className="accent-green-600" />
             Auto-refresh
           </label>
           <span>Updated {new Date(data.generatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span>
-          <button onClick={() => load(range)} className="rounded-lg border border-gray-200 px-2.5 py-1 font-medium text-gray-700 hover:bg-gray-50 cursor-pointer">
+          <button onClick={() => load(range)} className="rounded-lg border border-gray-200 dark:border-zinc-800 px-2.5 py-1 font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer">
             Refresh
           </button>
         </div>
       </div>
 
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
-      <details className="group rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">{error}</p>}
+      <details className="group rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
         <summary className="cursor-pointer list-none font-semibold">
-          About this data <span className="font-normal text-amber-700">· real people only, bots and your visits excluded</span>
+          About this data <span className="font-normal text-amber-700 dark:text-amber-300">· real people only, bots and your visits excluded</span>
         </summary>
         <p className="mt-1.5 leading-relaxed">
         Sessions, traffic sources, campaigns, time on page and Apply clicks are collected from{" "}
@@ -550,10 +550,10 @@ export default function AnalyticsDashboard() {
             disabled={!k.metric}
             onClick={() => k.metric && setMetric(k.metric)}
             title={k.hint}
-            className={`rounded-2xl border bg-white p-3 text-left transition-colors sm:p-4 ${k.metric ? "cursor-pointer hover:border-gray-300" : "cursor-default"} ${k.metric === metric ? "border-gray-900 ring-1 ring-gray-900" : "border-gray-100"}`}
+            className={`rounded-2xl border bg-white dark:bg-zinc-900/60 p-3 text-left transition-colors sm:p-4 ${k.metric ? "cursor-pointer hover:border-gray-300 dark:hover:border-zinc-600" : "cursor-default"} ${k.metric === metric ? "border-gray-900 dark:border-white ring-1 ring-gray-900 dark:ring-white" : "border-gray-100 dark:border-zinc-800"}`}
           >
-            <p className="text-xs text-gray-500">{k.label}</p>
-            <p className="mt-0.5 text-xl font-bold tracking-tight text-gray-900 tabular-nums sm:mt-1 sm:text-2xl">{k.value}</p>
+            <p className="text-xs text-gray-500 dark:text-zinc-400">{k.label}</p>
+            <p className="mt-0.5 text-xl font-bold tracking-tight text-gray-900 dark:text-zinc-100 tabular-nums sm:mt-1 sm:text-2xl">{k.value}</p>
             <div className="mt-0.5 sm:mt-1">{k.delta}</div>
           </button>
         ))}
@@ -565,12 +565,12 @@ export default function AnalyticsDashboard() {
         actions={
           <div className="flex items-center gap-3">
             {metricMeta.prev && (
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-gray-500">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-gray-500 dark:text-zinc-400">
                 <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} className="accent-green-600" />
                 Compare to previous {data.rangeDays === 1 ? "day" : `${data.rangeDays} days`}
               </label>
             )}
-            <button onClick={() => downloadCsv(`reblet-daily-${data.rangeDays}d`, data.series)} className="text-xs font-medium text-green-700 hover:text-green-800 cursor-pointer">
+            <button onClick={() => downloadCsv(`reblet-daily-${data.rangeDays}d`, data.series)} className="text-xs font-medium text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 cursor-pointer">
               Export CSV
             </button>
           </div>
@@ -585,13 +585,13 @@ export default function AnalyticsDashboard() {
                   <stop offset="100%" stopColor="#16a34a" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#f3f4f6" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#9ca3af" }} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} tickLine={false} axisLine={false} allowDecimals={false} />
-              <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12 }} />
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} tickLine={false} axisLine={false} minTickGap={24} />
+              <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+              <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid var(--chart-border)", background: "var(--chart-tip-bg)", color: "var(--chart-tip-ink)", fontSize: 12 }} />
               <Area type="monotone" dataKey={metric} name={metricMeta.label} stroke="#16a34a" strokeWidth={2} fill="url(#metricFill)" />
               {compare && metricMeta.prev && (
-                <Line type="monotone" dataKey={metricMeta.prev} name="Previous period" stroke="#9ca3af" strokeDasharray="4 4" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey={metricMeta.prev} name="Previous period" stroke="var(--chart-axis)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} />
               )}
             </AreaChart>
           </ResponsiveContainer>
@@ -604,10 +604,10 @@ export default function AnalyticsDashboard() {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid stroke="#f3f4f6" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#9ca3af" }} tickLine={false} axisLine={false} minTickGap={24} />
-                <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12 }} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} tickLine={false} axisLine={false} minTickGap={24} />
+                <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid var(--chart-border)", background: "var(--chart-tip-bg)", color: "var(--chart-tip-ink)", fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="newVisitors" name="New" stackId="v" fill="#86efac" radius={[0, 0, 0, 0]} />
                 <Bar dataKey="returningVisitors" name="Returning" stackId="v" fill="#15803d" radius={[4, 4, 0, 0]} />
@@ -617,20 +617,20 @@ export default function AnalyticsDashboard() {
         </Card>
         <Card title="Returning visitors">
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-gray-50 p-3">
-              <p className="text-2xl font-bold text-gray-900">{data.returning.multiDayRate}%</p>
-              <p className="text-[11px] text-gray-500">{fmt(data.returning.multiDay)} visitors came back on another day</p>
+            <div className="rounded-xl bg-gray-50 dark:bg-white/[0.03] p-3">
+              <p className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{data.returning.multiDayRate}%</p>
+              <p className="text-[11px] text-gray-500 dark:text-zinc-400">{fmt(data.returning.multiDay)} visitors came back on another day</p>
             </div>
-            <div className="rounded-xl bg-gray-50 p-3">
-              <p className="text-2xl font-bold text-gray-900">{data.returning.returningRate}%</p>
-              <p className="text-[11px] text-gray-500">first visited before this range</p>
+            <div className="rounded-xl bg-gray-50 dark:bg-white/[0.03] p-3">
+              <p className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{data.returning.returningRate}%</p>
+              <p className="text-[11px] text-gray-500 dark:text-zinc-400">first visited before this range</p>
             </div>
-            <div className="col-span-2 rounded-xl bg-gray-50 p-3">
-              <p className="text-2xl font-bold text-gray-900">{data.returning.avgLifetimeVisits}</p>
-              <p className="text-[11px] text-gray-500">avg lifetime page views per visitor</p>
+            <div className="col-span-2 rounded-xl bg-gray-50 dark:bg-white/[0.03] p-3">
+              <p className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{data.returning.avgLifetimeVisits}</p>
+              <p className="text-[11px] text-gray-500 dark:text-zinc-400">avg lifetime page views per visitor</p>
             </div>
           </div>
-          <p className="mb-2 mt-4 text-xs font-medium text-gray-500">Lifetime page views per visitor</p>
+          <p className="mb-2 mt-4 text-xs font-medium text-gray-500 dark:text-zinc-400">Lifetime page views per visitor</p>
           <BarList rows={data.returning.frequency.map((f) => ({ name: f.label, count: f.count }))} limit={6} />
         </Card>
       </div>
@@ -638,7 +638,7 @@ export default function AnalyticsDashboard() {
       {/* Retention + heatmap */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Weekly retention">
-          <p className="mb-3 text-xs text-gray-400">Of visitors first seen in a week, the share who came back in each later week.</p>
+          <p className="mb-3 text-xs text-gray-400 dark:text-zinc-500">Of visitors first seen in a week, the share who came back in each later week.</p>
           <Cohorts rows={data.cohorts} />
         </Card>
         <Card title={`When people visit (${data.timezone.replace("America/", "").replace("_", " ")} time)`}>
@@ -650,14 +650,14 @@ export default function AnalyticsDashboard() {
       <Card
         title="Job performance"
         actions={
-          <button onClick={() => downloadCsv(`reblet-jobs-${data.rangeDays}d`, data.jobs)} className="text-xs font-medium text-green-700 hover:text-green-800 cursor-pointer">
+          <button onClick={() => downloadCsv(`reblet-jobs-${data.rangeDays}d`, data.jobs)} className="text-xs font-medium text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 cursor-pointer">
             Export CSV
           </button>
         }
       >
         <div className="max-h-96 overflow-auto">
           <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-white">
+            <thead className="sticky top-0 bg-white dark:bg-zinc-900/60">
               <tr>
                 <Th label="Job" k="title" sort={jobSort} align="left" />
                 <Th label="Views" k="views" sort={jobSort} />
@@ -668,12 +668,12 @@ export default function AnalyticsDashboard() {
             </thead>
             <tbody>
               {jobSort.sorted.map((j) => (
-                <tr key={j.slug} className="border-t border-gray-50 hover:bg-gray-50">
+                <tr key={j.slug} className="border-t border-gray-50 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
                   <td className="max-w-[280px] px-2 py-2">
-                    <a href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer" className="block truncate font-medium text-gray-800 hover:text-green-700">
+                    <a href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer" className="block truncate font-medium text-gray-800 dark:text-zinc-200 hover:text-green-700 dark:hover:text-green-300">
                       {j.title}
                     </a>
-                    <span className="block truncate text-[11px] text-gray-400">{j.company}</span>
+                    <span className="block truncate text-[11px] text-gray-400 dark:text-zinc-500">{j.company}</span>
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">{fmt(j.views)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{fmt(j.visitors)}</td>
@@ -683,7 +683,7 @@ export default function AnalyticsDashboard() {
               ))}
             </tbody>
           </table>
-          {jobSort.sorted.length === 0 && <p className="py-6 text-center text-xs text-gray-400">No job views in this range</p>}
+          {jobSort.sorted.length === 0 && <p className="py-6 text-center text-xs text-gray-400 dark:text-zinc-500">No job views in this range</p>}
         </div>
       </Card>
 
@@ -695,13 +695,13 @@ export default function AnalyticsDashboard() {
         <Card
           title="Campaigns (UTM)"
           actions={
-            <button onClick={() => downloadCsv(`reblet-campaigns-${data.rangeDays}d`, data.campaigns)} className="text-xs font-medium text-green-700 hover:text-green-800 cursor-pointer">
+            <button onClick={() => downloadCsv(`reblet-campaigns-${data.rangeDays}d`, data.campaigns)} className="text-xs font-medium text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 cursor-pointer">
               Export CSV
             </button>
           }
         >
           <BarList rows={data.campaigns} />
-          <p className="mt-3 text-[11px] text-gray-400">Add ?utm_source=linkedin&amp;utm_campaign=… to links you share to see them here.</p>
+          <p className="mt-3 text-[11px] text-gray-400 dark:text-zinc-500">Add ?utm_source=linkedin&amp;utm_campaign=… to links you share to see them here.</p>
         </Card>
       </div>
 
@@ -749,9 +749,9 @@ export default function AnalyticsDashboard() {
               value={pageQuery}
               onChange={(e) => setPageQuery(e.target.value)}
               placeholder="Filter pages"
-              className="w-40 rounded-lg border border-gray-200 px-2.5 py-1 text-xs focus:border-gray-400 focus:outline-none"
+              className="w-40 rounded-lg border border-gray-200 dark:border-zinc-800 px-2.5 py-1 text-xs focus:border-gray-400 dark:focus:border-zinc-500 focus:outline-none"
             />
-            <button onClick={() => downloadCsv(`reblet-pages-${data.rangeDays}d`, data.pages)} className="text-xs font-medium text-green-700 hover:text-green-800 cursor-pointer">
+            <button onClick={() => downloadCsv(`reblet-pages-${data.rangeDays}d`, data.pages)} className="text-xs font-medium text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 cursor-pointer">
               Export CSV
             </button>
           </div>
@@ -759,7 +759,7 @@ export default function AnalyticsDashboard() {
       >
         <div className="max-h-96 overflow-auto">
           <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-white">
+            <thead className="sticky top-0 bg-white dark:bg-zinc-900/60">
               <tr>
                 <Th label="Page" k="path" sort={pageSort} align="left" />
                 <Th label="Views" k="views" sort={pageSort} />
@@ -769,8 +769,8 @@ export default function AnalyticsDashboard() {
             </thead>
             <tbody>
               {pageSort.sorted.map((pg) => (
-                <tr key={pg.path} className="border-t border-gray-50 hover:bg-gray-50">
-                  <td className="max-w-[320px] truncate px-2 py-1.5 font-medium text-gray-800">{pg.path}</td>
+                <tr key={pg.path} className="border-t border-gray-50 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                  <td className="max-w-[320px] truncate px-2 py-1.5 font-medium text-gray-800 dark:text-zinc-200">{pg.path}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{fmt(pg.views)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{fmt(pg.visitors)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{pg.avgTimeSec < 0 ? "—" : duration(pg.avgTimeSec)}</td>
@@ -790,11 +790,11 @@ export default function AnalyticsDashboard() {
               value={userQuery}
               onChange={(e) => setUserQuery(e.target.value)}
               placeholder="Search name, email, city"
-              className="w-48 rounded-lg border border-gray-200 px-2.5 py-1 text-xs focus:border-gray-400 focus:outline-none"
+              className="w-48 rounded-lg border border-gray-200 dark:border-zinc-800 px-2.5 py-1 text-xs focus:border-gray-400 dark:focus:border-zinc-500 focus:outline-none"
             />
             <button
               onClick={() => downloadCsv("reblet-users", data.users.map((u) => ({ name: u.name, email: u.email, signedUp: u.signedUp, region: u.region, location: u.location, visits: u.visits, visitsInRange: u.visitsInRange, sessions: u.sessions, daysActive: u.daysActive, firstSeen: u.firstSeen, lastSeen: u.lastSeen, topPage: u.topPage, device: u.device, timeOnSiteMin: u.timeOnSiteMin })))}
-              className="text-xs font-medium text-green-700 hover:text-green-800 cursor-pointer"
+              className="text-xs font-medium text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 cursor-pointer"
             >
               Export CSV
             </button>
@@ -803,7 +803,7 @@ export default function AnalyticsDashboard() {
       >
         <div className="max-h-[32rem] overflow-auto">
           <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-white">
+            <thead className="sticky top-0 bg-white dark:bg-zinc-900/60">
               <tr>
                 <Th label="User" k="name" sort={userSort} align="left" />
                 <Th label="Visits" k="visits" sort={userSort} />
@@ -816,23 +816,23 @@ export default function AnalyticsDashboard() {
             </thead>
             <tbody>
               {userSort.sorted.map((u) => (
-                <tr key={u.email} onClick={() => setJourneyEmail(u.email)} className="cursor-pointer border-t border-gray-50 hover:bg-green-50/60">
+                <tr key={u.email} onClick={() => setJourneyEmail(u.email)} className="cursor-pointer border-t border-gray-50 dark:border-white/5 hover:bg-green-50/60 dark:hover:bg-green-500/10">
                   <td className="max-w-[220px] px-2 py-2">
-                    <span className="block truncate font-medium text-gray-800">{u.name || "—"}</span>
-                    <span className="block truncate text-[11px] text-gray-400">{u.email}</span>
+                    <span className="block truncate font-medium text-gray-800 dark:text-zinc-200">{u.name || "—"}</span>
+                    <span className="block truncate text-[11px] text-gray-400 dark:text-zinc-500">{u.email}</span>
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">{fmt(u.visits)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{fmt(u.visitsInRange)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{u.daysActive}</td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right text-gray-600">{when(u.lastSeen)}</td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right text-gray-600">{when(u.signedUp)}</td>
-                  <td className="max-w-[160px] truncate px-2 py-2 text-gray-600">{u.location || "—"}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right text-gray-600 dark:text-zinc-400">{when(u.lastSeen)}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right text-gray-600 dark:text-zinc-400">{when(u.signedUp)}</td>
+                  <td className="max-w-[160px] truncate px-2 py-2 text-gray-600 dark:text-zinc-400">{u.location || "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-gray-400">Click a user to see their full activity timeline.</p>
+        <p className="mt-2 text-[11px] text-gray-400 dark:text-zinc-500">Click a user to see their full activity timeline.</p>
       </Card>
 
       {journeyEmail && <JourneyPanel email={journeyEmail} onClose={() => setJourneyEmail(null)} />}

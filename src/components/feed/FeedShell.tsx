@@ -5,14 +5,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import RightRail from "./RightRail";
-import { FEED_MENU_EVENT } from "./menu";
+import { FEED_MENU_EVENT, MESSAGES_READ_EVENT } from "./menu";
 
-type NavItem = { href: string; label: string; icon: string; match: (path: string, tab: string | null) => boolean };
+type NavItem = { href: string; label: string; icon: string; match: (path: string, tab: string | null) => boolean; badge?: number };
 
 const ICONS: Record<string, string> = {
   home: "M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z",
   jobs: "M3 8h18v12H3zM8 8V5a1 1 0 011-1h6a1 1 0 011 1v3M3 13h18",
   bell: "M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0",
+  messages: "M21 11.5a8.4 8.4 0 01-9 8.4 8.6 8.6 0 01-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1121 11.5z",
   saved: "M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z",
   profile: "M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z",
   analytics: "M3 3v18h18M7 15l4-4 3 3 6-6",
@@ -25,6 +26,20 @@ function Icon({ name, size = 24, filled = false }: { name: string; size?: number
     <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={filled ? 1.5 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONS[name]} />
     </svg>
+  );
+}
+
+// A nav icon with an unread count on it.
+function NavIcon({ item, filled }: { item: NavItem; filled: boolean }) {
+  return (
+    <span className="relative flex">
+      <Icon name={item.icon} filled={filled} />
+      {Boolean(item.badge) && (
+        <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#1d9bf0] px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#0f1113]">
+          {item.badge! > 99 ? "99+" : item.badge}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -63,6 +78,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
   const collapsed = useSyncExternalStore(subscribeNav, readNav, () => false);
   const wide = (cls: string) => (collapsed ? "" : cls);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadChats, setUnreadChats] = useState(0);
 
   useEffect(() => {
     const open = () => setMenuOpen(true);
@@ -82,6 +98,27 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
     };
   }, [menuOpen]);
 
+  // How many chats have unread messages; refreshed every 30 seconds, on focus, on page change and when a chat is read.
+  useEffect(() => {
+    if (!session?.user) return;
+    let cancelled = false;
+    const load = () =>
+      fetch("/api/messages?count=1", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => !cancelled && d && setUnreadChats(d.unread))
+        .catch(() => {});
+    load();
+    const id = window.setInterval(() => document.visibilityState === "visible" && load(), 30_000);
+    window.addEventListener("focus", load);
+    window.addEventListener(MESSAGES_READ_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      window.removeEventListener("focus", load);
+      window.removeEventListener(MESSAGES_READ_EVENT, load);
+    };
+  }, [session?.user, pathname]);
+
   useEffect(() => {
     if (!session?.user) return;
     let cancelled = false;
@@ -98,6 +135,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
     { href: "/feed", label: "Home", icon: "home", match: (p, t) => p === "/feed" && t !== "saved" },
     { href: "/jobs", label: "Jobs", icon: "jobs", match: (p) => p.startsWith("/jobs") },
     { href: "/notifications", label: "Notifications", icon: "bell", match: (p) => p === "/notifications" },
+    { href: "/feed/messages", label: "Messages", icon: "messages", match: (p) => p.startsWith("/feed/messages"), badge: unreadChats },
     { href: "/feed?tab=saved", label: "Saved", icon: "saved", match: (p, t) => p === "/feed" && t === "saved" },
     { href: "/feed/analytics", label: "Analytics", icon: "analytics", match: (p) => p === "/feed/analytics" },
     { href: "/feed/monetization", label: "Monetization", icon: "money", match: (p) => p === "/feed/monetization" },
@@ -119,7 +157,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
       <div className="hidden shrink-0 sm:block">
       <nav
         aria-label="Feed"
-        className={`sticky top-[57px] flex h-[calc(100vh-57px)] w-12 shrink-0 flex-col items-center gap-1 py-3 transition-[width] duration-200 ${wide("xl:w-60 xl:items-stretch")}`}
+        className={`sticky top-[73px] flex h-[calc(100vh-73px)] w-12 shrink-0 flex-col items-center gap-1 py-3 transition-[width] duration-200 ${wide("xl:w-60 xl:items-stretch")}`}
       >
         {items.map((it) => {
           const active = it.match(pathname, tab);
@@ -135,7 +173,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
               }`}
             >
-              <Icon name={it.icon} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
+              <NavIcon item={it} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
               <span className={`hidden ${wide("xl:inline")}`}>{it.label}</span>
             </Link>
           );
@@ -173,11 +211,12 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Page */}
-      <div className="min-h-screen w-full min-w-0 max-w-[1000px] flex-1 border-x border-gray-100 pb-20 dark:border-zinc-800 sm:pb-0">{children}</div>
+      {/* Chats fill exactly the screen under the header, so they skip the page's extra height and tab-bar padding. */}
+      <div className={`w-full min-w-0 max-w-[1000px] flex-1 border-x border-gray-100 dark:border-zinc-800 sm:pb-0 ${pathname.startsWith("/feed/messages") ? "" : "min-h-screen pb-20"}`}>{children}</div>
 
-      {/* Discovery (desktop) */}
-      <div className="ml-auto hidden shrink-0 lg:block">
-        <aside className="sticky top-[57px] h-[calc(100vh-57px)] w-[340px] overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Discovery (desktop); chats use the full width instead */}
+      <div className={`ml-auto hidden shrink-0 ${pathname.startsWith("/feed/messages") ? "" : "lg:block"}`}>
+        <aside className="sticky top-[73px] h-[calc(100vh-73px)] w-[340px] overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <RightRail />
         </aside>
       </div>
@@ -197,9 +236,10 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
             <Icon name="plus" size={20} />
           </span>
         </Link>
-        {[items[2], items[items.length - 1]].map((it) => (
-          <Link key={it.label} href={it.href} aria-label={it.label} className={`flex justify-center py-3 ${it.match(pathname, tab) ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}`}>
-            <Icon name={it.icon} filled={it.match(pathname, tab)} />
+        {/* The header already has the notifications bell, so the tab bar offers Messages. */}
+        {[items.find((it) => it.icon === "messages")!, items[items.length - 1]].map((it) => (
+          <Link key={it.label} href={it.href} aria-label={it.badge ? `${it.label}, ${it.badge} unread` : it.label} className={`flex justify-center py-3 ${it.match(pathname, tab) ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}`}>
+            <NavIcon item={it} filled={it.match(pathname, tab)} />
           </Link>
         ))}
       </nav>
@@ -245,7 +285,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
                     active ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white" : "text-gray-700 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
                   }`}
                 >
-                  <Icon name={it.icon} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
+                  <NavIcon item={it} filled={active && !["jobs", "analytics", "money"].includes(it.icon)} />
                   {it.label}
                 </Link>
               );

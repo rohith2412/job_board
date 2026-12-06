@@ -102,10 +102,10 @@ export default function ProfileMenu({ user }: { user: User }) {
       {open && (
         <div
           role="menu"
-          className="fixed inset-x-3 top-[60px] z-50 flex max-h-[calc(100dvh-72px)] flex-col gap-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 shadow-xl shadow-black/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 dark:border-white/15 dark:bg-[#0f1113] dark:shadow-black/40"
+          className="fixed right-3 top-[60px] z-50 flex max-h-[min(62dvh,520px)] w-[min(290px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-3 shadow-xl shadow-black/10 sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:max-h-[calc(100dvh-80px)] sm:w-96 sm:gap-4 sm:p-4 dark:border-white/15 dark:bg-[#0f1113] dark:shadow-black/40"
         >
           <Link href="/profile" title="Edit profile" className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
-            <Avatar user={user} size="w-12 h-12" />
+            <Avatar user={user} size="w-10 h-10 sm:w-12 sm:h-12" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-bold text-gray-900 dark:text-zinc-100">{user.name}</p>
               <p className="truncate text-sm text-gray-500 dark:text-zinc-400">{user.email}</p>
@@ -151,7 +151,7 @@ export default function ProfileMenu({ user }: { user: User }) {
           <div className="flex flex-col gap-1.5">
             <SectionLabel>Appearance</SectionLabel>
             <ThemePicker />
-            <p className="px-1 text-xs text-gray-400 dark:text-zinc-500">Auto matches your device.</p>
+            <p className="hidden px-1 text-xs text-gray-400 sm:block dark:text-zinc-500">Auto matches your device.</p>
           </div>
 
           <div className="h-px bg-gray-100 dark:bg-white/10" />

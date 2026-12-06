@@ -12,6 +12,8 @@ export default function Avatar({ image, size = 40, official = false }: { name: s
       width={size}
       height={size}
       referrerPolicy="no-referrer"
+      loading="lazy"
+      decoding="async"
       className="shrink-0 rounded-full object-cover bg-gray-100 dark:bg-white/10"
       style={{ width: size, height: size }}
     />

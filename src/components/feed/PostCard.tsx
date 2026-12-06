@@ -9,6 +9,8 @@ import Avatar from "./Avatar";
 import AuthorBadge from "./AuthorBadge";
 import PhotoGrid from "./PhotoGrid";
 import RichText from "./RichText";
+import YouTubeEmbed from "./YouTubeEmbed";
+import { firstYouTubeVideo, withoutVideoLink } from "@/lib/youtube";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
 import { topicOf } from "@/lib/topics";
@@ -39,6 +41,9 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   const [editError, setEditError] = useState("");
   const topic = topicOf(post.topic);
   const postUrl = `/feed/post/${post.id}`;
+  const video = firstYouTubeVideo(text);
+  // The video's link is hidden from the text; the player under it stands for the link.
+  const shownText = video ? withoutVideoLink(text, video.raw) : text;
   const card = useRef<HTMLElement>(null);
 
   // An impression: at least half the post was on screen for a moment. Your own posts don't count.
@@ -184,15 +189,13 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             {topic && (
               <>
                 <span aria-hidden="true">·</span>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    router.push(`/feed?topic=${topic.value}`);
-                  }}
-                  className="rounded-full bg-gray-100 px-2 py-px text-[12px] font-semibold text-gray-700 transition-colors hover:bg-gray-200 cursor-pointer dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
+                <Link
+                  href={`/feed/topic/${topic.value}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="rounded-full bg-gray-100 px-2 py-px text-[12px] font-semibold text-gray-700 transition-colors hover:bg-gray-200 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
                 >
                   {topic.label}
-                </button>
+                </Link>
               </>
             )}
           </div>
@@ -276,9 +279,10 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
           </div>
         </div>
       ) : (
-        text && <RichText text={text} className="mt-3 text-[15.5px] leading-[1.6] text-gray-900 dark:text-zinc-100" />
+        shownText && <RichText text={shownText} className="mt-3 text-[15.5px] leading-[1.6] text-gray-900 dark:text-zinc-100" />
       )}
       <PhotoGrid images={post.images} />
+      {!editing && video && <YouTubeEmbed video={video} />}
 
       {post.job && (
         <Link

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
-import type { PublicUser } from "@/lib/social";
+import type { PublicPost } from "@/lib/social";
+import type { PublicProfile } from "@/lib/profile";
 import Avatar from "@/components/feed/Avatar";
 import AuthorBadge from "@/components/feed/AuthorBadge";
 import FeedHeader from "@/components/feed/FeedHeader";
@@ -14,14 +15,7 @@ import EditProfileSheet from "@/components/feed/EditProfileSheet";
 import { displayLink } from "@/lib/profile-link";
 import { trackProfileView } from "@/components/feed/track";
 
-type Profile = {
-  user: PublicUser & { joinedAt: string; link: string; location: string };
-  counts: { posts: number; photos: number; followers: number; following: number };
-  followedByMe: boolean;
-  followsMe: boolean;
-  mutuals: { count: number; people: PublicUser[] };
-  isMe: boolean;
-};
+type Profile = PublicProfile;
 
 type Tab = "posts" | "photos";
 
@@ -32,6 +26,7 @@ const ICON = {
   share: "M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13",
   chart: "M3 3v18h18M7 15l4-4 3 3 6-6",
   check: "M20 6L9 17l-5-5",
+  message: "M21 11.5a8.4 8.4 0 01-9 8.4 8.6 8.6 0 01-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1121 11.5z",
 };
 
 function Icon({ d, size = 16, className = "" }: { d: string; size?: number; className?: string }) {
@@ -59,10 +54,11 @@ function Stat({ value, label, onClick }: { value: number; label: string; onClick
   );
 }
 
-export default function ProfileView({ id }: { id: string }) {
+// `initial` and `initialPosts` arrive server-rendered, so the profile and its newest posts are in the page's HTML.
+export default function ProfileView({ id, initial, initialPosts = [] }: { id: string; initial?: Profile; initialPosts?: PublicPost[] }) {
   const router = useRouter();
   const { data: session } = useSession();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(initial ?? null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [list, setList] = useState<FollowTab | null>(null);
@@ -73,6 +69,10 @@ export default function ProfileView({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (initial) {
+      trackProfileView(id);
+      return;
+    }
     let cancelled = false;
     fetch(`/api/feed/users/${id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -85,7 +85,7 @@ export default function ProfileView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, initial]);
 
   const closeList = useCallback(() => setList(null), []);
   const closeEditor = useCallback(() => {
@@ -178,17 +178,31 @@ export default function ProfileView({ id }: { id: string }) {
                       </button>
                     </>
                   ) : (
-                    <button
-                      onClick={toggleFollow}
-                      disabled={busy}
-                      className={`h-9 rounded-full px-5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
-                        profile.followedByMe
-                          ? "border border-gray-300 hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:hover:border-red-500/50 dark:hover:text-red-400"
-                          : "bg-gray-900 text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-                      }`}
-                    >
-                      {profile.followedByMe ? "Following" : profile.followsMe ? "Follow back" : "Follow"}
-                    </button>
+                    <>
+                      {/* Only people who follow each other can chat. */}
+                      {profile.followedByMe && profile.followsMe && !profile.user.official && !profile.user.ai && (
+                        <Link
+                          href={`/feed/messages/${profile.user.id}`}
+                          aria-label={`Message ${profile.user.name}`}
+                          title="Message"
+                          className="flex h-9 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 dark:border-zinc-700 dark:hover:bg-white/5"
+                        >
+                          <Icon d={ICON.message} />
+                          <span className="hidden sm:inline">Message</span>
+                        </Link>
+                      )}
+                      <button
+                        onClick={toggleFollow}
+                        disabled={busy}
+                        className={`h-9 rounded-full px-5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                          profile.followedByMe
+                            ? "border border-gray-300 hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:hover:border-red-500/50 dark:hover:text-red-400"
+                            : "bg-gray-900 text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                        }`}
+                      >
+                        {profile.followedByMe ? "Following" : profile.followsMe ? "Follow back" : "Follow"}
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -342,6 +356,7 @@ export default function ProfileView({ id }: { id: string }) {
             key={tab}
             query={{ author: id, sort: "new", ...(tab === "photos" ? { media: "1" } : {}) }}
             signedIn={Boolean(session?.user)}
+            fresh={tab === "posts" ? initialPosts : []}
             empty={
               <div>
                 <p className="font-semibold">{tab === "photos" ? "No photos yet" : profile.isMe ? "You haven't posted yet" : "No posts yet"}</p>

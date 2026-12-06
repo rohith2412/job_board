@@ -3,11 +3,15 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { FEED_ENABLED } from "@/lib/features";
 import FeedShell from "@/components/feed/FeedShell";
+import SignInPrompt from "@/components/feed/SignInPrompt";
 
 // reblet.com opens the feed, so this is what search results and link previews show for the site.
 export const metadata: Metadata = {
   title: "Reblet: The Community for Students & Tech Professionals",
   description: "Share wins, ask questions and grow your tech career with students and working professionals. Plus SWE internships and new grad jobs, updated daily.",
+  // Filtered views (?topic=, ?q=, ?tab=) all point search engines at the one feed page; posts, profiles and
+  // topic pages set their own.
+  alternates: { canonical: "/feed" },
   openGraph: {
     title: "Reblet: The Community for Students & Tech Professionals",
     description: "Share wins, ask questions and grow your tech career with students and working professionals. Plus SWE internships and new grad jobs, updated daily.",
@@ -25,6 +29,8 @@ export default function FeedLayout({ children }: LayoutProps<"/feed">) {
       <Suspense fallback={null}>
         <FeedShell>{children}</FeedShell>
       </Suspense>
+      {/* Every feed page (home, posts, profiles, topics, messages) asks signed-out visitors to sign in. */}
+      <SignInPrompt />
     </div>
   );
 }

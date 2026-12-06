@@ -23,17 +23,24 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+// The last copy loaded in this visit, shown at once when the column mounts again while a fresh one loads.
+let lastSidebar: Sidebar | null = null;
+
 // People to follow, new roles from the job board, and topics.
 export default function RightRail() {
   const router = useRouter();
-  const [data, setData] = useState<Sidebar | null>(null);
+  const [data, setData] = useState<Sidebar | null>(() => lastSidebar);
   const [following, setFollowing] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/feed/sidebar", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => !cancelled && d && setData(d))
+      .then((d) => {
+        if (!d) return;
+        lastSidebar = d;
+        if (!cancelled) setData(d);
+      })
       .catch(() => {});
     return () => {
       cancelled = true;

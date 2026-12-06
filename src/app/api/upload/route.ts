@@ -1,7 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import sharp from "sharp";
 import { uploadToR2 } from "@/lib/r2";
+
+// Profile photos show at 40–120px, so they're stored at most 400px square as WebP (a phone photo is several MB
+// otherwise, loaded on every post and comment). Re-encoding also fixes rotation and drops metadata such as GPS.
+async function shrinkAvatar(input: Buffer): Promise<Buffer | null> {
+  try {
+    return await sharp(input, { limitInputPixels: 50_000_000, failOn: "error" })
+      .rotate()
+      .resize({ width: 400, height: 400, fit: "cover", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
+  } catch {
+    return null;
+  }
+}
 
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
@@ -44,10 +59,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ext = file.name.split(".").pop() || "bin";
-  const key = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (folder === "avatars") {
+    const small = await shrinkAvatar(buffer);
+    if (!small) return NextResponse.json({ error: "That image couldn't be read" }, { status: 400 });
+    const key = `${folder}/${id}.webp`;
+    return NextResponse.json({ url: await uploadToR2(key, small, "image/webp"), key });
+  }
+
+  const ext = file.name.split(".").pop() || "bin";
+  const key = `${folder}/${id}.${ext}`;
   const url = await uploadToR2(key, buffer, file.type);
 
   return NextResponse.json({ url, key });

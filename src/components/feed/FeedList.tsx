@@ -12,14 +12,29 @@ type Props = {
   empty: React.ReactNode;
 };
 
+// The first page of each list seen in this visit, so coming back to it (say, from a post) shows posts at once
+// while a fresh copy loads in the background.
+const firstPages = new Map<string, { posts: PublicPost[]; nextCursor: string | null }>();
+
 // Loads pages of posts as the reader scrolls. Posts the viewer just made are passed in as `fresh`.
 export default function FeedList({ query, signedIn, fresh = [], empty }: Props) {
   const qs = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => Boolean(e[1]))).toString();
-  const [posts, setPosts] = useState<PublicPost[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [posts, setPosts] = useState<PublicPost[]>(() => firstPages.get(qs)?.posts ?? []);
+  const [cursor, setCursor] = useState<string | null>(() => firstPages.get(qs)?.nextCursor ?? null);
+  const [done, setDone] = useState(() => (firstPages.has(qs) ? !firstPages.get(qs)!.nextCursor : false));
+  const [loading, setLoading] = useState(() => !firstPages.has(qs));
   const [error, setError] = useState(false);
+  // Switching lists (a sort tab, a search) shows the new list's saved first page, or placeholders.
+  const [listQs, setListQs] = useState(qs);
+  if (listQs !== qs) {
+    const saved = firstPages.get(qs);
+    setListQs(qs);
+    setPosts(saved?.posts ?? []);
+    setCursor(saved?.nextCursor ?? null);
+    setDone(saved ? !saved.nextCursor : false);
+    setLoading(!saved);
+    setError(false);
+  }
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const sentinel = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
@@ -52,6 +67,7 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data) => {
         if (cancelled) return;
+        firstPages.set(qs, { posts: data.posts, nextCursor: data.nextCursor });
         setPosts(data.posts);
         setCursor(data.nextCursor);
         setDone(!data.nextCursor);
@@ -79,7 +95,10 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
   return (
     <div className="flex flex-col gap-3 px-3 py-3 sm:px-4">
       {shown.map((post) => (
-        <PostCard key={post.id} post={post} signedIn={signedIn} onDeleted={(id) => setRemoved((s) => new Set(s).add(id))} />
+        <PostCard key={post.id} post={post} signedIn={signedIn} onDeleted={(id) => {
+          setRemoved((s) => new Set(s).add(id));
+          for (const [k, page] of firstPages) firstPages.set(k, { ...page, posts: page.posts.filter((p) => p.id !== id) });
+        }} />
       ))}
       {!loading && !error && shown.length === 0 && <div className="rounded-2xl border border-dashed border-gray-200 px-6 py-14 text-center dark:border-zinc-800">{empty}</div>}
       {error && (

@@ -128,7 +128,7 @@ export default function AnalyticsView() {
 
   return (
     <main className="min-h-screen w-full pb-10">
-      <div className="sticky top-[57px] z-30 flex items-center justify-between gap-3 border-b border-gray-100 bg-white/90 px-4 py-2.5 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
+      <div className="sticky top-[73px] z-30 flex items-center justify-between gap-3 border-b border-gray-100 bg-white/90 px-4 py-2.5 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
         <div className="min-w-0">
           <h1 className="truncate text-lg font-bold">Analytics</h1>
           <p className="text-xs text-gray-500 dark:text-zinc-400">Last {days} days</p>

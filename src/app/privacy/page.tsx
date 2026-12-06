@@ -48,6 +48,10 @@ export default function PrivacyPage() {
                 <strong>What you post and do on the feed:</strong> your posts, photos, comments and edits, plus the posts you like or save and the people you follow.
               </li>
               <li>
+                <strong>Messages:</strong> the private messages you send and receive, who they are between and when they were sent and read. You can only message
+                people who follow you and who you follow back.
+              </li>
+              <li>
                 <strong>Post and profile analytics:</strong> when your posts are shown in a feed or opened, or your profile is visited, we count it. To count each person only once a
                 day and to leave out bots, we briefly store a one-way scrambled key made from the viewer&apos;s account (or, for signed-out visitors, their IP address and browser
                 details). These keys cannot be turned back into who someone is and are deleted automatically after 48 hours. What we keep long-term are daily totals, not who viewed
@@ -75,7 +79,8 @@ export default function PrivacyPage() {
             <h2 className={h2}>3. What Is Public</h2>
             <p>
               Your profile (name, photo, bio, location and website), your posts, photos and comments, and your follower and following lists can be seen by anyone, including
-              people who are not signed in. The posts you save are private to you. Your analytics are only shown to you.
+              people who are not signed in. The posts you save are private to you. Your messages can only be seen by you and the person you are chatting
+              with, and are never shown in search results. Your analytics are only shown to you.
             </p>
           </section>
 

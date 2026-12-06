@@ -4,8 +4,8 @@ export type ThemePref = "system" | "light" | "dark";
 export const THEME_KEY = "rb_theme_pref";
 export const THEME_EVENT = "rb-theme";
 
-// Pages with dark styles. Other pages (admin, blog, ...) stay light until they get them.
-export const DARK_READY = /^\/(jobs|feed|profile|notifications)(\/|$)/;
+// Pages with dark styles. Other pages (blog, ...) stay light until they get them.
+export const DARK_READY = /^\/(jobs|feed|profile|notifications|login|admin)(\/|$)/;
 
 export function readThemePref(): ThemePref {
   try {

@@ -5,6 +5,8 @@ import bcrypt from "bcryptjs";
 import { connectDB } from "./mongodb";
 import { User } from "@/models/User";
 import { resolveImage } from "@/lib/avatars";
+import { cookies } from "next/headers";
+import { signupSourceOf } from "@/lib/signup-source";
 
 // How often a signed-in session re-reads the user's name and photo from the database.
 const PROFILE_REFRESH_MS = 5 * 60 * 1000;
@@ -57,12 +59,17 @@ export const authOptions: NextAuthOptions = {
         // so only an empty or Google-hosted photo is refreshed at sign-in.
         const existing = (await User.findOne({ email: user.email }).select("image").lean()) as { image?: string } | null;
         const keepPhoto = Boolean(existing?.image) && !/googleusercontent\.com/.test(existing?.image ?? "");
+        // A new account remembers where sign-in started (the page NextAuth will return to): the feed or the jobs.
+        let returnTo: string | undefined;
+        try {
+          const jar = await cookies();
+          returnTo = (jar.get("__Secure-next-auth.callback-url") ?? jar.get("next-auth.callback-url"))?.value;
+        } catch {}
         await User.findOneAndUpdate(
           { email: user.email },
           {
-            email: user.email,
-            name: user.name,
-            ...(keepPhoto ? {} : { image: user.image }),
+            $set: { email: user.email, name: user.name, ...(keepPhoto ? {} : { image: user.image }) },
+            $setOnInsert: { signupSource: signupSourceOf(returnTo) },
           },
           { upsert: true, new: true }
         );

@@ -31,18 +31,18 @@ export default function AiContentToggle() {
   }
 
   return (
-    <div className="mb-4 flex items-center justify-between gap-4 rounded-2xl border border-gray-100 bg-white p-4">
+    <div className="mb-4 flex items-center justify-between gap-4 rounded-2xl border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-gray-900">Show AI content in the feed</p>
-        <p className="mt-0.5 text-xs text-gray-500">
+        <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Show AI content in the feed</p>
+        <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
           {enabled
             ? "AI accounts' posts, comments and profiles are visible, and they keep posting."
             : "Hidden: AI accounts' posts, comments, profiles and notifications are out of the feed, and they don't post. Nothing is deleted."}
         </p>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
       </div>
       {enabled === null ? (
-        <span className="h-6 w-11 shrink-0 animate-pulse rounded-full bg-gray-100" />
+        <span className="h-6 w-11 shrink-0 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
       ) : (
         <button
           role="switch"
@@ -50,9 +50,9 @@ export default function AiContentToggle() {
           aria-label="Show AI content in the feed"
           onClick={toggle}
           disabled={saving}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${enabled ? "bg-green-500" : "bg-gray-200"}`}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${enabled ? "bg-green-500" : "bg-gray-200 dark:bg-white/15"}`}
         >
-          <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0"}`} />
+          <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white dark:bg-zinc-900/60 shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0"}`} />
         </button>
       )}
     </div>

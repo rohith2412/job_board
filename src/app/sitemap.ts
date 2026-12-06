@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getAllFeaturedJobs, getJobFilterOptions } from "@/lib/data";
 import { slugifyCompany } from "@/lib/utils";
 import { getAllPosts } from "@/lib/blog";
+import { getIndexablePosts, getIndexableTopics, postUrl, profileUrl, topicUrl, SITE_URL } from "@/lib/post-seo";
 
 function slugify(text: string): string {
   return text
@@ -11,9 +12,11 @@ function slugify(text: string): string {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [jobs, filterOptions] = await Promise.all([
+  const [jobs, filterOptions, posts, topics] = await Promise.all([
     getAllFeaturedJobs(),
     getJobFilterOptions(),
+    getIndexablePosts(),
+    getIndexableTopics(),
   ]);
 
   const companies = [
@@ -21,10 +24,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ] as string[];
 
   const staticPages: MetadataRoute.Sitemap = [
+    // reblet.com redirects to the feed, so the feed is the home page search engines should list.
     {
-      url: "https://www.reblet.com",
-      lastModified: new Date(),
-      changeFrequency: "daily",
+      url: `${SITE_URL}/feed`,
+      lastModified: posts[0] ? new Date(posts[0].lastModified) : new Date(),
+      changeFrequency: "hourly",
       priority: 1,
     },
     {
@@ -118,5 +122,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
 
-  return [...staticPages, ...jobPages, ...companyPages, ...locationPages, ...blogPages];
+  // Community posts from real people with something worth reading (see isIndexablePost), the topics
+  // they're filed under, and the profiles of the people who wrote them.
+  const topicPages: MetadataRoute.Sitemap = topics.map((t) => ({
+    url: topicUrl(t.value),
+    lastModified: new Date(t.lastModified),
+    changeFrequency: "daily" as const,
+    priority: 0.7,
+  }));
+
+  const postPages: MetadataRoute.Sitemap = posts.map((p) => ({
+    url: postUrl(p.id),
+    lastModified: new Date(p.lastModified),
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+  }));
+
+  // Posts are newest first, so the first one seen per author is their latest.
+  const latestByAuthor = new Map<string, string>();
+  for (const p of posts) if (!latestByAuthor.has(p.author)) latestByAuthor.set(p.author, p.lastModified);
+  const profilePages: MetadataRoute.Sitemap = [...latestByAuthor].map(([id, lastModified]) => ({
+    url: profileUrl(id),
+    lastModified: new Date(lastModified),
+    changeFrequency: "weekly" as const,
+    priority: 0.4,
+  }));
+
+  return [...staticPages, ...topicPages, ...postPages, ...profilePages, ...jobPages, ...companyPages, ...locationPages, ...blogPages];
 }

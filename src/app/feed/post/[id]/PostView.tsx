@@ -3,53 +3,49 @@
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import type { PublicPost } from "@/lib/social";
+import type { PublicComment } from "@/lib/comments";
 import Comments from "@/components/feed/Comments";
 import FeedHeader from "@/components/feed/FeedHeader";
 import PostCard from "@/components/feed/PostCard";
 import PostInsights from "@/components/feed/PostInsights";
 import { trackPostView } from "@/components/feed/track";
 
-export default function PostView({ id }: { id: string }) {
-  const { data: session } = useSession();
-  const [post, setPost] = useState<PublicPost | null>(null);
-  const [state, setState] = useState<"loading" | "ok" | "missing" | "deleted">("loading");
+// The post and its comments arrive server-rendered, so search engines and link previews see the whole thread.
+type Viewer = { name: string; image: string } | null;
+
+export default function PostView({
+  post,
+  comments,
+  viewer: serverViewer,
+  headline,
+}: {
+  post: PublicPost;
+  comments: PublicComment[];
+  viewer: Viewer;
+  headline: string;
+}) {
+  const { data: session, status } = useSession();
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/feed/posts/${id}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => {
-        if (cancelled) return;
-        setPost(d.post);
-        setState("ok");
-        if (!d.post.mine) trackPostView(d.post.id);
-      })
-      .catch(() => !cancelled && setState("missing"));
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+    if (!post.mine) trackPostView(post.id);
+  }, [post.id, post.mine]);
 
-  const viewer = session?.user ? { name: session.user.name ?? "You", image: session.user.image ?? "" } : null;
+  // The server already knows who is signed in; the client session takes over once it loads.
+  const viewer =
+    status === "loading" ? serverViewer : session?.user ? { name: session.user.name ?? "You", image: session.user.image ?? "" } : null;
 
   return (
     <main className="min-h-screen w-full">
-      <FeedHeader title="Post" back />
-      {state === "loading" && (
-        <div className="flex justify-center py-16">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800 dark:border-zinc-700 dark:border-t-zinc-200" />
-        </div>
-      )}
-      {(state === "missing" || state === "deleted") && (
-        <p className="px-6 py-16 text-center text-sm text-gray-500 dark:text-zinc-400">
-          {state === "deleted" ? "Post deleted." : "This post doesn't exist or was deleted."}
-        </p>
-      )}
-      {state === "ok" && post && (
+      <FeedHeader title="Post" titleAs="p" back />
+      <h1 className="sr-only">{headline}</h1>
+      {deleted ? (
+        <p className="px-6 py-16 text-center text-sm text-gray-500 dark:text-zinc-400">Post deleted.</p>
+      ) : (
         <>
-          <PostCard post={post} signedIn={Boolean(viewer)} linkToPost={false} onDeleted={() => setState("deleted")} />
+          <PostCard post={post} signedIn={Boolean(viewer)} linkToPost={false} onDeleted={() => setDeleted(true)} />
           {post.mine && <PostInsights postId={post.id} />}
-          <Comments postId={post.id} viewer={viewer} />
+          <Comments postId={post.id} viewer={viewer} initial={comments} />
         </>
       )}
     </main>

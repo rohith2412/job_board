@@ -24,7 +24,8 @@ export default function MenuRow({ icon, title, subtitle, badge, href, trailing }
           {title}
           {badge}
         </span>
-        {subtitle && <span className="block text-xs text-gray-500 dark:text-zinc-400">{subtitle}</span>}
+        {/* Phones skip the second line so the menu stays short. */}
+        {subtitle && <span className="hidden text-xs text-gray-500 sm:block dark:text-zinc-400">{subtitle}</span>}
       </span>
       {trailing ??
         (href && (
@@ -34,7 +35,7 @@ export default function MenuRow({ icon, title, subtitle, badge, href, trailing }
         ))}
     </>
   );
-  const className = "flex items-center gap-3 rounded-xl px-2 py-2";
+  const className = "flex items-center gap-3 rounded-xl px-2 py-1.5 sm:py-2";
   return href ? (
     <Link href={href} className={`${className} transition-colors hover:bg-gray-50 dark:hover:bg-white/5`}>
       {body}

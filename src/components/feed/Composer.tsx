@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PublicPost } from "@/lib/social";
 import Avatar from "./Avatar";
+import YouTubeEmbed from "./YouTubeEmbed";
+import { firstYouTubeVideo, parseYouTube, withoutVideoLink } from "@/lib/youtube";
 
 const MAX_PHOTOS = 4;
 const MAX_CHARS = 2000;
@@ -58,6 +60,11 @@ export default function Composer({
   // The card lifts while you're writing in it, and lights up when photos are dragged over it.
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [videoLink, setVideoLink] = useState("");
+  const [videoError, setVideoError] = useState("");
+  // A video added with the YouTube button is kept out of the text box and added to the post when it's sent.
+  const [video, setVideo] = useState("");
 
   useEffect(() => {
     photosRef.current = photos;
@@ -105,6 +112,26 @@ export default function Composer({
     });
   }
 
+  const parsedVideo = video ? parseYouTube(video) : null;
+  const draftVideo = parsedVideo ? { ...parsedVideo, raw: video } : firstYouTubeVideo(text);
+  const fullText = video ? (text.trim() ? `${text.replace(/\s+$/, "")}\n\n${video}` : video) : text;
+
+  function addVideo() {
+    const link = videoLink.trim();
+    if (!parseYouTube(link)) return setVideoError("That doesn't look like a YouTube video link.");
+    if (draftVideo) return setVideoError("A post can have one video. Remove the current one first.");
+    setVideo(link);
+    setVideoLink("");
+    setVideoError("");
+    setVideoOpen(false);
+    requestAnimationFrame(() => area.current?.focus());
+  }
+
+  function removeVideo() {
+    if (video) setVideo("");
+    else if (draftVideo) setText((t) => withoutVideoLink(t, draftVideo.raw));
+  }
+
   // Puts a "#" at the caret so the hashtag suggestions open as soon as you type a letter.
   function insertHash() {
     const el = area.current;
@@ -139,12 +166,12 @@ export default function Composer({
   }
 
   async function submit() {
-    if (busy || (!text.trim() && !photos.length)) return;
+    if (busy || (!fullText.trim() && !photos.length)) return;
     setBusy(true);
     setError("");
     try {
       const form = new FormData();
-      form.set("text", text);
+      form.set("text", fullText);
       if (topic) form.set("topic", topic);
       let total = 0;
       for (const p of photos) {
@@ -159,6 +186,7 @@ export default function Composer({
       photos.forEach((p) => URL.revokeObjectURL(p.preview));
       setPhotos([]);
       setText("");
+      setVideo("");
       if (area.current) area.current.style.height = "";
       onPosted(data.post);
     } catch (err) {
@@ -167,11 +195,11 @@ export default function Composer({
     setBusy(false);
   }
 
-  const over = text.length > MAX_CHARS;
-  const canPost = !busy && !over && (text.trim().length > 0 || photos.length > 0);
-  const open = focused || text.length > 0 || photos.length > 0;
-  const left = MAX_CHARS - text.length;
-  const used = Math.min(text.length / MAX_CHARS, 1);
+  const over = fullText.length > MAX_CHARS;
+  const canPost = !busy && !over && (fullText.trim().length > 0 || photos.length > 0);
+  const open = focused || fullText.length > 0 || photos.length > 0 || videoOpen;
+  const left = MAX_CHARS - fullText.length;
+  const used = Math.min(fullText.length / MAX_CHARS, 1);
   const ringColor = over ? "#ef4444" : left <= 200 ? "#f59e0b" : "#1d9bf0";
   const shortcut = focused && typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
@@ -264,7 +292,7 @@ export default function Composer({
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
               }}
               rows={open ? 3 : 2}
-              placeholder="Share an update, a win, or a question "
+              placeholder="Share study material, a resource or a question"
               aria-label="Write a post"
               className="block w-full resize-none bg-transparent py-1.5 text-[17px] leading-relaxed text-gray-900 placeholder-gray-500 focus:outline-none dark:text-zinc-100 dark:placeholder-zinc-500"
             />
@@ -309,6 +337,41 @@ export default function Composer({
                 ))}
               </div>
             )}
+            {draftVideo && <YouTubeEmbed key={draftVideo.id} video={draftVideo} onRemove={removeVideo} />}
+            {videoOpen && (
+              <div className="mt-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    inputMode="url"
+                    autoFocus
+                    value={videoLink}
+                    onChange={(e) => {
+                      setVideoLink(e.target.value);
+                      setVideoError("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addVideo();
+                      } else if (e.key === "Escape") setVideoOpen(false);
+                    }}
+                    placeholder="Paste a YouTube link"
+                    aria-label="YouTube link"
+                    className="min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-white/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={addVideo}
+                    disabled={!videoLink.trim()}
+                    className="rounded-full bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                  >
+                    Add
+                  </button>
+                </div>
+                {videoError && <p role="alert" className="mt-1.5 text-sm text-red-600 dark:text-red-400">{videoError}</p>}
+              </div>
+            )}
             {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
             {dragging && (
               <p className="mt-2 text-sm font-semibold text-[#1d9bf0]">Drop photos to add them</p>
@@ -348,6 +411,22 @@ export default function Composer({
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoOpen((o) => !o);
+                    setVideoError("");
+                  }}
+                  disabled={busy}
+                  aria-label="Add a YouTube video"
+                  aria-expanded={videoOpen}
+                  title="Add a YouTube video"
+                  className="rounded-full p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2.5" y="5" width="19" height="14" rx="4" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
                   </svg>
                 </button>
                 {photos.length > 0 && <span className="ml-1 text-xs font-medium text-gray-500 dark:text-zinc-400">{photos.length}/{MAX_PHOTOS} photos</span>}

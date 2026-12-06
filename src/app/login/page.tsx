@@ -29,7 +29,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, from: callbackUrlOr("") }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -58,7 +58,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-6">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113] flex items-center justify-center px-6">
       <div className="w-full max-w-sm flex flex-col items-center">
         <Link href="/" className="flex items-center gap-2.5 mb-8">
           <img
@@ -68,12 +68,12 @@ export default function LoginPage() {
           />
         </Link>
 
-        <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100 text-center mb-2">
           {isSignUp
             ? "Create your Reblet account"
             : "Sign in to Reblet"}
         </h1>
-        <p className="text-sm text-gray-500 text-center mb-8">
+        <p className="text-sm text-gray-500 dark:text-zinc-400 text-center mb-8">
           {isSignUp
             ? "Sign up and we'll email you when new jobs match your profile."
             : "We'll email you when new jobs match your profile."}
@@ -81,7 +81,7 @@ export default function LoginPage() {
 
         <button
           onClick={() => signIn("google", { callbackUrl: callbackUrlOr("/welcome") })}
-          className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors cursor-pointer mb-6"
+          className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer mb-6"
         >
           <svg width="18" height="18" viewBox="0 0 48 48">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -89,21 +89,21 @@ export default function LoginPage() {
             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
           </svg>
-          <span className="text-sm font-medium text-gray-700">
+          <span className="text-sm font-medium text-gray-700 dark:text-zinc-300">
             Continue with Google
           </span>
         </button>
 
         <div className="w-full flex items-center gap-4 mb-6">
-          <div className="flex-1 h-px bg-gray-200" />
-          <span className="text-xs text-gray-400">or</span>
-          <div className="flex-1 h-px bg-gray-200" />
+          <div className="flex-1 h-px bg-gray-200 dark:bg-white/15" />
+          <span className="text-xs text-gray-400 dark:text-zinc-500">or</span>
+          <div className="flex-1 h-px bg-gray-200 dark:bg-white/15" />
         </div>
 
         <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
           {isSignUp && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
                 Full name
               </label>
               <input
@@ -112,13 +112,13 @@ export default function LoginPage() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="John Doe"
                 required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-800 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-gray-400 dark:focus:border-zinc-500 focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10 transition-all"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
               Email
             </label>
             <input
@@ -127,12 +127,12 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-800 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-gray-400 dark:focus:border-zinc-500 focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10 transition-all"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
               Password
             </label>
             <input
@@ -142,12 +142,12 @@ export default function LoginPage() {
               placeholder={isSignUp ? "At least 6 characters" : "Your password"}
               required
               minLength={6}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-800 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-gray-400 dark:focus:border-zinc-500 focus:ring-2 focus:ring-gray-100 dark:focus:ring-white/10 transition-all"
             />
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-xl">
+            <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 px-4 py-2.5 rounded-xl">
               {error}
             </p>
           )}
@@ -165,26 +165,26 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="text-sm text-gray-500 mt-6">
+        <p className="text-sm text-gray-500 dark:text-zinc-400 mt-6">
           {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
           <button
             onClick={() => {
               setIsSignUp(!isSignUp);
               setError("");
             }}
-            className="font-medium text-gray-900 hover:underline underline-offset-4 cursor-pointer"
+            className="font-medium text-gray-900 dark:text-zinc-100 hover:underline underline-offset-4 cursor-pointer"
           >
             {isSignUp ? "Sign in" : "Sign up"}
           </button>
         </p>
 
-        <p className="text-xs text-gray-400 mt-4 text-center">
+        <p className="text-xs text-gray-400 dark:text-zinc-500 mt-4 text-center">
           By continuing, you agree to Reblet&apos;s{" "}
-          <Link href="/terms" className="underline underline-offset-2 hover:text-gray-600">
+          <Link href="/terms" className="underline underline-offset-2 hover:text-gray-600 dark:hover:text-zinc-300">
             Terms of Service
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="underline underline-offset-2 hover:text-gray-600">
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-gray-600 dark:hover:text-zinc-300">
             Privacy Policy
           </Link>
         </p>

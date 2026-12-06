@@ -38,6 +38,28 @@ body {
   scrollbar-width: none;
 }
 
+/* Chart colors for the admin analytics (recharts takes them as attributes, so they switch here). */
+:root {
+  --chart-grid: #f3f4f6;
+  --chart-axis: #9ca3af;
+  --chart-border: #e5e7eb;
+  --chart-empty: #f3f4f6;
+  --chart-tip-bg: #ffffff;
+  --chart-tip-ink: #171717;
+  --cohort-base: #dcfce7;
+  --cohort-ink: #14532d;
+}
+html.dark {
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --chart-axis: #71717a;
+  --chart-border: #3f3f46;
+  --chart-empty: rgba(255, 255, 255, 0.05);
+  --chart-tip-bg: #18181b;
+  --chart-tip-ink: #f4f4f5;
+  --cohort-base: rgba(22, 163, 74, 0.25);
+  --cohort-ink: #bbf7d0;
+}
+
 html.dark,
 html.dark body {
   background: #0f1113 !important;

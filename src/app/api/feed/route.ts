@@ -25,8 +25,12 @@ export async function GET(req: NextRequest) {
   const topic = params.get("topic");
   const q = params.get("q")?.trim().slice(0, 80);
   const page = Math.max(0, Number(params.get("cursor")) || 0);
-  const viewer = await getViewer();
   await connectDB();
+  // Who's asking is looked up alongside the posts query; only the Following and Saved tabs need it first.
+  const viewerLookup = getViewer();
+  viewerLookup.catch(() => {}); // an early return below mustn't leave a failed lookup unhandled
+  // AI accounts' posts stay out unless the admin has turned AI content on.
+  const hidden = await hiddenAiAuthors();
 
   const match: Record<string, unknown> = {};
   if (author) {
@@ -34,6 +38,7 @@ export async function GET(req: NextRequest) {
     // Aggregations don't cast strings to ObjectIds, so ids are converted here.
     match.author = new Types.ObjectId(author);
   } else if (tab === "following" || tab === "saved") {
+    const viewer = await viewerLookup;
     if (!viewer) return NextResponse.json({ posts: [], nextCursor: null, signedOut: true });
     if (tab === "following") {
       const follows = (await Follow.find({ follower: viewer.id }).select("following").lean()) as unknown as { following: Types.ObjectId }[];
@@ -51,8 +56,6 @@ export async function GET(req: NextRequest) {
     const tag = /^#[A-Za-z][A-Za-z0-9_]*$/.test(q);
     match.text = { $regex: tag ? `(^|[^\\w&/#])${escaped}(?![A-Za-z0-9_])` : escaped, $options: "i" };
   }
-  // AI accounts' posts stay out unless the admin has turned AI content on.
-  const hidden = await hiddenAiAuthors();
   if (hidden.length) match.$and = [{ author: { $nin: hidden } }];
   if (sort === "top") match.createdAt = { $gte: new Date(Date.now() - 7 * 86_400_000) };
 
@@ -79,7 +82,7 @@ export async function GET(req: NextRequest) {
   }
   pipeline.push({ $skip: page * PAGE_SIZE }, { $limit: PAGE_SIZE + 1 });
 
-  const docs = await Post.aggregate(pipeline);
+  const [docs, viewer] = await Promise.all([Post.aggregate(pipeline), viewerLookup]);
   const posts = await serializePosts(docs.slice(0, PAGE_SIZE) as never, viewer);
   return NextResponse.json(
     { posts, nextCursor: docs.length > PAGE_SIZE ? String(page + 1) : null },

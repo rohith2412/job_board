@@ -3,9 +3,11 @@ import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { REBLET_ACCOUNT_EMAIL } from "@/lib/social";
+import { signupSourceOf } from "@/lib/signup-source";
 
 export async function POST(req: NextRequest) {
-  const { name, email, password } = await req.json();
+  // `from` is the page the person was on when they chose to sign up (the login page's callbackUrl).
+  const { name, email, password, from } = await req.json();
 
   if (!name || !email || !password) {
     return NextResponse.json(
@@ -44,6 +46,7 @@ export async function POST(req: NextRequest) {
     email,
     password: hashed,
     image: "",
+    signupSource: signupSourceOf(typeof from === "string" ? from : null),
   });
 
   return NextResponse.json({ success: true });

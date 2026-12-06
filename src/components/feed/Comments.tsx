@@ -23,11 +23,13 @@ type Comment = {
 
 type Viewer = { name: string; image: string } | null;
 
-export default function Comments({ postId, viewer }: { postId: string; viewer: Viewer }) {
-  const [comments, setComments] = useState<Comment[] | null>(null);
+// `initial` is the server-rendered thread; without it the comments are fetched on mount.
+export default function Comments({ postId, viewer, initial }: { postId: string; viewer: Viewer; initial?: Comment[] }) {
+  const [comments, setComments] = useState<Comment[] | null>(initial ?? null);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
 
   useEffect(() => {
+    if (initial) return;
     let cancelled = false;
     fetch(`/api/feed/posts/${postId}/comments`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -36,7 +38,7 @@ export default function Comments({ postId, viewer }: { postId: string; viewer: V
     return () => {
       cancelled = true;
     };
-  }, [postId]);
+  }, [postId, initial]);
 
   async function send(text: string, parentId: string | null) {
     const res = await fetch(`/api/feed/posts/${postId}/comments`, {
