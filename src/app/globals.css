@@ -759,6 +759,14 @@ html.dark .notes-editor .hljs-name {
   height: auto;
   margin: 0 auto;
 }
+.drawing-fit {
+  width: 100%;
+  margin: 0 auto;
+}
+.drawing-fit svg {
+  width: 100%;
+  height: auto;
+}
 .notes-editor .drawing-empty {
   display: flex;
   flex-direction: column;

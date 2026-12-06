@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { loadExcalidraw, toStored, useDark } from "./theme";
 
 type Lib = Awaited<ReturnType<typeof loadExcalidraw>>;
+type Api = Parameters<NonNullable<React.ComponentProps<Lib["Excalidraw"]>["excalidrawAPI"]>>[0];
 export type CanvasMode = "inline" | "page" | "full";
 
 const ExpandIcon = ({ out }: { out: boolean }) => (
@@ -114,6 +115,17 @@ export default function DrawingCanvas({
     return () => el.removeEventListener("wheel", onWheel, { capture: true });
   }, [mode, lib]);
 
+  function fitToView(api: Api) {
+    if (!api.getSceneElements().length) return;
+    api.scrollToContent(undefined, {
+      fitToViewport: true,
+      viewportZoomFactor: 0.94,
+      animate: false,
+      maxZoom: 1,
+      canvasOffsets: { top: 72, bottom: 64, left: 16, right: 16 },
+    });
+  }
+
   const W = lib?.WelcomeScreen;
   const M = lib?.MainMenu;
   const roundButton =
@@ -133,7 +145,10 @@ export default function DrawingCanvas({
         elements: lib.restoreElements(initial as Parameters<Lib["restoreElements"]>[0], null),
         // Excalidraw darkens the canvas itself in dark mode, so the stored background stays white.
         appState: { viewBackgroundColor: "#ffffff", currentItemFontFamily: 5 },
-        scrollToContent: true,
+      }}
+      excalidrawAPI={(api) => {
+        // Open with the whole drawing in view and centred, clear of the toolbar and zoom buttons, never past 100%.
+        requestAnimationFrame(() => fitToView(api));
       }}
       theme={dark ? "dark" : "light"}
       viewModeEnabled={readOnly}

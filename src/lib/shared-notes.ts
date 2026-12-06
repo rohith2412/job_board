@@ -14,6 +14,8 @@ export type SharedPage = {
   font: "sans" | "serif" | "mono";
   fullWidth: boolean;
   smallText: boolean;
+  // A drawing page: the whole page is one drawing.
+  board: boolean;
   content: unknown;
   text: string;
   updatedAt: string;
@@ -31,6 +33,7 @@ type Row = {
   font?: "sans" | "serif" | "mono";
   fullWidth?: boolean;
   smallText?: boolean;
+  board?: boolean;
   content?: unknown;
   text?: string;
   updatedAt: Date;
@@ -74,7 +77,7 @@ export const getSharedPage = cache(async (shareId: string, pageId?: string) => {
   const id = pageId ?? String(root._id);
   if (!inside.has(id)) return null;
   const [doc, owner] = await Promise.all([
-    Note.findById(id).select("parent title icon cover font fullWidth smallText content text updatedAt").lean() as unknown as Promise<Row | null>,
+    Note.findById(id).select("parent title icon cover font fullWidth smallText board content text updatedAt").lean() as unknown as Promise<Row | null>,
     User.findById(root.owner).select("name image").lean() as unknown as Promise<{ name?: string; image?: string } | null>,
   ]);
   if (!doc) return null;
@@ -95,6 +98,7 @@ export const getSharedPage = cache(async (shareId: string, pageId?: string) => {
     font: doc.font ?? "sans",
     fullWidth: Boolean(doc.fullWidth),
     smallText: Boolean(doc.smallText),
+    board: Boolean(doc.board),
     content: doc.content ?? null,
     text: doc.text ?? "",
     updatedAt: doc.updatedAt.toISOString(),

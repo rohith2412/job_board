@@ -3,6 +3,22 @@
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { loadExcalidraw } from "@/components/notes/drawing/theme";
+import {
+  DAY_NAMES,
+  DEFAULT_WEEK,
+  DRAFTED_KINDS,
+  SITE,
+  WEEK_KINDS,
+  WEEK_KIND_LABELS,
+  drawingPostText,
+  milestonePostText,
+  nextSlotId,
+  notePostText,
+  templatePostText,
+  type WeekKind,
+  type WeekSlot,
+} from "@/lib/promo-week";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 const MAX_CHARS = 3000;
@@ -20,45 +36,24 @@ function nextHour() {
   return d;
 }
 
-const SLOT_GAP_MS = 30 * 60 * 1000;
+type PostKind = "spotlight" | "roundup" | "popular" | "blog" | "student" | "drawing" | "note" | "template" | "carousel" | "poll" | "recap" | "milestone" | "custom";
 
-type SlotType = "spotlight" | "roundup" | "rotating";
-type PostKind = "spotlight" | "roundup" | "popular" | "blog" | "student" | "custom";
-
-const SLOT_TYPES: { value: SlotType; label: string }[] = [
-  { value: "spotlight", label: "Job spotlight" },
-  { value: "roundup", label: "New jobs roundup" },
-  { value: "rotating", label: "Rotating extra" },
-];
-
+type DrawingPage = { id: string; title: string; icon: string };
 const KIND_LABELS: Record<PostKind, string> = {
   spotlight: "Job spotlight",
   roundup: "Roundup",
   popular: "Most viewed",
   blog: "Blog post",
   student: "Featured student",
+  drawing: "Drawing",
+  note: "Notes page",
+  template: "Template",
+  carousel: "Carousel",
+  poll: "Poll",
+  recap: "Weekly recap",
+  milestone: "Milestone",
   custom: "Custom",
 };
-
-// Upcoming daily slot times in local time, skipping the past and any time already taken by a scheduled post.
-function upcomingSlots(times: { time: string; type: SlotType }[], count: number, taken: Date[]) {
-  const sorted = times.filter((t) => t.time).sort((a, b) => a.time.localeCompare(b.time));
-  const earliest = Date.now() + 5 * 60 * 1000;
-  const slots: { date: Date; type: SlotType }[] = [];
-  for (let day = 0; slots.length < count && day < 30; day++) {
-    for (const { time: t, type } of sorted) {
-      const [h, m] = t.split(":").map(Number);
-      const d = new Date();
-      d.setDate(d.getDate() + day);
-      d.setHours(h, m, 0, 0);
-      if (d.getTime() < earliest) continue;
-      if (taken.some((x) => Math.abs(x.getTime() - d.getTime()) < SLOT_GAP_MS)) continue;
-      slots.push({ date: d, type });
-      if (slots.length === count) break;
-    }
-  }
-  return slots;
-}
 
 function formatWhen(iso: string) {
   return new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -71,6 +66,11 @@ interface LinkedInPostItem {
   status: "draft" | "scheduled" | "publishing" | "posted" | "failed";
   jobSlugs: string[];
   kind?: PostKind;
+  ref?: string;
+  image?: string;
+  imageAlt?: string;
+  poll?: { question: string; options: string[] };
+  slotId?: string;
   scheduledFor?: string;
   postedAt?: string;
   lastError?: string;
@@ -103,22 +103,21 @@ export default function ContentPage() {
   const [selectedSlugs, setSelectedSlugs] = useState<Set<string>>(new Set());
   const [loadingJobs, setLoadingJobs] = useState(false);
 
-  const [slotTimes, setSlotTimes] = useState<{ time: string; type: SlotType }[]>([
-    { time: "08:00", type: "spotlight" },
-    { time: "11:00", type: "spotlight" },
-    { time: "14:00", type: "roundup" },
-    { time: "17:00", type: "spotlight" },
-    { time: "20:00", type: "rotating" },
-  ]);
-  const [spotlightDays, setSpotlightDays] = useState(1);
-  const [spotlights, setSpotlights] = useState<{ when: string; kind: PostKind; ref?: string; jobSlugs: string[]; title: string; content: string }[]>([]);
-  const [spotlightBusy, setSpotlightBusy] = useState<"" | "drafting" | "scheduling">("");
+  const [week, setWeek] = useState<WeekSlot[]>(DEFAULT_WEEK);
   const [spotlightMsg, setSpotlightMsg] = useState("");
 
   const [view, setView] = useState<"queue" | "drafts" | "posted">("queue");
-  const [autopilot, setAutopilot] = useState({ enabled: false, saved: "" });
+  const [autopilot, setAutopilot] = useState({ enabled: false, saved: "[]" });
+  const [noteAs, setNoteAs] = useState<"note" | "template">("note");
+  const [editPoll, setEditPoll] = useState<{ question: string; options: string[] } | null>(null);
   const [autopilotBusy, setAutopilotBusy] = useState(false);
-  const [createTab, setCreateTab] = useState<"spotlights" | "roundup">("spotlights");
+  const [createTab, setCreateTab] = useState<"drawing" | "note" | "milestone" | "spotlights" | "roundup">("drawing");
+  const [drawings, setDrawings] = useState<DrawingPage[] | null>(null);
+  const [pages, setPages] = useState<DrawingPage[] | null>(null);
+  const [counts, setCounts] = useState<{ total: number; week: number; month: number } | null>(null);
+  const [drawingBusy, setDrawingBusy] = useState("");
+  const [drawingMsg, setDrawingMsg] = useState("");
+  const [editImage, setEditImage] = useState<{ url: string; alt: string } | null>(null);
   const [now, setNow] = useState(0);
 
   const [aiInstruction, setAiInstruction] = useState("");
@@ -137,13 +136,20 @@ export default function ContentPage() {
       fetch("/api/admin/linkedin-posts").then((r) => r.ok ? r.json() : { posts: [] }),
       fetch("/api/admin/linkedin-accounts").then((r) => r.ok ? r.json() : { accounts: [] }),
       fetch("/api/admin/linkedin-autopilot").then((r) => r.ok ? r.json() : null),
+      fetch("/api/notes").then((r) => (r.ok ? r.json() : { notes: [] })),
+      fetch("/api/admin/promo/stats").then((r) => (r.ok ? r.json() : null)).then((c) => c && setCounts(c)),
     ])
-      .then(([postsData, accountsData, autopilotData]) => {
+      .then(([postsData, accountsData, autopilotData, notesData]) => {
+        const live = ((notesData.notes || []) as (DrawingPage & { board?: boolean; trashedAt?: string | null; updatedAt?: string })[])
+          .filter((n) => !n.trashedAt)
+          .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+        setDrawings(live.filter((n) => n.board).map((n) => ({ id: n.id, title: n.title, icon: n.icon })));
+        setPages(live.filter((n) => !n.board).map((n) => ({ id: n.id, title: n.title, icon: n.icon })));
         setPosts(postsData.posts || []);
         setAccounts(accountsData.accounts || []);
-        if (autopilotData?.slots?.length) {
-          setSlotTimes(autopilotData.slots);
-          setAutopilot({ enabled: Boolean(autopilotData.enabled), saved: JSON.stringify(autopilotData.slots) });
+        if (autopilotData) {
+          if (autopilotData.week?.length) setWeek(autopilotData.week);
+          setAutopilot({ enabled: Boolean(autopilotData.enabled), saved: JSON.stringify(autopilotData.week ?? []) });
         }
         setLoading(false);
       })
@@ -176,6 +182,113 @@ export default function ContentPage() {
   function closeEditor() {
     setEditingPost(null);
     setEditContent("");
+    setEditImage(null);
+  }
+
+  // Promo posts link to the page they show, so it's shared first; sharing again keeps the same link.
+  async function sharePage(id: string) {
+    const res = await fetch(`/api/notes/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: true }) });
+    const data = await res.json();
+    if (!res.ok || !data.note?.shareId) throw new Error(data.error || "Couldn't share the page");
+    return data.note.shareId as string;
+  }
+
+  // Uploads a promo picture and opens the editor with the first draft beside it.
+  async function openWithPicture(blob: Blob, post: { content: string; alt: string; kind: PostKind; ref?: string }) {
+    const form = new FormData();
+    form.append("file", new File([blob], "promo.png", { type: "image/png" }));
+    form.append("folder", "linkedin");
+    const up = await fetch("/api/upload", { method: "POST", body: form });
+    const upData = await up.json();
+    if (!up.ok || !upData.url) throw new Error(upData.error || "Couldn't upload the picture");
+    setEditContent(post.content);
+    setEditProfile("personal1");
+    setScheduleAt(toLocalInput(nextHour()));
+    setSaveError("");
+    setEditImage({ url: upData.url, alt: post.alt });
+    setEditingPost({ _id: "", content: post.content, profile: "personal1", status: "draft", jobSlugs: [], kind: post.kind, ref: post.ref, createdAt: new Date().toISOString() });
+  }
+
+  async function serverPicture(url: string) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Couldn't make the picture");
+    return res.blob();
+  }
+
+  async function makeNotePost(page: DrawingPage) {
+    setDrawingBusy(page.id);
+    setDrawingMsg("");
+    try {
+      const shareId = await sharePage(page.id);
+      const blob = await serverPicture(`/api/admin/promo/note-image?id=${page.id}`);
+      const link = `${SITE}/n/${shareId}`;
+      await openWithPicture(blob, {
+        content: noteAs === "template" ? templatePostText(page.title, link) : notePostText(page.title, link),
+        alt: `A notes page in Reblet: ${page.title || "Untitled"}`,
+        kind: noteAs,
+        ref: page.id,
+      });
+    } catch (err) {
+      setDrawingMsg(err instanceof Error && err.message ? err.message : "Couldn't make the post");
+    }
+    setDrawingBusy("");
+  }
+
+  async function makeMilestonePost() {
+    setDrawingBusy("milestone");
+    setDrawingMsg("");
+    try {
+      const fresh = await fetch("/api/admin/promo/stats").then((r) => (r.ok ? r.json() : null));
+      if (!fresh) throw new Error("Couldn't count users");
+      setCounts(fresh);
+      const blob = await serverPicture("/api/admin/promo/milestone-image");
+      await openWithPicture(blob, {
+        content: milestonePostText(fresh),
+        alt: `${fresh.total.toLocaleString("en-US")} people have joined Reblet`,
+        kind: "milestone",
+      });
+    } catch (err) {
+      setDrawingMsg(err instanceof Error && err.message ? err.message : "Couldn't make the post");
+    }
+    setDrawingBusy("");
+  }
+
+  // Turns a drawing page into a post: shares it (the post links to it), renders the drawing as a sharp PNG on
+  // white, uploads it, and opens the editor with a first draft.
+  async function makeDrawingPost(d: DrawingPage) {
+    setDrawingBusy(d.id);
+    setDrawingMsg("");
+    try {
+      const shareId = await sharePage(d.id);
+      const page = await fetch(`/api/notes/${d.id}`).then((r) => (r.ok ? r.json() : null));
+      const drawing = (page?.content?.content as { type: string; attrs?: { elements?: unknown[] } }[] | undefined)?.find((n) => n.type === "drawing");
+      const elements = drawing?.attrs?.elements ?? [];
+      if (!elements.length) throw new Error("That drawing is empty");
+
+      const { exportToBlob, restoreElements } = await loadExcalidraw();
+      const blob = await exportToBlob({
+        elements: restoreElements(elements as Parameters<typeof restoreElements>[0], null),
+        appState: { exportBackground: true, viewBackgroundColor: "#ffffff", exportWithDarkMode: false },
+        files: null,
+        exportPadding: 48,
+        mimeType: "image/png",
+        // Twice the drawn size, capped so it stays well under LinkedIn's and our upload limits.
+        getDimensions: (w: number, h: number) => {
+          const scale = Math.min(2, 4000 / Math.max(w, h));
+          return { width: Math.round(w * scale), height: Math.round(h * scale), scale };
+        },
+      });
+      const title = page?.note?.title || d.title;
+      await openWithPicture(blob, {
+        content: drawingPostText(title, `${SITE}/n/${shareId}`),
+        alt: `Hand-drawn diagram: ${title || "drawing"}`,
+        kind: "drawing",
+        ref: d.id,
+      });
+    } catch (err) {
+      setDrawingMsg(err instanceof Error && err.message ? err.message : "Couldn't make the post");
+    }
+    setDrawingBusy("");
   }
 
   async function openJobPicker() {
@@ -215,6 +328,7 @@ export default function ContentPage() {
       const data = await res.json();
       if (res.ok && data.content) {
         setEditContent(data.content);
+        setEditImage(null);
         setEditProfile("personal1");
         setScheduleAt(toLocalInput(nextHour()));
         setSaveError("");
@@ -231,38 +345,6 @@ export default function ContentPage() {
     setGenerating(false);
   }
 
-  async function draftSpotlightPosts() {
-    const taken = posts
-      .filter((p) => p.status === "scheduled" && p.scheduledFor)
-      .map((p) => new Date(p.scheduledFor as string));
-    const slots = upcomingSlots(slotTimes, slotTimes.filter((t) => t.time).length * spotlightDays, taken);
-    if (slots.length === 0) {
-      setSpotlightMsg("Add at least one posting time");
-      return;
-    }
-    setSpotlightBusy("drafting");
-    setSpotlightMsg("");
-    try {
-      const res = await fetch("/api/admin/linkedin-spotlight", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slots: slots.map((s) => ({ when: s.date.toISOString(), type: s.type })) }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSpotlightMsg(data.error || "Could not draft posts");
-      } else {
-        setSpotlights(data.drafts);
-        if (data.drafts.length < slots.length) {
-          setSpotlightMsg(`Only ${data.drafts.length} of ${slots.length} slots could be filled. Add more jobs to fill the rest.`);
-        }
-      }
-    } catch {
-      setSpotlightMsg("Network error");
-    }
-    setSpotlightBusy("");
-  }
-
   async function saveAutopilot(enabled: boolean) {
     setAutopilotBusy(true);
     setSpotlightMsg("");
@@ -270,52 +352,32 @@ export default function ContentPage() {
       const res = await fetch("/api/admin/linkedin-autopilot", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled, slots: slotTimes, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        // Only the weekly calendar is used now; the old same-every-day job slots are cleared.
+        body: JSON.stringify({ enabled, slots: [], week, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      setAutopilot({ enabled: data.enabled, saved: JSON.stringify(data.slots) });
-      if (data.run?.scheduled) {
+      setWeek(data.week);
+      setAutopilot({ enabled: data.enabled, saved: JSON.stringify(data.week) });
+      const run = data.run as { scheduled?: number; week?: { empty: string[]; failed: { slot: string; error: string }[] } } | null;
+      if (run?.scheduled) {
         const fresh = await fetch("/api/admin/linkedin-posts").then((r) => (r.ok ? r.json() : null));
         if (fresh?.posts) setPosts(fresh.posts);
-        setSpotlightMsg(`Autopilot is on. Scheduled ${data.run.scheduled} posts for the next two days.`);
-      } else {
-        setSpotlightMsg(enabled ? "Autopilot is on. The next two days are already filled." : "Autopilot is off. Nothing new will be scheduled.");
       }
+      const notes = [
+        !enabled
+          ? "Saved. Autopilot is off, so nothing is scheduled."
+          : run?.scheduled
+            ? `Autopilot is on. Filled ${run.scheduled} slots in the next two days.`
+            : "Autopilot is on. Nothing new to fill in the next two days.",
+        run?.week?.empty.length ? `No draft for ${run.week.empty.join(", ")}.` : "",
+        run?.week?.failed.length ? `Couldn't fill ${run.week.failed.map((f) => `${f.slot} (${f.error})`).join(", ")}.` : "",
+      ];
+      setSpotlightMsg(notes.filter(Boolean).join(" "));
     } catch (err) {
       setSpotlightMsg(err instanceof Error && err.message ? err.message : "Couldn't save autopilot");
     }
     setAutopilotBusy(false);
-  }
-
-  async function scheduleSpotlights() {
-    setSpotlightBusy("scheduling");
-    setSpotlightMsg("");
-    const remaining: typeof spotlights = [];
-    const created: LinkedInPostItem[] = [];
-    let firstError = "";
-    for (const s of spotlights) {
-      try {
-        const res = await fetch("/api/admin/linkedin-posts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: s.content, profile: "personal1", status: "scheduled", scheduledFor: s.when, jobSlugs: s.jobSlugs, kind: s.kind, ref: s.ref }),
-        });
-        const data = await res.json();
-        if (res.ok) created.push(data.post);
-        else {
-          remaining.push(s);
-          firstError ||= data.error || "Could not schedule";
-        }
-      } catch {
-        remaining.push(s);
-        firstError ||= "Network error";
-      }
-    }
-    setPosts((prev) => [...created, ...prev]);
-    setSpotlights(remaining);
-    setSpotlightMsg(firstError ? `${created.length} scheduled. ${remaining.length} failed: ${firstError}` : `${created.length} posts scheduled`);
-    setSpotlightBusy("");
   }
 
   async function handleRefine() {
@@ -339,6 +401,8 @@ export default function ContentPage() {
   function openEditor(post: LinkedInPostItem) {
     setEditingPost(post);
     setEditContent(post.content);
+    setEditImage(post.image ? { url: post.image, alt: post.imageAlt || "" } : null);
+    setEditPoll(post.poll ? { question: post.poll.question, options: [...post.poll.options] } : null);
     setEditProfile(post.profile);
     setScheduleAt(toLocalInput(post.scheduledFor ? new Date(post.scheduledFor) : nextHour()));
     setSaveError("");
@@ -359,7 +423,12 @@ export default function ContentPage() {
         method: isNew ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(isNew ? { jobSlugs: editingPost?.jobSlugs || [] } : { id: editingPost?._id }),
+          ...(isNew
+            ? { jobSlugs: editingPost?.jobSlugs || [], ...(editingPost?.kind ? { kind: editingPost.kind } : {}), ...(editingPost?.ref ? { ref: editingPost.ref } : {}) }
+            : { id: editingPost?._id }),
+          image: editImage?.url ?? null,
+          imageAlt: editImage?.alt ?? "",
+          ...(editPoll && !isNew ? { poll: editPoll } : {}),
           content: editContent,
           profile: editProfile,
           status: nextStatus,
@@ -373,6 +442,7 @@ export default function ContentPage() {
         setPosts((prev) => (isNew ? [data.post, ...prev] : prev.map((p) => (p._id === data.post._id ? data.post : p))));
         setEditingPost(null);
         setEditContent("");
+        setEditImage(null);
       }
     } catch {
       setSaveError("Network error");
@@ -462,6 +532,10 @@ export default function ContentPage() {
     setTimeout(() => setCopied(null), 2000);
   }
 
+  const weekDirty = JSON.stringify(week) !== autopilot.saved;
+  // Drafts waiting per kind, against how many slots a week takes, so a kind about to run out shows.
+  const waiting = (k: WeekKind) => posts.filter((p) => p.status === "draft" && p.kind === k).length;
+  const perWeek = (k: WeekKind) => week.filter((s) => s.kind === k).length;
   const hasSecondProfile = accounts.some((a) => a.profileKey === "personal2" && a.connected);
 
   if (status === "loading" || loading) {
@@ -668,14 +742,15 @@ export default function ContentPage() {
               <div className="rounded-2xl border border-gray-200 bg-white">
                 <div className="flex border-b border-gray-100 p-1.5">
                   {([
-                    ["spotlights", "Daily plan"],
-                    ["roundup", "Roundup post"],
+                    ["drawing", "Drawing"],
+                    ["note", "Notes page"],
+                    ["milestone", "Milestone"],
+                    ["spotlights", "Autopilot"],
                   ] as const).map(([key, label]) => (
                     <button
                       key={key}
                       onClick={() => {
                         setCreateTab(key);
-                        if (key === "roundup" && availableJobs.length === 0 && !loadingJobs) openJobPicker();
                       }}
                       className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
                         createTab === key ? "bg-gray-900 text-white" : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
@@ -686,15 +761,124 @@ export default function ContentPage() {
                   ))}
                 </div>
 
-                {createTab === "spotlights" ? (
+                {createTab === "drawing" ? (
+                  <div className="flex flex-col gap-3 p-4">
+                    <p className="text-xs leading-relaxed text-gray-500">
+                      Pick one of your drawing pages. It becomes a sharp picture under the post, with a link to the full-size drawing. Edit the
+                      text, then schedule it.
+                    </p>
+                    {drawings === null ? (
+                      <div className="flex justify-center py-6">
+                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />
+                      </div>
+                    ) : drawings.length === 0 ? (
+                      <p className="rounded-xl bg-gray-50 px-3 py-4 text-center text-xs text-gray-500">
+                        No drawing pages yet.{" "}
+                        <Link href="/notes" className="font-semibold text-gray-900 hover:underline">
+                          Make one in Notes
+                        </Link>
+                      </p>
+                    ) : (
+                      <div className="-mx-1 flex max-h-80 flex-col gap-1 overflow-y-auto px-1">
+                        {drawings.map((d) => (
+                          <button
+                            key={d.id}
+                            onClick={() => makeDrawingPost(d)}
+                            disabled={drawingBusy !== ""}
+                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:border-gray-200 hover:bg-gray-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-base">
+                              {d.icon || "✏️"}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium text-gray-800">{d.title || "Untitled drawing"}</span>
+                              <span className="block truncate text-[11px] text-gray-400">Its public link is turned on when you use it</span>
+                            </span>
+                            <span className="shrink-0 text-xs font-semibold text-gray-500">{drawingBusy === d.id ? "Making…" : "Use"}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {drawingMsg && <p className="text-xs text-red-600">{drawingMsg}</p>}
+                  </div>
+                ) : createTab === "note" ? (
+                  <div className="flex flex-col gap-3 p-4">
+                    <p className="text-xs leading-relaxed text-gray-500">
+                      Pick a notes page. It&apos;s drawn like a screenshot of the app and goes under the post, with a link to the page.
+                    </p>
+                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
+                      {([
+                        ["note", "Notes page"],
+                        ["template", "Template to copy"],
+                      ] as const).map(([k, label]) => (
+                        <button
+                          key={k}
+                          onClick={() => setNoteAs(k)}
+                          className={`rounded-md py-1.5 text-xs font-medium cursor-pointer ${noteAs === k ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {pages === null ? (
+                      <div className="flex justify-center py-6">
+                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-gray-800" />
+                      </div>
+                    ) : pages.length === 0 ? (
+                      <p className="rounded-xl bg-gray-50 px-3 py-4 text-center text-xs text-gray-500">No pages yet.</p>
+                    ) : (
+                      <div className="-mx-1 flex max-h-80 flex-col gap-1 overflow-y-auto px-1">
+                        {pages.map((pg) => (
+                          <button
+                            key={pg.id}
+                            onClick={() => makeNotePost(pg)}
+                            disabled={drawingBusy !== ""}
+                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:border-gray-200 hover:bg-gray-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-base">
+                              {pg.icon || "📄"}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium text-gray-800">{pg.title || "Untitled"}</span>
+                              <span className="block truncate text-[11px] text-gray-400">Its public link is turned on when you use it</span>
+                            </span>
+                            <span className="shrink-0 text-xs font-semibold text-gray-500">{drawingBusy === pg.id ? "Making…" : "Use"}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {drawingMsg && <p className="text-xs text-red-600">{drawingMsg}</p>}
+                  </div>
+                ) : createTab === "milestone" ? (
+                  <div className="flex flex-col gap-4 p-4">
+                    <p className="text-xs leading-relaxed text-gray-500">A card with how many people have joined, counted right now. AI accounts aren&apos;t counted.</p>
+                    <div className="rounded-xl bg-gray-50 p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">People on Reblet</p>
+                      <p className="mt-1 text-4xl font-extrabold tracking-tight text-gray-900">{counts ? counts.total.toLocaleString("en-US") : "—"}</p>
+                      {counts && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          +{counts.week.toLocaleString("en-US")} this week · +{counts.month.toLocaleString("en-US")} this month
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      onClick={makeMilestonePost}
+                      disabled={drawingBusy !== ""}
+                      className="rounded-lg bg-gray-900 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 cursor-pointer disabled:cursor-wait disabled:opacity-50"
+                    >
+                      {drawingBusy === "milestone" ? "Making…" : "Make milestone post"}
+                    </button>
+                    {drawingMsg && <p className="text-xs text-red-600">{drawingMsg}</p>}
+                  </div>
+                ) : createTab === "spotlights" ? (
                   <div className="flex flex-col gap-4 p-4">
                     <div className={`flex items-start gap-3 rounded-xl p-3 ${autopilot.enabled ? "bg-green-50" : "bg-gray-50"}`}>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-gray-900">Autopilot {autopilot.enabled ? "on" : "off"}</p>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
                           {autopilot.enabled
-                            ? "Every hour, empty slots in the next two days get a post drafted and scheduled. Edit or delete any of them in the queue before they go out."
-                            : "Turn on to keep the queue filled two days ahead with this plan, forever, without pressing Draft."}
+                            ? "Every hour, empty slots in the next two days are filled from this week. Edit or delete any post in the queue before it goes out."
+                            : "Turn on to fill the queue two days ahead from this week, every week."}
                         </p>
                       </div>
                       <button
@@ -708,73 +892,92 @@ export default function ContentPage() {
                         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${autopilot.enabled ? "left-[22px]" : "left-0.5"}`} />
                       </button>
                     </div>
-                    {autopilot.enabled && JSON.stringify(slotTimes) !== autopilot.saved && (
+                    {weekDirty && (
                       <button
-                        onClick={() => saveAutopilot(true)}
+                        onClick={() => saveAutopilot(autopilot.enabled)}
                         disabled={autopilotBusy}
                         className="rounded-lg bg-gray-900 py-2 text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
                       >
-                        {autopilotBusy ? "Saving..." : "Save plan changes for autopilot"}
+                        {autopilotBusy ? "Saving..." : "Save the week"}
                       </button>
                     )}
+                    {spotlightMsg && <p className="text-xs text-gray-600">{spotlightMsg}</p>}
                     <p className="text-xs leading-relaxed text-gray-500">
-                      Pick a time and post type for each slot. Spotlights share one new job each, the roundup lists the week&apos;s new jobs, and
-                      the rotating extra cycles through most viewed jobs, featured students and blog posts. Times are your local time.
+                      Each slot has an ID that never changes, so you can point at one by name. Drawings, notes pages, templates and carousels
+                      take your oldest draft of that kind; polls, recaps and milestones are made for you. Times are your local time.
                     </p>
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-gray-500">Each day</span>
-                      <div className="flex flex-col divide-y divide-gray-100 rounded-xl border border-gray-200">
-                        {slotTimes.map((slot, i) => (
-                          <div key={i} className="flex items-center justify-between gap-2 px-2 py-1.5">
-                            <input
-                              type="time"
-                              value={slot.time}
-                              aria-label={`Post ${i + 1} time`}
-                              onChange={(e) => setSlotTimes((prev) => prev.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
-                              className="rounded-lg px-1.5 py-1 text-sm font-medium text-gray-900 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
-                            />
-                            <select
-                              value={slot.type}
-                              aria-label={`Post ${i + 1} type`}
-                              onChange={(e) => setSlotTimes((prev) => prev.map((x, j) => (j === i ? { ...x, type: e.target.value as SlotType } : x)))}
-                              className="min-w-0 rounded-lg bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 focus:outline-none"
-                            >
-                              {SLOT_TYPES.map((t) => (
-                                <option key={t.value} value={t.value}>
-                                  {t.label}
-                                </option>
-                              ))}
-                            </select>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {DRAFTED_KINDS.map((k) => {
+                        const n = waiting(k);
+                        const need = perWeek(k);
+                        return (
+                          <div key={k} className={`rounded-lg px-2.5 py-1.5 text-[11px] ${need > n ? "bg-amber-50 text-amber-800" : "bg-gray-50 text-gray-600"}`}>
+                            <span className="font-semibold">{WEEK_KIND_LABELS[k]}</span> · {n} ready, {need}/week
                           </div>
-                        ))}
-                      </div>
+                        );
+                      })}
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-gray-500">How many days</span>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[1, 2, 3].map((d) => (
-                          <button
-                            key={d}
-                            onClick={() => setSpotlightDays(d)}
-                            className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors cursor-pointer ${
-                              spotlightDays === d ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 text-gray-600 hover:border-gray-300"
-                            }`}
-                          >
-                            {d} day{d > 1 ? "s" : ""}
-                          </button>
-                        ))}
-                      </div>
+                    <div className="flex flex-col gap-3">
+                      {DAY_NAMES.map((name, day) => {
+                        const slots = week.filter((s) => s.day === day).sort((a, b) => a.time.localeCompare(b.time));
+                        return (
+                          <div key={name} className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{name}</span>
+                              <button
+                                onClick={() => setWeek((w) => [...w, { id: nextSlotId(w, day), day, time: "12:00", kind: "drawing" }])}
+                                className="text-[11px] font-medium text-gray-400 hover:text-gray-800 cursor-pointer"
+                              >
+                                + Add
+                              </button>
+                            </div>
+                            <div className="flex flex-col divide-y divide-gray-100 rounded-xl border border-gray-200">
+                              {slots.length === 0 && <p className="px-3 py-2 text-[11px] text-gray-400">No posts</p>}
+                              {slots.map((slot) => (
+                                <div key={slot.id} className="flex items-center gap-1.5 px-2 py-1.5">
+                                  <span className="w-[52px] shrink-0 rounded-md bg-gray-900 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-white">{slot.id}</span>
+                                  <input
+                                    type="time"
+                                    value={slot.time}
+                                    aria-label={`${slot.id} time`}
+                                    onChange={(e) => e.target.value && setWeek((w) => w.map((x) => (x.id === slot.id ? { ...x, time: e.target.value } : x)))}
+                                    className="rounded-lg px-1 py-1 text-xs font-medium text-gray-900 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+                                  />
+                                  <select
+                                    value={slot.kind}
+                                    aria-label={`${slot.id} post type`}
+                                    onChange={(e) => setWeek((w) => w.map((x) => (x.id === slot.id ? { ...x, kind: e.target.value as WeekKind } : x)))}
+                                    className="min-w-0 flex-1 rounded-lg bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 focus:outline-none"
+                                  >
+                                    {WEEK_KINDS.map((k) => (
+                                      <option key={k} value={k}>
+                                        {WEEK_KIND_LABELS[k]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    onClick={() => setWeek((w) => w.filter((x) => x.id !== slot.id))}
+                                    aria-label={`Remove ${slot.id}`}
+                                    className="rounded-md px-1.5 py-0.5 text-sm text-gray-300 hover:bg-red-50 hover:text-red-500 cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                     <button
-                      onClick={draftSpotlightPosts}
-                      disabled={spotlightBusy !== ""}
-                      className="rounded-full border-2 border-black bg-green-300 py-2.5 text-sm font-semibold text-black shadow-[0_3px_0_0_#000] transition-all hover:translate-y-[1px] hover:shadow-[0_2px_0_0_#000] active:translate-y-[3px] active:shadow-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => {
+                        setCreateTab("roundup");
+                        if (availableJobs.length === 0 && !loadingJobs) openJobPicker();
+                      }}
+                      className="self-start text-xs font-medium text-gray-400 hover:text-gray-700 cursor-pointer"
                     >
-                      {spotlightBusy === "drafting"
-                        ? "Writing drafts..."
-                        : `Draft ${slotTimes.filter((t) => t.time).length * spotlightDays} posts`}
+                      Write a job roundup instead
                     </button>
-                    {spotlightMsg && <p className="text-xs text-gray-600">{spotlightMsg}</p>}
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 p-4">
@@ -829,49 +1032,6 @@ export default function ContentPage() {
                 )}
               </div>
 
-              {/* Spotlight review */}
-              {spotlights.length > 0 && (
-                <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-gray-900">Review {spotlights.length} drafts</h3>
-                    <button onClick={() => setSpotlights([])} className="text-xs text-gray-400 hover:text-gray-700 cursor-pointer">
-                      Discard all
-                    </button>
-                  </div>
-                  <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-                    {spotlights.map((s, i) => (
-                      <div key={`${s.when}-${s.kind}`} className="flex flex-col gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-gray-800">
-                            <span className="whitespace-nowrap">{formatWhen(s.when)}</span>
-                            <KindTag kind={s.kind} />
-                          </span>
-                          <button
-                            onClick={() => setSpotlights((prev) => prev.filter((_, j) => j !== i))}
-                            className="text-xs text-gray-400 hover:text-red-500 cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                        <textarea
-                          value={s.content}
-                          onChange={(e) => setSpotlights((prev) => prev.map((x, j) => (j === i ? { ...x, content: e.target.value } : x)))}
-                          rows={9}
-                          className="w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs leading-relaxed text-gray-800 focus:border-gray-400 focus:outline-none"
-                        />
-                        <CharCount n={s.content.length} />
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    onClick={scheduleSpotlights}
-                    disabled={spotlightBusy !== "" || spotlights.some((s) => s.content.length > MAX_CHARS || !s.content.trim())}
-                    className="rounded-full border-2 border-black bg-green-300 py-2.5 text-sm font-semibold text-black shadow-[0_3px_0_0_#000] transition-all hover:translate-y-[1px] hover:shadow-[0_2px_0_0_#000] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {spotlightBusy === "scheduling" ? "Scheduling..." : `Schedule all ${spotlights.length}`}
-                  </button>
-                </div>
-              )}
             </aside>
           </div>
         </div>
@@ -920,7 +1080,49 @@ export default function ContentPage() {
                 />
                 <div className="flex items-center justify-between gap-3">
                   <CharCount n={editContent.length} />
+                  {editImage && (
+                    <button onClick={() => setEditImage(null)} className="text-xs font-medium text-gray-500 hover:text-red-600 cursor-pointer">
+                      Remove picture
+                    </button>
+                  )}
                 </div>
+                {editPoll && (
+                  <div className="flex flex-col gap-1.5 rounded-xl border border-gray-200 p-3">
+                    <span className="text-[11px] font-medium text-gray-500">Poll (2 to 4 options, open 3 days)</span>
+                    <input
+                      value={editPoll.question}
+                      maxLength={140}
+                      aria-label="Poll question"
+                      onChange={(e) => setEditPoll({ ...editPoll, question: e.target.value })}
+                      className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 focus:border-gray-400 focus:outline-none"
+                    />
+                    {[0, 1, 2, 3].map((i) => (
+                      <input
+                        key={i}
+                        value={editPoll.options[i] ?? ""}
+                        maxLength={30}
+                        placeholder={i < 2 ? `Option ${i + 1}` : `Option ${i + 1} (optional)`}
+                        aria-label={`Poll option ${i + 1}`}
+                        onChange={(e) => {
+                          const options = [0, 1, 2, 3].map((j) => (j === i ? e.target.value : editPoll.options[j] ?? ""));
+                          setEditPoll({ ...editPoll, options: options.filter((o, j) => o || j < 2 || options.slice(j).some(Boolean)) });
+                        }}
+                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-800 focus:border-gray-400 focus:outline-none"
+                      />
+                    ))}
+                  </div>
+                )}
+                {editImage && (
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[11px] font-medium text-gray-500">Picture description (for screen readers)</span>
+                    <input
+                      value={editImage.alt}
+                      maxLength={300}
+                      onChange={(e) => setEditImage({ ...editImage, alt: e.target.value })}
+                      className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-gray-400 focus:outline-none"
+                    />
+                  </label>
+                )}
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -946,7 +1148,7 @@ export default function ContentPage() {
               </div>
               <div className="border-t border-gray-100 bg-gray-50 p-5 md:border-l md:border-t-0">
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Preview</p>
-                <LinkedInPreview content={editContent} name={accountName} />
+                <LinkedInPreview content={editContent} name={accountName} image={editImage?.url} poll={editPoll ?? undefined} />
               </div>
             </div>
             <div className="flex flex-col gap-3 border-t border-gray-100 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1064,7 +1266,7 @@ function Avatar({ name, size = 40 }: { name: string; size?: number }) {
 }
 
 // Renders post text the way LinkedIn does: links and hashtags in blue, long posts folded behind "see more".
-function LinkedInPreview({ content, name }: { content: string; name: string }) {
+function LinkedInPreview({ content, name, image, poll }: { content: string; name: string; image?: string; poll?: { question: string; options: string[] } }) {
   const [expanded, setExpanded] = useState(false);
   const lines = content.split("\n");
   const folded = !expanded && (lines.length > 3 || content.length > 210);
@@ -1090,6 +1292,24 @@ function LinkedInPreview({ content, name }: { content: string; name: string }) {
       ) : (
         <p className="text-sm text-gray-400">Your post preview shows up here.</p>
       )}
+      {poll && !image && <PollPreview poll={poll} />}
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" className="-mx-4 -mb-4 mt-3 block w-[calc(100%+2rem)] max-w-none rounded-b-xl border-t border-gray-100" />
+      )}
+    </div>
+  );
+}
+
+function PollPreview({ poll }: { poll: { question: string; options: string[] } }) {
+  return (
+    <div className="mt-3 flex flex-col gap-1.5 rounded-xl border border-gray-200 p-3">
+      <p className="text-[13px] font-semibold text-gray-900">{poll.question}</p>
+      {poll.options.filter(Boolean).map((o) => (
+        <span key={o} className="rounded-full border border-[#0a66c2] px-3 py-1 text-center text-xs font-semibold text-[#0a66c2]">
+          {o}
+        </span>
+      ))}
     </div>
   );
 }
@@ -1222,6 +1442,8 @@ function PostCard({
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-gray-900">{title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500">
+            {post.slotId && <span className="rounded-md bg-gray-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{post.slotId}</span>}
+            <span className="font-mono text-[10px] text-gray-400" title="Post ID">#{post._id.slice(-6)}</span>
             {!compact && <span className={`rounded-full px-2 py-0.5 font-semibold capitalize ${badge}`}>{busy ? "publishing" : post.status}</span>}
             {post.kind && post.kind !== "custom" && <KindTag kind={post.kind} />}
             {showProfile && <span>{PROFILE_LABELS[post.profile]}</span>}
@@ -1275,6 +1497,13 @@ function PostCard({
         <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{post.lastError}</p>
       )}
 
+      {post.image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={post.image} alt={post.imageAlt || ""} loading="lazy" className="mt-3 aspect-[16/9] w-full rounded-xl border border-gray-100 object-cover" />
+      )}
+
+      {post.poll && !post.image && <PollPreview poll={post.poll} />}
+
       {rest && (
         <button onClick={() => setExpanded((e) => !e)} className="mt-2 block w-full text-left cursor-pointer">
           <p className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-600 ${expanded ? "" : "line-clamp-3"}`}>{highlight(rest)}</p>
@@ -1318,6 +1547,13 @@ const KIND_COLORS: Record<PostKind, string> = {
   popular: "bg-orange-50 text-orange-800",
   blog: "bg-violet-50 text-violet-800",
   student: "bg-pink-50 text-pink-800",
+  drawing: "bg-indigo-50 text-indigo-800",
+  note: "bg-sky-50 text-sky-800",
+  template: "bg-teal-50 text-teal-800",
+  carousel: "bg-fuchsia-50 text-fuchsia-800",
+  poll: "bg-lime-50 text-lime-800",
+  recap: "bg-emerald-50 text-emerald-800",
+  milestone: "bg-amber-50 text-amber-800",
   custom: "bg-gray-100 text-gray-700",
 };
 

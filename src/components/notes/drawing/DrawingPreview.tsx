@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadExcalidraw, useDark } from "./theme";
 
-// A still picture of a drawing, made in the browser from its saved shapes.
-export default function DrawingPreview({ elements, className = "" }: { elements: unknown; className?: string }) {
+// A still picture of a drawing, made in the browser from its saved shapes. With `fit`, it fills the width it's given
+// instead of keeping the size it was drawn at.
+export default function DrawingPreview({ elements, className = "", fit = false }: { elements: unknown; className?: string; fit?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const dark = useDark();
   const [failed, setFailed] = useState(false);
@@ -28,6 +29,10 @@ export default function DrawingPreview({ elements, className = "" }: { elements:
           const family = t.getAttribute("font-family");
           if (family) t.style.fontFamily = family;
         });
+        if (fit) {
+          svg.style.width = "100%";
+          svg.style.height = "auto";
+        }
         svg.setAttribute("role", "img");
         svg.setAttribute("aria-label", "Drawing");
         ref.current.replaceChildren(svg);
@@ -36,9 +41,9 @@ export default function DrawingPreview({ elements, className = "" }: { elements:
     return () => {
       cancelled = true;
     };
-  }, [list, dark]);
+  }, [list, dark, fit]);
 
   if (!list.length) return null;
   if (failed) return <p className="py-10 text-center text-sm text-gray-500 dark:text-zinc-400">This drawing couldn&apos;t be shown.</p>;
-  return <div ref={ref} className={`drawing-preview ${className}`} />;
+  return <div ref={ref} className={`drawing-preview ${fit ? "drawing-fit" : ""} ${className}`} />;
 }

@@ -29,7 +29,43 @@ export function toLinkedInCommentary(text: string) {
 
 export type PublishResult = { profile: string; name: string; success: boolean; error?: string; postUrn?: string };
 
-async function publishToAccounts(content: string): Promise<PublishResult[]> {
+const API_HEADERS = { "Content-Type": "application/json", "X-Restli-Protocol-Version": "2.0.0", "LinkedIn-Version": "202610" };
+const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+// Downloads an attached image once; only our own R2 bucket is ever fetched.
+async function loadImage(url: string): Promise<Buffer> {
+  const base = process.env.CLOUDFLARE_R2_PUBLIC_URL;
+  if (!base || !url.startsWith(`${base}/linkedin/`)) throw new Error("The image isn't one of ours");
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Couldn't load the image (${res.status})`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length > IMAGE_MAX_BYTES) throw new Error("The image is over 10 MB");
+  return bytes;
+}
+
+// LinkedIn images belong to the member who posts them, so each account uploads its own copy: ask for an upload
+// slot, send the bytes, and get back the image's URN to attach to the post.
+async function uploadImage(token: string, linkedinId: string, bytes: Buffer): Promise<string> {
+  const init = await fetch("https://api.linkedin.com/rest/images?action=initializeUpload", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, ...API_HEADERS },
+    body: JSON.stringify({ initializeUploadRequest: { owner: `urn:li:person:${linkedinId}` } }),
+  });
+  if (!init.ok) throw new Error(`Image upload couldn't start (${init.status})`);
+  const { value } = (await init.json()) as { value?: { uploadUrl?: string; image?: string } };
+  if (!value?.uploadUrl || !value.image) throw new Error("Image upload couldn't start");
+  const put = await fetch(value.uploadUrl, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+    body: new Uint8Array(bytes),
+  });
+  if (!put.ok) throw new Error(`Image upload failed (${put.status})`);
+  return value.image;
+}
+
+type Poll = { question: string; options: string[] };
+
+async function publishToAccounts(content: string, image?: { url: string; alt: string }, poll?: Poll): Promise<PublishResult[]> {
   const accounts = await LinkedInAccount.find({}).sort({ updatedAt: -1 });
   // The same LinkedIn member connected under two profile keys must still get the post only once.
   const seen = new Set<string>();
@@ -42,20 +78,35 @@ async function publishToAccounts(content: string): Promise<PublishResult[]> {
     return [{ profile: "-", name: "LinkedIn", success: false, error: "No connected LinkedIn accounts" }];
   }
 
+  let bytes: Buffer | null = null;
+  if (image) {
+    try {
+      bytes = await loadImage(image.url);
+    } catch (err) {
+      const error = err instanceof Error ? err.message : "Couldn't load the image";
+      return connected.map((a) => ({ profile: a.profileKey, name: a.name, success: false, error }));
+    }
+  }
+
   const commentary = toLinkedInCommentary(content);
   const results: PublishResult[] = [];
   for (let i = 0; i < connected.length; i++) {
     const account = connected[i];
     try {
+      let media: { id: string; altText: string } | null = null;
+      if (bytes && image) {
+        try {
+          media = { id: await uploadImage(account.accessToken, account.linkedinId, bytes), altText: image.alt.slice(0, 300) };
+        } catch (err) {
+          results.push({ profile: account.profileKey, name: account.name, success: false, error: err instanceof Error ? err.message : "Image upload failed" });
+          continue;
+        }
+      }
       const res = await fetch("https://api.linkedin.com/rest/posts", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${account.accessToken}`,
-          "Content-Type": "application/json",
-          "X-Restli-Protocol-Version": "2.0.0",
-          "LinkedIn-Version": "202610",
-        },
+        headers: { Authorization: `Bearer ${account.accessToken}`, ...API_HEADERS },
         body: JSON.stringify({
+          ...(media ? { content: { media } } : poll ? { content: { poll: pollContent(poll) } } : {}),
           author: `urn:li:person:${account.linkedinId}`,
           // A trailing zero-width space keeps LinkedIn from rejecting the same text as a duplicate on the second account.
           commentary: i === 0 ? commentary : `${commentary}\n​`,
@@ -84,6 +135,15 @@ async function publishToAccounts(content: string): Promise<PublishResult[]> {
   return results;
 }
 
+// LinkedIn polls: a question up to 140 characters and 2 to 4 options up to 30 each, open for three days.
+function pollContent(poll: Poll) {
+  return {
+    question: poll.question.slice(0, 140),
+    options: poll.options.slice(0, 4).map((text) => ({ text: text.slice(0, 30) })),
+    settings: { duration: "THREE_DAYS" },
+  };
+}
+
 // Claims the post first so a manual publish and the scheduler can never send the same post twice.
 export async function publishPost(postId: string, allowedStatuses: string[]) {
   await connectDB();
@@ -101,7 +161,8 @@ export async function publishPost(postId: string, allowedStatuses: string[]) {
     return { claimed: true as const, post, results: [] as PublishResult[] };
   }
 
-  const results = await publishToAccounts(post.content);
+  const poll = post.poll?.options?.length >= 2 ? { question: post.poll.question, options: [...post.poll.options] } : undefined;
+  const results = await publishToAccounts(post.content, post.image ? { url: post.image, alt: post.imageAlt || "" } : undefined, poll);
   const anySuccess = results.some((r) => r.success);
   post.status = anySuccess ? "posted" : "failed";
   if (anySuccess) post.postedAt = new Date();

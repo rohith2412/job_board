@@ -104,6 +104,22 @@ function Content({ doc, shareId, pages }: { doc: JSONContent; shareId: string; p
   });
 }
 
+// Width ÷ height of a drawing as Excalidraw exports it (its shapes' outer edges, plus 20px around).
+function drawingAspect(elements: unknown): number {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const e of Array.isArray(elements) ? elements : []) {
+    const { x, y, width, height } = (e ?? {}) as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };
+    if (typeof x !== "number" || typeof y !== "number" || typeof width !== "number" || typeof height !== "number") continue;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + width);
+    maxY = Math.max(maxY, y + height);
+  }
+  if (!Number.isFinite(minX)) return 16 / 9;
+  const ratio = (maxX - minX + 40) / (maxY - minY + 40);
+  return Math.min(Math.max(ratio, 0.3), 6);
+}
+
 // Colors code the way the editor does, on the server, so shared pages ship no highlighter.
 function highlight(code: string, language: string): React.ReactNode {
   if (code.length > 20000) return code;
@@ -133,6 +149,52 @@ export default async function SharedNotePage(props: Props) {
   const { page, trail, pages, owner } = data;
   const font = page.font === "serif" ? "note-font-serif" : page.font === "mono" ? "note-font-mono" : "";
   const doc = (page.content as JSONContent | null) ?? { type: "doc", content: [] };
+
+  // A drawing page is shown as the drawing alone, as large as the screen allows.
+  if (page.board) {
+    const elements = doc.content?.find((n) => n.type === "drawing")?.attrs?.elements ?? [];
+    // The card keeps the drawing's shape and is as wide as the page allows, but never taller than the screen,
+    // so the whole drawing is always in view. The shape comes from the shapes' outer edges plus the picture's margin.
+    const aspect = drawingAspect(elements);
+    const chrome = 56 + 24 + 48 + 24; // bar, outer margins, card padding, a little air
+    return (
+      <div
+        className="flex min-h-dvh flex-col bg-[#f4f4f2] bg-[radial-gradient(rgba(15,20,25,0.07)_1px,transparent_1px)] [background-size:22px_22px] text-gray-900 dark:bg-[#0b0c0e] dark:bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] dark:text-zinc-100"
+        style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}
+      >
+        <header className="flex h-14 shrink-0 items-center gap-3 px-4 sm:px-6">
+          <Link href="/" aria-label="Reblet home" className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/favicon.png" alt="" width={24} height={24} className="h-6 w-6 rounded-md" />
+          </Link>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-gray-300 dark:bg-zinc-700" />
+          <h1 className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em]">{page.title || "Untitled drawing"}</h1>
+          <span className="hidden shrink-0 items-center gap-1.5 text-[13px] text-gray-500 sm:flex dark:text-zinc-500">
+            <span aria-hidden="true">·</span>
+            {owner.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={owner.image} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded-full object-cover" referrerPolicy="no-referrer" />
+            ) : null}
+            {owner.name}
+          </span>
+          <Link href="/notes" className="ml-auto shrink-0 text-[13px] text-gray-400 transition-colors hover:text-gray-900 dark:text-zinc-500 dark:hover:text-white">
+            Made with Reblet
+          </Link>
+        </header>
+        <main className="flex flex-1 items-center justify-center px-3 pb-3 sm:px-6 sm:pb-6">
+          <div className="w-full">
+            <div
+              style={{ width: `min(100%, 1800px, calc((100dvh - ${chrome}px) * ${aspect.toFixed(4)} + 48px))` }}
+              className="mx-auto rounded-[22px] bg-white p-3 shadow-[0_1px_2px_rgba(15,20,25,0.06),0_24px_60px_-20px_rgba(15,20,25,0.18)] ring-1 ring-black/[0.06] sm:p-6 dark:bg-[#141619] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] dark:ring-white/[0.07]">
+              <div style={{ aspectRatio: aspect }} className="w-full">
+                <DrawingPreview elements={elements} fit />
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white text-gray-900 dark:bg-[#0f1113] dark:text-zinc-100" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}>
