@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPost, getAllPosts } from "@/lib/blog";
+import { getPost, getAllPosts, type BlogPost } from "@/lib/blog";
+import { jsonLd } from "@/lib/post-seo";
 
 export const instant = false;
 
@@ -17,16 +18,24 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = getPost(slug);
   if (!post) return {};
+  const title = post.seoTitle ?? post.title;
   return {
-    title: `${post.title} | Reblet`,
+    title: `${title} | Reblet`,
     description: post.description,
+    keywords: post.keywords,
     openGraph: {
-      title: post.title,
+      title,
       description: post.description,
       type: "article",
       url: `https://www.reblet.com/blog/${post.slug}`,
       siteName: "Reblet",
       publishedTime: post.date,
+      modifiedTime: post.updated ?? post.date,
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description: post.description,
     },
     alternates: {
       canonical: `https://www.reblet.com/blog/${post.slug}`,
@@ -45,6 +54,9 @@ export default async function BlogPostPage({
 
   return (
     <main className="min-h-screen bg-white">
+      {structuredData(post).map((data, i) => (
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />
+      ))}
       <article className="mx-auto max-w-2xl px-6 py-16">
         <Link
           href="/blog"
@@ -83,6 +95,17 @@ export default async function BlogPostPage({
 
         <div className="prose prose-gray max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-h2:text-xl prose-h2:mt-10 prose-h2:mb-4 prose-h3:text-lg prose-h3:mt-8 prose-h3:mb-3 prose-p:text-gray-600 prose-p:leading-relaxed prose-li:text-gray-600 prose-a:text-green-600 prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 prose-table:text-sm">
           <BlogContent content={post.content} />
+          {post.faqs?.length ? (
+            <section aria-labelledby="faq">
+              <h2 id="faq">Frequently asked questions</h2>
+              {post.faqs.map((f) => (
+                <div key={f.q}>
+                  <h3>{f.q}</h3>
+                  <p dangerouslySetInnerHTML={{ __html: renderInline(f.a) }} />
+                </div>
+              ))}
+            </section>
+          ) : null}
         </div>
 
         <div className="mt-16 pt-8 border-t border-gray-100">
@@ -96,6 +119,56 @@ export default async function BlogPostPage({
       </article>
     </main>
   );
+}
+
+const SITE = "https://www.reblet.com";
+
+// Plain text for structured data: markdown links keep their words, bold markers go.
+function plain(text: string) {
+  return text.replace(/\[(.+?)\]\((.+?)\)/g, "$1").replace(/\*\*(.+?)\*\*/g, "$1");
+}
+
+// Article and breadcrumb data for every post, plus FAQPage data when the post answers questions.
+function structuredData(post: BlogPost): object[] {
+  const url = `${SITE}/blog/${post.slug}`;
+  const publisher = { "@type": "Organization", name: "Reblet", url: SITE, logo: { "@type": "ImageObject", url: `${SITE}/favicon.png` } };
+  const data: object[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: post.title,
+      description: post.description,
+      datePublished: post.date,
+      dateModified: post.updated ?? post.date,
+      mainEntityOfPage: { "@type": "WebPage", "@id": url },
+      url,
+      inLanguage: "en",
+      author: { "@type": "Organization", name: "Reblet", url: SITE },
+      publisher,
+      image: `${SITE}/favicon.png`,
+      ...(post.keywords?.length ? { keywords: post.keywords.join(", ") } : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Blog", item: `${SITE}/blog` },
+        { "@type": "ListItem", position: 2, name: post.title, item: url },
+      ],
+    },
+  ];
+  if (post.faqs?.length) {
+    data.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: post.faqs.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: plain(f.a) },
+      })),
+    });
+  }
+  return data;
 }
 
 function BlogContent({ content }: { content: string }) {

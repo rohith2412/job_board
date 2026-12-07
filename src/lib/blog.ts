@@ -5,9 +5,558 @@ export interface BlogPost {
   date: string;
   readTime: string;
   content: string;
+  // Optional SEO extras: a shorter <title> than the on-page heading, search keywords, the date the post
+  // was last changed, and questions shown at the end of the post and sent as FAQPage structured data.
+  seoTitle?: string;
+  keywords?: string[];
+  updated?: string;
+  faqs?: { q: string; a: string }[];
 }
 
 export const posts: BlogPost[] = [
+  {
+    slug: "free-notion-alternative-for-students",
+    title: "Free Notion Alternative for Students: Notes, To-Do Lists and Job Trackers in One Place",
+    seoTitle: "Free Notion Alternative for Students: Notes, To-Dos and Job Tracker",
+    description:
+      "A free Notion alternative for students: Reblet Notes has pages, to-do lists, tables, code blocks, drawings, AI help and a job tracker in one place.",
+    date: "2026-12-07",
+    readTime: "12 min read",
+    keywords: [
+      "free Notion alternative for students",
+      "Notion alternative India",
+      "free note taking app for students",
+      "notes app for engineering students",
+      "to-do list app for students",
+      "job application tracker template",
+      "placement preparation notes",
+      "Reblet Notes",
+    ],
+    faqs: [
+      {
+        q: "Is Reblet Notes really free?",
+        a: "Yes. Reblet Notes is free for students and new grads. You sign in with your Reblet account and get pages, sub-pages, to-do lists, tables, code blocks, drawings, AI writing help and public share links without paying. [Open Reblet Notes](/notes) to start.",
+      },
+      {
+        q: "Is Reblet Notes a good Notion alternative for students?",
+        a: "For personal study notes, to-do lists, DSA tracking and job or placement trackers, yes. It covers the blocks students use most in Notion: pages inside pages, checklists, tables, toggles, callouts, code and embeds. It does not have Notion-style databases with filters and multiple views, or team workspaces where several people edit the same page, so a club or startup that depends on those should stay on Notion.",
+      },
+      {
+        q: "Can I use Reblet Notes on my phone?",
+        a: "Yes. Reblet Notes runs in the browser, so you can open it on a laptop or on your phone. On a small screen the page list slides in from the side, and the editor works the same way.",
+      },
+      {
+        q: "Does Reblet Notes have AI?",
+        a: "Yes. Select text to improve the writing, fix spelling and grammar, make it shorter, longer, simpler, more professional or more casual, summarise it, find action items, explain it or translate it (including into Hindi, Tamil and Telugu). On a whole page you can ask AI to continue writing, summarise the page or pull out action items, or ask it anything.",
+      },
+      {
+        q: "Can I share my notes with friends?",
+        a: "Yes. Turn on Share to web for any page to get a public link that anyone can open and read, even without an account. You can also send a page directly to people who follow you back on Reblet.",
+      },
+      {
+        q: "Can I import my Notion pages into Reblet Notes?",
+        a: "There is no one-click Notion import today. Most students find it quicker to start fresh from a built-in template, such as Job applications, Interview prep or LeetCode tracker, and paste in only what they still use. Going the other way, any Reblet page can be exported as a Markdown file from the page menu.",
+      },
+      {
+        q: "Can I draw diagrams in my notes?",
+        a: "Yes. Type /drawing to add a hand-drawn sketch (powered by Excalidraw) anywhere on a page, or turn a whole page into a drawing. It works well for system design diagrams, ER diagrams, flowcharts, circuits and quick whiteboard-style explanations.",
+      },
+    ],
+    content: `Every engineering student hits the same point. Your notes are in Google Docs, your to-do list is in WhatsApp "Message yourself", your DSA progress is a half-filled Excel sheet, the off-campus companies you applied to are in your email, and the one Notion workspace you set up in first year has twelve empty templates in it.
+
+Notion is a great tool, and plenty of students love it. But a lot of people try it, spend a weekend building the perfect dashboard, and then stop opening it. If that sounds familiar, you don't need a more powerful tool. You need a simpler one that already fits what students actually do: study, prepare for placements, and apply to jobs.
+
+This guide walks through [Reblet Notes](/notes), a free Notion alternative built for students and new grads. We'll cover what it can do, how it compares to Notion and Google Docs, how to set up a workspace that you'll still be using in placement season, and where Notion is still the better choice.
+
+## The short version
+
+- **Reblet Notes is free.** Sign in with your Reblet account and start writing. No trial, no paid AI add-on.
+- **It has the blocks you actually use:** pages inside pages, to-do lists, tables, toggles, callouts, code blocks with highlighting, images, videos, YouTube embeds and hand-drawn diagrams.
+- **AI is built in.** Improve or fix your writing, make it shorter or longer, summarise a page, explain a concept, continue writing or translate into Hindi, Tamil, Telugu and more.
+- **Any page can be shared with a public link,** so you can send your DSA sheet or interview notes to friends in one click.
+- **It lives next to your job search.** The same account gives you a [student community feed](/feed), [reviewed software jobs](/jobs) and an [AI profile rating](/rank).
+
+## What students actually need from a notes app
+
+Before comparing tools, it helps to be honest about what you'll use. Most students need five things, and almost nothing else:
+
+1. A place to write lecture and study notes that is faster than a Word document.
+2. To-do lists with checkboxes, so the plan for the week is in one spot.
+3. Simple tables, for things like a DSA tracker, an application tracker or a timetable.
+4. Code blocks that keep indentation and highlight syntax, for programming notes and interview prep.
+5. A way to share a page with a friend, a study group or a senior who's helping you.
+
+If a tool makes those five things easy, you'll keep using it. Everything else (complex databases, formulas, automations, dashboards with ten linked views) is nice to have and is usually the reason people abandon their setup.
+
+## What is Reblet Notes?
+
+Reblet is a free platform for students and new grads in tech. It has a community feed where students share experiences and questions, a job board with reviewed software engineering roles in the US, Canada and remote, and Notes, a page-based writing space that works a lot like Notion.
+
+You open [Reblet Notes](/notes), sign in, and start with a blank page or a template. Each page has a title, an optional emoji icon and a body made of blocks. Press / on an empty line and a menu opens with every block you can add. Pages can live inside other pages, so you can build a tree like "Placements → DSA → Graphs" without any setup.
+
+## Everything you can put on a page
+
+Here's the full list of blocks in the / menu and what students tend to use each one for:
+
+| Block | What it does | Good for |
+| --- | --- | --- |
+| Text and headings (H1, H2, H3) | Normal writing with three heading sizes | Lecture notes, summaries, essays |
+| Page | A page inside the current page | Subjects, units, companies, topics |
+| To-do list | Checkboxes you can tick off | Weekly plans, revision lists, interview checklists |
+| Bulleted and numbered lists | Plain lists | Steps, formulas, key points |
+| Toggle list | Content hidden under a clickable line | Flashcards, HR answers, hints for problems |
+| Quote | An indented quote | Definitions, feedback from interviews |
+| Callout | A highlighted box with an emoji | Tips, warnings, deadlines |
+| Divider | A horizontal line | Separating sections |
+| Image | Upload a photo or screenshot | Whiteboard photos, diagrams from slides |
+| Video | Upload a video that plays in the page | Short recordings, demos |
+| YouTube | Embed a YouTube video | Lectures, DSA explanations, mock interviews |
+| Drawing | A hand-drawn sketch (Excalidraw) | System design, ER diagrams, flowcharts, circuits |
+| Table | Rows and columns | DSA tracker, job tracker, timetable, offer comparison |
+| Code | Code with syntax highlighting | DSA solutions, SQL queries, snippets |
+| Today's date | Inserts the date | Daily logs, standup notes |
+| Ask AI | Opens the AI writing helper | Summaries, rewrites, explanations |
+
+You can also format text with bold, italic, underline, strikethrough, inline code, links, nine text colours and nine highlight colours, and drag any block to move it around the page.
+
+## Pages inside pages: organise a whole semester
+
+The single most useful thing in a Notion-style tool is nesting. Instead of one giant document per subject, you get a tree.
+
+In Reblet Notes, type /page inside any page to create a sub-page right there, or hover over a page in the sidebar and press + to add one inside it. The sidebar shows the whole tree, and a page's path is shown at the top so you never get lost.
+
+A setup that works well for an engineering student:
+
+- **Semester 5** with one page per subject (DBMS, Operating Systems, Computer Networks, Compiler Design), and inside each subject one page per unit.
+- **Placements** with pages for DSA, Core subjects, Aptitude, Resume and HR answers.
+- **Applications** with a single tracker table and one page per company you're interviewing with.
+- **Projects** with one page per project: what it does, the stack, what you'd say about it in an interview.
+- **Personal** for the weekly plan, reading list and anything else.
+
+Pin the pages you open every day with Add to favorites, and they'll sit at the top of the sidebar. Use Search in the sidebar to jump to any page by name.
+
+On the right of a page (on a wide screen) there's an "About this page" panel with an outline built from your headings, the pages inside the current page, and details like when it was created, last edited, the word count and whether it's shared. For long unit notes, the outline is the fastest way to jump to a topic before an exam.
+
+## To-do lists that you'll actually use
+
+To-do lists are where most productivity setups fail: they're either too complicated or buried somewhere you never look.
+
+Type /todo (or pick To-do list from the menu) and you get a checklist. Items can be nested, so "Revise Operating Systems" can hold "Deadlocks", "Paging" and "Scheduling" underneath it.
+
+A few patterns that work:
+
+- **One weekly page.** Use the built-in Weekly plan template: goals for the week at the top, then a short list for each weekday, and a Wins section at the end. Duplicate it every Sunday from the page menu.
+- **Checklists inside notes.** Put a small to-do list at the end of each unit page ("Solve last 3 years' questions", "Make a formula sheet") so revision tasks live next to the content they're about.
+- **Interview day checklists.** The Interview prep template ends with a "Day before" list: re-read the job post, test camera and mic, prepare a quiet room. Small, boring, and exactly what people forget.
+
+## Tables for trackers: jobs, DSA and timetables
+
+You don't need a spreadsheet for most student tracking. A simple table in a page is easier to keep updated because it sits next to your notes.
+
+Type /table for a 3 by 3 table with a header row, then add rows and columns as you go. Columns can be resized by dragging.
+
+The built-in Job applications template starts with a tracker like this:
+
+| Company | Role | Status | Applied | Next step |
+| --- | --- | --- | --- | --- |
+| Example Labs | SDE Intern | Applied | 2 Dec | Wait for OA |
+| Example Corp | Graduate Engineer Trainee | OA done | 28 Nov | Prepare for technical round |
+| Example Systems | Backend Intern | Rejected | 15 Nov | Ask for feedback |
+
+Below the table is a "Follow-ups this week" checklist. Update the status column every time you hear back, and you'll always know what's waiting on you. If you're applying off-campus, this one table will save you from applying to the same role twice or missing an online assessment deadline.
+
+When you're ready to fill it, [browse reviewed software roles on Reblet](/jobs), including [internships](/jobs/internships) and [new grad roles](/jobs/new-grad).
+
+## Code blocks for DSA and programming notes
+
+Pasting code into Google Docs destroys indentation. Reblet Notes has proper code blocks: type /code, pick a language, and it's highlighted as you type. Tab indents instead of jumping out of the block.
+
+Languages available: plain text, JavaScript, TypeScript, Python, Java, C++, C, C#, Go, Rust, Kotlin, Swift, SQL, Shell, JSON, CSS, HTML, YAML and Markdown.
+
+The built-in LeetCode tracker template combines a problems table (problem, difficulty, pattern, solved, notes), a checklist of patterns to review (sliding window, two pointers, binary search on the answer, topological sort) and a Python code block to start from. A good habit: for every problem you couldn't solve on your own, add a toggle with the key idea hidden inside it, so you can test yourself later without seeing the answer.
+
+## Hand-drawn diagrams for system design and core subjects
+
+Some things are much easier to understand as a picture: a database schema, a TCP handshake, a process state diagram, or a system design for a URL shortener.
+
+Type /drawing to add a sketch right inside the page. It opens a full canvas powered by Excalidraw with shapes, arrows, text and freehand drawing, and the page shows a preview of it. You can also turn a whole empty page into a drawing from the page menu, which is handy for a system design whiteboard.
+
+Drawings are shared along with the page, so you can send a friend your hand-drawn system design notes as easily as a text page.
+
+## AI help that's built in, not an extra subscription
+
+Select any text and open the AI menu to:
+
+- Improve writing
+- Fix spelling and grammar
+- Make shorter or make longer
+- Simplify language
+- Make it professional or make it casual
+- Summarize
+- Find action items
+- Explain this
+- Translate (into Hindi, Tamil, Telugu, Spanish, French, German, Chinese, Japanese, Korean, Portuguese, Arabic or English)
+
+With nothing selected, you can ask AI to continue writing, summarise the whole page or find action items on it, or type any question. You see the answer first and then choose whether to replace the text or insert it.
+
+Ways students use it:
+
+- **Explain this** on a dense paragraph from your OS notes before an exam.
+- **Summarize this page** on long lecture notes to make a one-page revision sheet.
+- **Make it professional** on a cold email or LinkedIn message to a recruiter.
+- **Fix spelling and grammar** on your "Tell me about yourself" answer.
+- **Translate** a tricky concept into Hindi, Tamil or Telugu if it's easier to understand in your own language first.
+
+AI is a helper, not a substitute for doing the problems. Use it to understand and to clean up writing, not to skip the practice.
+
+## Share any page with a link
+
+Open the Share menu on a page and turn on Share to web. You get a public link that anyone can open and read, without signing up, and it covers the pages inside that page too. So sharing your Placements page shares the whole prep folder. Turn it off when you no longer want the page public.
+
+This is useful when:
+
+- Your study group splits up the syllabus and each person writes notes for a few units.
+- A senior asks to see your resume notes or prep plan so they can give feedback.
+- You want to post your DSA sheet or system design notes on LinkedIn.
+
+You can also send a page straight to people who follow you back on Reblet from the same menu. People who open a shared page can read it but can't edit your copy.
+
+## Templates to start with
+
+When you create a page, you can pick from five built-in templates:
+
+- **Job applications:** a tracker table plus a follow-ups checklist.
+- **Interview prep:** research on the company, your stories in toggles (a project you're proud of, a disagreement, a hard bug), questions to ask them and a day-before checklist.
+- **LeetCode tracker:** problems table, patterns to review and a starter code block.
+- **Meeting notes:** date, attendees, agenda, notes and action items.
+- **Weekly plan:** goals, a to-do list for each weekday and a wins section.
+
+For a complete placement system (a DSA plan, an off-campus application tracker and an offer comparison sheet), read our guide on [how to organise placement prep with notes templates](/blog/placement-preparation-plan-notes-templates).
+
+## Reblet Notes vs Notion vs Google Docs vs Keep
+
+An honest comparison of what matters to students:
+
+| Feature | Reblet Notes | Notion | Google Docs | Google Keep |
+| --- | --- | --- | --- | --- |
+| Free for students | Yes | Free plan, education plans vary | Yes | Yes |
+| Pages inside pages | Yes | Yes | No (folders only) | No |
+| To-do lists | Yes | Yes | Basic checklists | Yes |
+| Tables | Simple tables | Databases with views and filters | Yes | No |
+| Code blocks with highlighting | Yes, 19 languages | Yes | No | No |
+| Hand-drawn diagrams | Yes, Excalidraw | Basic drawing via embeds | Basic drawing tool | Simple sketches |
+| AI writing help | Included | Depends on plan | Depends on plan | No |
+| Share with a public link | Yes | Yes | Yes | No |
+| Real-time team editing | No | Yes | Yes | Shared notes |
+| Job board and student community | Yes, same account | No | No | No |
+
+Plans and features of other tools change often, so check their own pricing pages for the latest. The point of the table isn't that one tool wins everything. It's that Reblet Notes covers what students use every day, for free, next to the job search itself.
+
+## When Notion is still the better choice
+
+Be honest with yourself about what you need. Stay on Notion (or use it alongside Reblet Notes) if:
+
+- Your club, fest team or startup edits the same pages together in real time.
+- You rely on databases with filters, sorts, board and calendar views, relations or formulas.
+- You use integrations that connect Notion to other apps.
+
+If what you really need is personal notes, checklists, a DSA tracker and an application tracker, a simpler tool you open every day beats a powerful one you set up once.
+
+## Set up your workspace in 10 minutes
+
+1. Open [Reblet Notes](/notes) and sign in.
+2. Create a page called Placements and give it an icon.
+3. Inside it, add a page from the LeetCode tracker template and one from the Job applications template.
+4. Create a Semester page with one sub-page per subject.
+5. Create this week's page from the Weekly plan template and fill in three goals.
+6. Add Placements and this week's plan to favorites.
+7. Share one page (your DSA tracker works well) with a friend who's preparing too, and ask for theirs.
+
+## Habits that keep a notes app useful
+
+- **Write first, organise later.** Dump notes into the right subject page and clean them up once a week. Don't design before you write.
+- **Keep one tracker per thing.** One applications table, one DSA table. Many small trackers become nobody's tracker.
+- **Review on Sunday.** Tick off the week, duplicate the weekly plan, update the application statuses.
+- **Use toggles for active recall.** Put the question on the toggle and the answer inside it.
+- **Archive, don't hoard.** Move old pages to the trash when you're done with them. You can restore anything from the trash if you need it later.
+- **Export what matters.** Before graduating, export important pages as Markdown from the page menu so you have an offline copy.
+
+## Where to go from here
+
+Notes work best when they're connected to what you're working towards. Once your workspace is set up:
+
+- [Read the placement prep templates guide](/blog/placement-preparation-plan-notes-templates) to build your DSA plan, application tracker and offer comparison sheet.
+- [Ask questions and share your prep on the Reblet feed](/feed). Other students are preparing for the same rounds.
+- [Rate your profile](/rank) to see how your GitHub, LinkedIn and portfolio come across before you apply.
+- [Browse reviewed software jobs](/jobs) and add the ones you apply to straight into your tracker.
+
+[Open Reblet Notes](/notes) and make your first page. It's free, and it takes less time than reading this post did.`,
+  },
+  {
+    slug: "placement-preparation-plan-notes-templates",
+    title: "How to Organise Placement Prep with Notes Templates: DSA Plan, Application Tracker and Offer Comparison",
+    seoTitle: "Placement Prep Templates: DSA Plan, Application Tracker and Offer Comparison",
+    description:
+      "Organise campus and off-campus placement prep with free notes templates: a 12-week DSA plan, an application tracker and an offer comparison sheet.",
+    date: "2026-12-07",
+    readTime: "15 min read",
+    keywords: [
+      "placement preparation plan",
+      "placement preparation template",
+      "DSA preparation plan",
+      "off-campus job application tracker",
+      "offer comparison sheet",
+      "CTC vs in-hand salary",
+      "campus placement preparation for engineering students",
+      "interview preparation notes",
+    ],
+    faqs: [
+      {
+        q: "When should I start preparing for campus placements?",
+        a: "Ideally six months before the first drive. At many Indian colleges, internship drives happen in the third year and full-time drives start around the seventh semester, so the summer before final year is the latest comfortable start. If you have less time, follow the 12-week DSA plan in this guide and focus on the most common patterns first.",
+      },
+      {
+        q: "How many DSA problems should I solve for placements?",
+        a: "There's no magic number, but around 150 to 250 well-understood problems covering every major pattern is enough for most service and product company rounds. Understanding why a pattern works matters far more than the count. Track each problem with its pattern and revisit the ones you couldn't solve on your own.",
+      },
+      {
+        q: "Is there a free placement preparation template?",
+        a: "Yes. Reblet Notes is free and includes built-in Job applications, Interview prep, LeetCode tracker and Weekly plan templates. This guide shows how to combine them into a full placement system with a DSA plan, application tracker and offer comparison sheet. [Open Reblet Notes](/notes) to start.",
+      },
+      {
+        q: "How do I track off-campus job applications?",
+        a: "Use one table with a row per application and columns for company, role, source, date applied, status, OA or interview date, next step and contact. Update the status the day you hear back and review the table every Sunday. The Job applications template in Reblet Notes gives you a ready-made version.",
+      },
+      {
+        q: "How do I compare two job offers in India?",
+        a: "Don't compare CTC numbers alone. Break each offer into fixed pay, variable pay, joining bonus, stocks or ESOPs, benefits and any bond or service agreement, then estimate the monthly in-hand salary and the cost of living in each city. Add the role, tech stack, team and growth, and compare the first-year cash and the full picture side by side.",
+      },
+      {
+        q: "Can I share my placement notes with friends?",
+        a: "Yes. Turn on Share to web for a page in Reblet Notes to get a public link. Anyone with the link can read the page and the pages inside it, without an account, so sharing your Placements page shares the whole prep folder.",
+      },
+      {
+        q: "Does Reblet list jobs in India?",
+        a: "Reblet's job board lists reviewed software engineering roles in the US and Canada plus remote roles. Some remote roles are open to candidates in India, so check the location rules on each posting. The notes, feed and profile tools work for everyone, wherever you are.",
+      },
+    ],
+    content: `Placement season doesn't usually go wrong because students don't work hard. It goes wrong because everything is scattered. The DSA sheet is in one app, core subject notes in another, the list of off-campus applications in your email, interview experiences in a WhatsApp group, and when two offers finally arrive, the comparison happens in your head at 1 am.
+
+This guide gives you one system for the whole season, from the first DSA problem to choosing between offers. It's built with free notes templates in [Reblet Notes](/notes), but the structure works anywhere. It's written for engineering students and freshers in India preparing for campus drives and off-campus hiring, and the same approach works for internships and new grad roles abroad.
+
+## The whole system on one page
+
+Create one page called **Placements**, and put six pages inside it:
+
+| Page | What it holds | Built from |
+| --- | --- | --- |
+| Master plan | Your goal, timeline and this week's priorities | Weekly plan template |
+| DSA plan | A 12-week topic plan and a problems tracker | LeetCode tracker template |
+| Core subjects and aptitude | OS, DBMS, CN, OOPs, SQL and aptitude notes | Blank pages with toggles |
+| Application tracker | Every company you apply to, with status and next step | Job applications template |
+| Interview notes | One page per company: research, stories and a debrief after every round | Interview prep template |
+| Offer comparison | A side-by-side table of every offer | Blank page with a table |
+
+Every page lives inside Placements, so one click on that page in the sidebar shows everything. Add Placements to favorites and it stays at the top.
+
+If you're new to Reblet Notes, our guide to using it as a [free Notion alternative for students](/blog/free-notion-alternative-for-students) covers the basics: pages, blocks, AI and sharing.
+
+## Step 0: Know your timeline
+
+Placement timelines vary by college, but the shape is usually similar:
+
+- **Second year and early third year:** build fundamentals. One programming language, basic DSA, and one or two real projects.
+- **Third year:** internship drives at many colleges, plus off-campus internship applications. A good internship often leads to a pre-placement offer (PPO).
+- **Summer before final year:** the most important prep window. DSA, core subjects, resume, and mock interviews.
+- **Seventh semester:** most full-time campus drives. Service companies often hire in bulk through aptitude and coding tests, while product companies use online assessments followed by technical and HR rounds.
+- **Final year, all year round:** off-campus hiring through careers pages, referrals and job boards. It doesn't stop when campus season ends.
+
+Write your own version at the top of the Master plan page as a callout: "Goal: SDE role at a product company. First drive: August. Today: 12 weeks to go." Seeing the countdown every time you open your notes is surprisingly motivating.
+
+## Template 1: The placement prep master plan
+
+The master plan is the page you open every morning. It should answer one question: what am I doing this week?
+
+Build it like this:
+
+1. A callout at the top with your goal, target companies and the date of the first drive.
+2. A small table of phases: weeks 1 to 4 for DSA basics, 5 to 8 for advanced DSA and core subjects, 9 to 12 for mock interviews and revision.
+3. A "This week" to-do list with three to five priorities, not twenty.
+4. A "Wins" section at the bottom. Write one line every time something good happens: a problem solved without hints, an OA cleared, a referral received.
+
+The built-in Weekly plan template already has goals, a to-do list for each weekday and a wins section. Create the page from it and duplicate it every Sunday from the page menu. Your old weeks become a log of how far you've come.
+
+## Template 2: A 12-week DSA plan
+
+DSA is the part of placement prep that takes the most time, so it needs the most structure. Here's a 12-week plan that works for most students with two to three hours a day:
+
+| Week | Topics | Target |
+| --- | --- | --- |
+| 1 | Arrays, strings, time and space complexity | 15 problems |
+| 2 | Hashing, prefix sums, two pointers | 15 problems |
+| 3 | Sliding window, sorting, binary search | 15 problems |
+| 4 | Recursion, backtracking | 12 problems |
+| 5 | Linked lists, stacks, queues, monotonic stack | 15 problems |
+| 6 | Trees: traversals, BST, lowest common ancestor | 15 problems |
+| 7 | Heaps, greedy, intervals | 15 problems |
+| 8 | Graphs: BFS, DFS, topological sort, union find | 15 problems |
+| 9 | Shortest paths, minimum spanning tree | 10 problems |
+| 10 | Dynamic programming: 1D and 2D | 15 problems |
+| 11 | Dynamic programming: subsequences, knapsack, DP on trees | 12 problems |
+| 12 | Tries, bit manipulation, mixed revision and timed mocks | 15 problems |
+
+That's around 170 problems, which is plenty if you understand each one. If you have more time, stretch the plan; if you have less, cut weeks 9, 11 and 12 down to the most common patterns.
+
+### How to set up the DSA page
+
+Create the DSA plan page from the built-in LeetCode tracker template. It gives you a problems table with Problem, Difficulty, Pattern, Solved and Notes columns, a checklist of patterns to review and a code block to start from. Paste the 12-week table above it, and add a few things:
+
+- **One sub-page per pattern** (Sliding window, Binary search, Graphs, DP). Each holds the template code for that pattern, two or three classic problems, and the mistakes you made.
+- **Code blocks in your interview language.** Type /code and pick C++, Java, Python or any of the 19 supported languages. Highlighting and indentation are kept, unlike in a normal document.
+- **Toggles for hints.** For each problem you needed help with, add a toggle: the question on the line, the key idea hidden inside. When you revise, try to recall the idea before opening it.
+- **Drawings for tricky ideas.** Type /drawing to sketch a recursion tree, a DP table or a graph traversal by hand. A picture of how the pointers move is easier to remember than a paragraph.
+
+### Rules that make the plan work
+
+- **Pattern first, problem second.** Write down the pattern in the table every time. In an interview, recognising the pattern is half the solution.
+- **Revisit after 1, 3 and 7 days.** Add a "Revisit" checklist on the DSA page and tick problems off as you redo them from scratch.
+- **Time yourself from week 6.** Real online assessments are timed, often 60 to 90 minutes for two or three problems.
+- **Use AI to understand, not to solve.** Select a confusing editorial paragraph and choose Explain this, or summarise your own pattern notes into a revision sheet with Summarize this page. Don't ask it for the answer before you've tried.
+
+## Core subjects and aptitude
+
+Many interviews include questions on operating systems, DBMS, computer networks and object-oriented programming, plus SQL queries. Service company drives also test aptitude and verbal reasoning.
+
+Make one page per subject inside "Core subjects and aptitude", and use toggles as flashcards:
+
+- **OS:** "What is a deadlock and what are its four conditions?" with the answer inside the toggle.
+- **DBMS:** "Explain normalisation up to 3NF with an example." Add an ER diagram as a drawing.
+- **Computer Networks:** "What happens when you type a URL in the browser?" Draw the steps.
+- **OOPs:** "Difference between abstraction and encapsulation, with a real example."
+- **SQL:** Keep your queries in SQL code blocks: second-highest salary, joins, group by with having.
+
+For aptitude, a simple table works: topic, formulas, accuracy on your last practice test. Revisit the weakest topic first each week.
+
+Before an interview, open the subject page and use the "On this page" outline on the right (on a wide screen) to jump between topics quickly.
+
+## Template 3: The off-campus application tracker
+
+Campus drives come to you. Off-campus jobs don't, so you need a tracker. Without one, you'll apply to the same role twice, miss an online assessment link that went to spam, and forget who referred you.
+
+Start from the built-in Job applications template, then expand the table to these columns:
+
+| Company | Role | Source | Applied | Status | OA or interview date | Next step | Contact |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Example Labs | SDE 1 | Referral | 3 Dec | OA received | 9 Dec | Practise graphs | Senior from college |
+| Example Corp | Graduate Engineer Trainee | Careers page | 1 Dec | Applied | | Follow up 15 Dec | |
+| Example Systems | Backend Engineer (Remote) | Reblet | 28 Nov | Interview | 11 Dec | Revise DBMS | Recruiter |
+
+Add a callout above the table that defines your statuses, so you always use the same words: Wishlist, Applied, OA, Interview, Offer, Rejected, No response. You can colour or highlight the status text (there are nine colours), for example green for offers and red for rejections, so the table reads at a glance.
+
+### Where to find roles
+
+- Company careers pages, checked weekly for the companies on your wishlist.
+- Referrals from seniors and alumni. Draft the message in your notes first, then select it and use Make it professional to tidy it up.
+- LinkedIn job posts and recruiters. Our guide on [using LinkedIn for software jobs](/blog/how-to-use-linkedin-for-swe-jobs) covers what works.
+- [Reblet's job board](/jobs), which lists reviewed software engineering roles in the US and Canada plus remote roles, including [internships](/jobs/internships) and [new grad roles](/jobs/new-grad). Check each remote posting's location rules before applying.
+- The [Reblet feed](/feed), where students share openings, referrals and interview experiences.
+
+### The Sunday review
+
+Below the table, keep a "Follow-ups this week" checklist (the template already has one). Every Sunday:
+
+1. Update every row whose status changed.
+2. Follow up on applications older than two weeks with no response.
+3. Add five to ten new roles to Wishlist.
+4. Check for upcoming OA and interview dates and put prep tasks in the master plan.
+
+Before you send out applications, [rate your profile](/rank) to get an AI score and specific suggestions for your GitHub, LinkedIn and portfolio. Recruiters look at these, especially for off-campus roles.
+
+## Interview notes: one page per company
+
+When a company moves you to interviews, create a page inside "Interview notes" from the built-in Interview prep template. It has:
+
+- **About the company:** what they build, why you want to work there, recent news.
+- **My stories:** toggles for a project you're proud of, a time you disagreed with a teammate and a bug that took a while to find, each written as situation, task, action, result.
+- **Questions to ask them:** a few thoughtful questions for the end of the interview.
+- **Day before:** a checklist to re-read the job post, test your camera and mic, and prepare a quiet room.
+
+### Write a debrief after every round
+
+Within an hour of each round, add a section: "Round 2: Technical". Write the questions you were asked, what you answered, what you'd say differently and anything the interviewer hinted at. Then select it and choose Find action items to turn it into a to-do list for the next round.
+
+These debriefs are gold. After a few companies you'll see the same questions repeating. Sharing a cleaned-up version on the [Reblet feed](/feed) helps the next batch of students, and our post on [technical interview mistakes to avoid](/blog/technical-interview-mistakes-to-avoid) covers what to watch for in the room.
+
+## System design notes, drawn by hand
+
+Some product companies ask freshers basic low-level design (design a parking lot, a library system) and, for experienced roles, high-level system design. Even if you're not asked, a quick diagram helps in project discussions.
+
+Make a "Design" page and turn it into a drawing from the page menu, or add drawings inside a normal page with /drawing. Sketch the components (clients, load balancer, app servers, cache, database, queue) and write the trade-offs next to them in text. Hand-drawn diagrams are faster to make and easier to remember than polished ones.
+
+## Template 4: The offer comparison sheet
+
+If you're lucky enough to get two offers, or deciding between a PPO and an off-campus offer, don't compare the CTC numbers. CTC in India often includes things that never show up as monthly cash.
+
+Create an "Offer comparison" page and build this table, with one column per offer. The numbers below are illustrative, not real offers:
+
+| Factor | Offer A | Offer B |
+| --- | --- | --- |
+| Total CTC (per year) | 12 LPA | 10 LPA |
+| Fixed pay | 9 LPA | 9.2 LPA |
+| Variable or performance bonus | 1.5 LPA | 0.8 LPA |
+| Joining bonus (one time) | 1.5 LPA | None |
+| Stocks or ESOPs | None | Small grant over 4 years |
+| Estimated monthly in-hand | Fill in | Fill in |
+| Location and cost of living | Bengaluru | Pune |
+| Bond or service agreement | 2 years | None |
+| Joining date | July | June |
+| Role and tech stack | Support-heavy, legacy stack | Backend, modern stack |
+| Team, mentorship and learning | Unclear | Strong, met the team |
+| Work from home policy | Office 5 days | Hybrid |
+
+On paper, Offer A is 2 LPA higher. In practice, 1.5 LPA of it is a one-time joining bonus, the variable part depends on performance, there's a two-year bond, and the role is weaker for learning. Offer B pays almost the same fixed salary with a better role and no bond. Laid out like this, the decision is a lot clearer.
+
+### What to put in each row
+
+- **Fixed pay:** the part you're paid monthly. This is what your in-hand salary is based on.
+- **Variable pay:** ask how much was actually paid out last year, not the maximum.
+- **Joining bonus:** usually one time, and sometimes has to be paid back if you leave early. Read the clause.
+- **Stocks or ESOPs:** note the vesting schedule. Startup ESOPs may be worth a lot or nothing.
+- **In-hand salary:** fixed pay minus provident fund, professional tax and income tax. Use a salary calculator for your tax regime, and write the result in the table.
+- **Bond:** the length and the amount you'd owe if you leave early.
+- **The role itself:** what you'll actually build in your first year matters more for your second job than a small difference in salary.
+
+Under the table, add a "Questions to ask HR" checklist and a short "My decision" paragraph. Writing down why you chose one offer stops you second-guessing it later.
+
+## Share your prep with friends (and get theirs)
+
+Placement prep is easier in a group. Open Share on your Placements page and turn on Share to web. Anyone with the link can read the page and every page inside it, without signing up, so one link shares your whole DSA plan, core notes and debriefs. Turn it off when the season is over.
+
+You can also send a page directly to people who follow you back on Reblet. A good arrangement for a study group: each person owns two or three core subject pages and shares them with the rest.
+
+We also share free templates on LinkedIn, including a placement prep plan, an off-campus application tracker, an offer comparison sheet and a DSA plan, plus hand-drawn system design pages. Open any of them, then recreate the layout in your own notes with the steps above. It takes about ten minutes, and rebuilding it yourself helps you adapt it to your own college and timeline.
+
+## Common mistakes in placement prep
+
+- **Too many resources.** Pick one DSA sheet and one source per core subject. Switching every week feels productive and isn't.
+- **Solving without tracking.** If you don't write down the pattern and what you got wrong, you'll make the same mistake in the OA.
+- **Ignoring core subjects until the night before.** Ten minutes of toggles a day beats a panicked all-nighter.
+- **Applying off-campus without a tracker.** You will lose an OA link. Everyone does.
+- **Skipping the debrief.** The questions you were asked last week are the best predictor of what you'll be asked next week.
+- **Choosing an offer by CTC alone.** Break it down first.
+
+## Your first hour
+
+1. Open [Reblet Notes](/notes) and create a page called Placements.
+2. Inside it, create Master plan from the Weekly plan template and write your goal and first drive date in a callout.
+3. Create DSA plan from the LeetCode tracker template and paste in the 12-week table.
+4. Create Application tracker from the Job applications template and add your first five wishlist companies.
+5. Create empty pages for Core subjects and aptitude, Interview notes and Offer comparison.
+6. Add Placements to favorites.
+7. Solve today's first problem and log it in the tracker.
+
+Then [rate your profile](/rank), [browse reviewed jobs](/jobs) to fill your wishlist, and [join the conversation on the Reblet feed](/feed). Placement season is long. A system you trust makes it a lot less stressful.`,
+  },
   {
     slug: "when-to-apply-summer-2027-internships-timeline",
     title: "When to Apply for Summer 2027 Internships: A Month-by-Month Timeline",
