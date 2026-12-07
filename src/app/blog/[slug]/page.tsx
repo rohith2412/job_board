@@ -218,7 +218,7 @@ function BlogContent({ content }: { content: string }) {
     } else if (block.startsWith("- ") || block.startsWith("1. ")) {
       const isOrdered = block.startsWith("1. ");
       const items = block.split("\n").map((line) =>
-        line.replace(/^[-\d]+[.)]\s*/, "")
+        line.replace(/^(?:-|\d+[.)])\s*/, "")
       );
       const Tag = isOrdered ? "ol" : "ul";
       elements.push(

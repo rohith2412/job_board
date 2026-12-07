@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 /* Dark mode is opt-in per page: the feed adds .dark to <html>; the jobs pages stay light. */
 @custom-variant dark (&:where(.dark, .dark *));
