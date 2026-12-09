@@ -15,6 +15,7 @@ const BADGE: Record<Eligibility["state"], string> = {
   unknown: "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-zinc-300",
   "not-yet": "bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300",
   "ask-mods": "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200",
+  "no-promo": "bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300",
   "no-stats": "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200",
 };
 
@@ -192,7 +193,7 @@ function DraftCard({ draft, status, onChange }: { draft: Draft; status: Eligibil
   );
 }
 
-const ORDER: Eligibility["state"][] = ["ready", "unknown", "no-stats", "not-yet", "ask-mods"];
+const ORDER: Eligibility["state"][] = ["ready", "unknown", "no-stats", "not-yet", "ask-mods", "no-promo"];
 
 // Drafts you can post now first; drafts for subreddits you can't post in yet are held back in their own section.
 function DraftLists({ data, onChange }: { data: Data; onChange: () => void }) {
@@ -305,6 +306,7 @@ function RequirementsCard({ data, onChange }: { data: Data; onChange: () => void
     if (r.minCommentKarma) parts.push(`${r.minCommentKarma} comment karma`);
     if (r.minAccountDays) parts.push(`account ${r.minAccountDays} days old`);
     if (r.askModsFirst) parts.push("ask the mods first");
+    if (r.noPromotion) parts.push("no promotion allowed");
     if (r.postedOk && !parts.length) parts.push("you've posted here before");
     return parts.join(", ") || "no limits known";
   }

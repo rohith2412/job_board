@@ -17,6 +17,8 @@ export type SubRequirement = {
   minAccountDays?: number;
   // Removed or blocked without a clear limit: ask the moderators before posting again.
   askModsFirst?: boolean;
+  // The subreddit's rules ban promotion, so posts with a Reblet link don't belong there.
+  noPromotion?: boolean;
   // A post went through here before.
   postedOk?: boolean;
   note?: string;
@@ -28,6 +30,7 @@ export type AccountStats = { commentKarma?: number; accountCreatedAt?: string | 
 export const KNOWN_REQUIREMENTS: SubRequirement[] = [
   { subreddit: "cscareerquestions", minCommentKarma: 100, note: "Its bot blocks posts from accounts with under 100 sitewide comment karma." },
   { subreddit: "csMajors", askModsFirst: true, note: "The moderators removed two earlier Reblet posts here. Ask them through modmail before posting again." },
+  { subreddit: "Indian_Academia", noPromotion: true, note: "Rule 6 says surveys and promotions aren't allowed, and posts need your qualifications in the title and body." },
 ];
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -40,7 +43,7 @@ export function mergeRequirements(saved: SubRequirement[] = []) {
 export const accountAgeDays = (account?: AccountStats) =>
   account?.accountCreatedAt ? Math.floor((Date.now() - new Date(account.accountCreatedAt).getTime()) / 86_400_000) : undefined;
 
-export type EligibilityState = "ready" | "unknown" | "not-yet" | "ask-mods" | "no-stats";
+export type EligibilityState = "ready" | "unknown" | "not-yet" | "ask-mods" | "no-promo" | "no-stats";
 export type Eligibility = { state: EligibilityState; label: string; postable: boolean };
 
 // Whether the admin can post in a subreddit now. "postable" is false only when a known limit isn't met (or can't
@@ -48,6 +51,7 @@ export type Eligibility = { state: EligibilityState; label: string; postable: bo
 export function eligibility(subreddit: string, account: AccountStats | undefined, requirements: SubRequirement[]): Eligibility {
   const req = requirements.find((r) => same(r.subreddit, subreddit));
   if (!req) return { state: "unknown", label: "Unknown, check the rules", postable: true };
+  if (req.noPromotion) return { state: "no-promo", label: "No promotion allowed here", postable: false };
   if (req.askModsFirst) return { state: "ask-mods", label: "Ask the mods first", postable: false };
 
   const missing: string[] = [];

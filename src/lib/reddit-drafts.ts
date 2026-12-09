@@ -17,7 +17,6 @@ export const SUBREDDITS: { name: string; audience: string }[] = [
   { name: "csMajors", audience: "CS students, mostly US: internships, new grad recruiting, OAs, LeetCode, offers" },
   { name: "EngineeringStudents", audience: "engineering students of all branches: internships, studying, projects, career choices" },
   { name: "cscareerquestions", audience: "people starting or changing a software career: job search, interviews, offers, early career" },
-  { name: "Indian_Academia", audience: "Indian college students: placements, internships, higher studies, campus life" },
   { name: "internships", audience: "students looking for internships in any field, mostly tech and engineering" },
 ];
 
@@ -147,6 +146,35 @@ ${disclosure("/blog/embedded-software-engineering-internships-guide")}`,
   },
 ];
 
+// Phrases that make a post read as AI-written. The AI is told to avoid them, and a draft that still has one is
+// sent back once to be rewritten, then dropped.
+const BANNED_PHRASES = [
+  "let's dive",
+  "dive into",
+  "game-changer",
+  "in conclusion",
+  "whether you're",
+  "navigating",
+  "landscape",
+  "crucial",
+  "key takeaways",
+  "daunting",
+  "journey",
+  "embark",
+  "practical steps",
+  "it's important to",
+  "ever-evolving",
+  "here are some",
+  "first step",
+  "here's how",
+  "make it count",
+  "powerful tool",
+  "stand out",
+];
+
+// Lines that point somewhere without a link, like "Check out more tips here."
+const DANGLING = /^(?:check out|read more|learn more|see more|find more|more tips)\b.*\bhere\.?$/gim;
+
 const FACTS = `Reblet (reblet.com) is a free platform for students and new grads in tech.
 - Feed (/feed): students and working engineers post questions, OA questions, interview experiences, offers, rejections, resources and wins.
 - Notes (/notes): free pages, to-do lists, tables, code blocks, drawings, AI writing help, share any page with a link.
@@ -214,7 +242,7 @@ export async function loadRedditAccount() {
   await connectDB();
   const doc = (await RedditAccount.findOne({ key: "main" }).lean()) as IRedditAccount | null;
   const account: AccountStats = { commentKarma: doc?.commentKarma, accountCreatedAt: doc?.accountCreatedAt, statsUpdatedAt: doc?.statsUpdatedAt };
-  const saved = (doc?.requirements ?? []).map(({ subreddit, minCommentKarma, minAccountDays, askModsFirst, postedOk, note }) => ({ subreddit, minCommentKarma, minAccountDays, askModsFirst, postedOk, note }));
+  const saved = (doc?.requirements ?? []).map(({ subreddit, minCommentKarma, minAccountDays, askModsFirst, noPromotion, postedOk, note }) => ({ subreddit, minCommentKarma, minAccountDays, askModsFirst, noPromotion, postedOk, note }));
   return { account, saved, requirements: mergeRequirements(saved) };
 }
 
@@ -228,15 +256,14 @@ async function writeDraft(open: typeof SUBREDDITS): Promise<RedditDraftInput | n
   }
   const guides = getAllPosts().map((p) => `/blog/${p.slug}: ${p.title}`).join("\n");
 
-  const answer = parseJSON<Partial<RedditDraftInput & { link: string }>>(
-    await askJSON(
-      [
-        {
-          role: "system",
-          content: `You write genuinely useful Reddit text posts for r/${sub.name} (${sub.audience}).
+  const posts = getAllPosts();
+  const messages = [
+    {
+      role: "system",
+      content: `You write genuinely useful Reddit text posts for r/${sub.name} (${sub.audience}).
 The post must stand on its own: a practical guide, checklist, template or breakdown someone would save, written like a helpful student or engineer talking to peers, not like an article. 1,200 to 2,200 characters.
 Plain text only, with plain punctuation only: periods, commas, apostrophes, double quotes, question marks and hyphens. No colons, semicolons, brackets, slashes, asterisks, backticks, # headings, tables or em dashes. Short paragraphs, and at most two simple lists with lines starting "- ".
-Write naturally: vary sentence length, use contractions, no bold labels, and none of these phrases: "let's dive", "dive into", "game-changer", "in conclusion", "whether you're", "navigating", "landscape", "crucial", "key takeaways", "daunting", "journey", "embark", "practical steps", "it's important to", "ever-evolving", "here are some", "first step". Start with a specific point, not a general opener about how hard something is.
+Write naturally: vary sentence length, use contractions, no bold labels, and none of these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(", ")}. Start with a specific point, not a general opener about how hard something is.
 Never invent personal experiences, statistics, company processes or numbers. No marketing language, no emoji, no hashtags, no clickbait.
 Do not mention Reblet in the body; a disclosure line with one link is added after it automatically.
 Pick the most relevant guide for the link from this list (give its path):
@@ -246,15 +273,27 @@ ${FACTS}
 Avoid repeating these recent titles:
 ${recent.map((r) => `- ${r.title}`).join("\n") || "- (none)"}
 Reply as JSON: {"title": "...", "body": "...", "link": "/blog/..."}`,
-        },
-        { role: "user", content: `Write one post for r/${sub.name}.` },
-      ],
-      { temperature: 0.7 }
-    )
-  );
-  const title = answer?.title?.trim();
-  const body = answer?.body?.trim();
-  if (!title || !body || title.length > 300 || body.length < 400) return null;
-  const link = typeof answer?.link === "string" && /^\/blog\/[a-z0-9-]+$/.test(answer.link) ? answer.link : "/blog";
-  return { subreddit: sub.name, title: plainText(title), body: `${plainText(body)}\n\n${disclosure(link)}` };
+    },
+    { role: "user", content: `Write one post for r/${sub.name}.` },
+  ];
+
+  // Two tries: a draft with a phrase from BANNED_PHRASES goes back once with the phrases named, then is dropped.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = await askJSON(messages, { temperature: 0.7 });
+    const answer = parseJSON<Partial<RedditDraftInput & { link: string }>>(raw);
+    const title = answer?.title?.trim();
+    const body = answer?.body?.replace(DANGLING, "").trim();
+    if (!title || !body || title.length > 300 || body.length < 400) return null;
+    const lower = `${title}\n${body}`.toLowerCase().replace(/\u2019/g, "'");
+    const found = BANNED_PHRASES.filter((p) => lower.includes(p));
+    if (found.length) {
+      messages.push({ role: "assistant", content: raw }, { role: "user", content: `Rewrite it without these phrases: ${found.map((p) => `"${p}"`).join(", ")}. Same JSON format.` });
+      continue;
+    }
+    // Only link to a guide that exists.
+    const slug = typeof answer?.link === "string" ? answer.link.replace(/^\/blog\//, "") : "";
+    const link = posts.some((p) => p.slug === slug) ? `/blog/${slug}` : "/blog";
+    return { subreddit: sub.name, title: plainText(title), body: `${plainText(body)}\n\n${disclosure(link)}` };
+  }
+  return null;
 }

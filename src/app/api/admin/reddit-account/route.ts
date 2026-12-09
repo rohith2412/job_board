@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
       minCommentKarma: whole(body.minCommentKarma, 1_000_000) || undefined,
       minAccountDays: whole(body.minAccountDays, 10_000) || undefined,
       askModsFirst: body.askModsFirst === true || undefined,
+      noPromotion: body.noPromotion === true || undefined,
       postedOk: body.postedOk === true || undefined,
       note: typeof body.note === "string" ? body.note.slice(0, 500) : undefined,
     };

@@ -18,6 +18,7 @@ const RequirementSchema = new Schema(
     minCommentKarma: { type: Number },
     minAccountDays: { type: Number },
     askModsFirst: { type: Boolean },
+    noPromotion: { type: Boolean },
     postedOk: { type: Boolean },
     note: { type: String },
     updatedAt: { type: Date },
