@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { isValidObjectId } from "mongoose";
+import { authOptions } from "@/lib/auth";
+import { connectDB } from "@/lib/mongodb";
+import { RedditDraft } from "@/models/RedditDraft";
+import { fillRedditDrafts } from "@/lib/reddit-drafts";
+
+const ADMIN_EMAIL = "rohithra75@gmail.com";
+
+async function isAdmin() {
+  const session = await getServerSession(authOptions);
+  return session?.user?.email === ADMIN_EMAIL;
+}
+
+// Drafts waiting for review (newest first) and the last few marked posted. ?count=1 returns only the number waiting,
+// for the badge on the admin page.
+export async function GET(req: NextRequest) {
+  if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  await connectDB();
+  const waiting = await RedditDraft.countDocuments({ status: "draft" });
+  if (req.nextUrl.searchParams.get("count")) return NextResponse.json({ waiting });
+  const [drafts, posted] = await Promise.all([
+    RedditDraft.find({ status: "draft" }).sort({ createdAt: -1 }).lean(),
+    RedditDraft.find({ status: "posted" }).sort({ postedAt: -1 }).limit(20).lean(),
+  ]);
+  return NextResponse.json({ waiting, drafts, posted });
+}
+
+// Write a new draft now, without waiting for the hourly run.
+export async function POST() {
+  if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    return NextResponse.json(await fillRedditDrafts());
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Couldn't write a draft" }, { status: 500 });
+  }
+}
+
+// Mark a draft posted (or back to draft), save edits, or delete it ("dismissed", so it isn't added again).
+export async function PATCH(req: NextRequest) {
+  if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = (await req.json().catch(() => ({}))) as { id?: string; status?: string; title?: string; body?: string };
+  if (!body.id || !isValidObjectId(body.id)) return NextResponse.json({ error: "Missing draft" }, { status: 400 });
+  const set: Record<string, unknown> = {};
+  if (body.status !== undefined) {
+    if (!["draft", "posted", "dismissed"].includes(body.status)) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    set.status = body.status;
+    set.postedAt = body.status === "posted" ? new Date() : undefined;
+  }
+  if (typeof body.title === "string") {
+    const title = body.title.trim();
+    if (!title || title.length > 300) return NextResponse.json({ error: "Title must be 1 to 300 characters" }, { status: 400 });
+    set.title = title;
+  }
+  if (typeof body.body === "string") {
+    if (!body.body.trim() || body.body.length > 40000) return NextResponse.json({ error: "Text is empty or too long" }, { status: 400 });
+    set.body = body.body;
+  }
+  await connectDB();
+  const draft = await RedditDraft.findByIdAndUpdate(body.id, { $set: set }, { new: true }).lean();
+  if (!draft) return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+  return NextResponse.json({ draft });
+}

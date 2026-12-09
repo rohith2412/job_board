@@ -157,6 +157,16 @@ export default function AdminPage() {
   const [alertResult, setAlertResult] = useState<{ sent?: number; total?: number; errors?: string[]; message?: string } | null>(null);
 
   const isAdmin = session?.user?.email === ADMIN_EMAIL;
+  // Reddit drafts waiting for review, shown as a badge on the Reddit link.
+  const [redditWaiting, setRedditWaiting] = useState(0);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetch("/api/admin/reddit-drafts?count=1", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setRedditWaiting(d.waiting || 0))
+      .catch(() => {});
+  }, [isAdmin]);
 
   useEffect(() => {
     if (status === "loading") return;
@@ -425,6 +435,13 @@ export default function AdminPage() {
                 className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
               >
                 LinkedIn content
+              </Link>
+              <Link
+                href="/admin/reddit"
+                className="inline-flex items-center text-xs font-medium text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+              >
+                Reddit
+                {redditWaiting > 0 && <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-orange-600 px-1.5 text-[11px] font-bold leading-5 text-white">{redditWaiting}</span>}
               </Link>
               <button
                 onClick={handleRevalidate}
@@ -1068,6 +1085,11 @@ export default function AdminPage() {
               <TabIcon icon="send" />
               LinkedIn content
             </Link>
+            <Link href="/admin/reddit" className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-700 dark:text-zinc-300">
+              <TabIcon icon="send" />
+              Reddit drafts
+              {redditWaiting > 0 && <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-orange-600 px-1.5 text-[11px] font-bold leading-5 text-white">{redditWaiting}</span>}
+            </Link>
             <button
               onClick={() => { setMoreOpen(false); handleRevalidate(); }}
               disabled={revalidating}
@@ -1100,8 +1122,9 @@ export default function AdminPage() {
             onClick={() => setMoreOpen((o) => !o)}
             className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium cursor-pointer ${moreOpen || MORE_TABS.some((t) => t.key === tab) ? "text-gray-900 dark:text-zinc-100" : "text-gray-400 dark:text-zinc-500"}`}
           >
-            <span className={`flex h-7 w-12 items-center justify-center rounded-full ${moreOpen || MORE_TABS.some((t) => t.key === tab) ? "bg-green-200 dark:bg-green-500/25" : ""}`}>
+            <span className={`relative flex h-7 w-12 items-center justify-center rounded-full ${moreOpen || MORE_TABS.some((t) => t.key === tab) ? "bg-green-200 dark:bg-green-500/25" : ""}`}>
               <TabIcon icon="more" />
+              {redditWaiting > 0 && <span aria-label={`${redditWaiting} Reddit drafts waiting`} className="absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white dark:ring-zinc-900" />}
             </span>
             More
           </button>

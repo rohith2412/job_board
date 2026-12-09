@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { publishDuePosts } from "@/lib/linkedin";
 import { runAutopilot } from "@/lib/linkedin-autopilot";
 import { answerUnansweredQuestions, runContentBots } from "@/lib/feed-bots";
+import { fillRedditDrafts } from "@/lib/reddit-drafts";
 
 export const maxDuration = 300;
 
@@ -19,5 +20,7 @@ export async function GET(req: NextRequest) {
   // Feed: each AI account's daily post, and answers to student questions nobody replied to.
   const feedBots = await runContentBots().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
   const assistant = await answerUnansweredQuestions().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
-  return NextResponse.json({ ...published, autopilot, feedBots, assistant });
+  // Reddit: a new draft for the admin to review each hour (never posted automatically).
+  const redditDrafts = await fillRedditDrafts().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
+  return NextResponse.json({ ...published, autopilot, feedBots, assistant, redditDrafts });
 }
