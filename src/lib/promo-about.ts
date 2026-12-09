@@ -128,6 +128,58 @@ export const ABOUT_POSTS: AboutPost[] = [
     text: "Notes for your prep, a feed for your questions, and jobs when you're ready. That's Reblet.",
     path: "",
   },
+  // Prep in Public: asking people to post on the feed (docs/marketing/feed-posting-campaign.md). Keep new posts at
+  // the end: posted ones are tracked by their position in this list.
+  {
+    headline: "Five things to post this week",
+    text: "Monday an OA you took, Tuesday a resource, Wednesday a question, Thursday an interview experience, Friday a win. All on the Reblet feed.",
+    path: "/feed",
+  },
+  {
+    headline: "Took an OA today?",
+    text: "Post the questions you remember on the Reblet feed. The next person taking that OA gets a head start, and you get help with the ones you couldn't solve.",
+    path: "/feed",
+  },
+  {
+    headline: "Your interview is their cheat sheet",
+    text: "Write down what you were asked, round by round, and post it on Reblet. It helps the next batch more than any course.",
+    path: "/feed",
+  },
+  {
+    headline: "Rejected? Post about it",
+    text: "Rejections are part of placement season, not the end of it. Share what happened on Reblet and people who've been there reply with what helped them.",
+    path: "/feed",
+  },
+  {
+    headline: "Every Friday, share one win",
+    text: "First hard problem solved, an OA cleared, a reply from a recruiter. Post it on the Reblet feed on Friday. Small wins count.",
+    path: "/feed",
+  },
+  {
+    headline: "Found a resource that helped?",
+    text: "A playlist, a DSA sheet, a post that finally made DP click. Share it on the Reblet feed so your batch finds it too.",
+    path: "/feed",
+  },
+  {
+    headline: "Ask before the round, not after",
+    text: "Not sure what a round looks like? Ask on the Reblet feed. Students and working engineers answer, and if nobody does, an assistant replies.",
+    path: "/feed",
+  },
+  {
+    headline: "Got the offer? Tell your juniors",
+    text: "Post your offer on Reblet: the role, the rounds and what you prepared. It shows the next batch the path is real.",
+    path: "/feed",
+  },
+  {
+    headline: "Prep in public",
+    text: "Post what you're preparing this week on the Reblet feed. Writing it down keeps you consistent, and people preparing for the same companies find you.",
+    path: "/feed",
+  },
+  {
+    headline: "Share your prep page with your batch",
+    text: "Made a good prep page in Reblet Notes? Post the link on the Reblet feed so others preparing for the same rounds can use it.",
+    path: "/feed",
+  },
 ];
 
 export function aboutPostText(p: AboutPost) {
