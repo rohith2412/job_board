@@ -4,7 +4,7 @@ import { isValidObjectId } from "mongoose";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { RedditDraft } from "@/models/RedditDraft";
-import { fillRedditDrafts } from "@/lib/reddit-drafts";
+import { fillRedditDrafts, refreshWaitingDrafts } from "@/lib/reddit-drafts";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const waiting = await RedditDraft.countDocuments({ status: "draft" });
   if (req.nextUrl.searchParams.get("count")) return NextResponse.json({ waiting });
+  await refreshWaitingDrafts();
   const [drafts, posted] = await Promise.all([
     RedditDraft.find({ status: "draft" }).sort({ createdAt: -1 }).lean(),
     RedditDraft.find({ status: "posted" }).sort({ postedAt: -1 }).limit(20).lean(),

@@ -20,122 +20,111 @@ export const SUBREDDITS: { name: string; audience: string }[] = [
   { name: "internships", audience: "students looking for internships in any field, mostly tech and engineering" },
 ];
 
+// Reddit's post form shows formatting codes like **bold** as raw symbols when text arrives through a link, and
+// heavy formatting reads as AI-written anyway. So drafts are plain text: short paragraphs and simple "- " lists.
 const disclosure = (path: string) =>
-  `*Disclosure: I run Reblet, a free community where students share OA questions, interview experiences and offers. The longer version of this, with templates, is at reblet.com${path} if it helps. Happy to answer questions here.*`;
+  `Full disclosure: I run reblet.com, a free site where students share OA questions, interview experiences and offers. There's a longer version of this with templates at reblet.com${path} if it's useful. Happy to answer questions in the comments.`;
+
+// Strips formatting codes from text so it reads cleanly in Reddit's editor.
+export function plainText(text: string) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$|[.,;:!?)])/g, "$1$2")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*\|?\s*-{3,}.*$/gm, "")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 // The hand-written first drafts, added once each (in order) before the AI writes new ones.
 export const SEED_DRAFTS: RedditDraftInput[] = [
   {
     subreddit: "developersIndia",
-    title: "A simple system for off-campus job hunting as a fresher: tracker, referrals and a weekly routine",
-    body: `Off-campus hiring isn't harder than campus placement, it's just less organised. Nobody tells you when a drive opens, so you lose track of what you applied to, miss OA links and forget who referred you. Here's a setup that keeps it manageable.
+    title: "An off-campus job search routine for freshers that's actually easy to stick to",
+    body: `Campus placement comes with structure. Drives get announced, everyone prepares for the same tests, someone from the placement cell keeps reminding you. Off-campus has none of that, and that's where most people struggle. It isn't harder, it's just easy to lose track.
 
-**1. Make a target list (once)**
+A setup that keeps it manageable:
 
-- 10-15 dream companies: apply with a referral only.
-- 20-30 good fits (mid-size product companies, funded startups): apply directly, add referrals where you can.
-- 10+ safety options, including the big service companies' national hiring drives.
+Pick your companies once. Around 10-15 you'd really like to work at (go through referrals for these), 20-30 good-fit product companies and funded startups (apply directly, add a referral when you can), and a few safer options like the big service companies' national hiring drives.
 
-**2. Track every application in one table**
+Keep one tracker. A sheet with company, role, where you found it, date applied, who referred you, status and next step. Use the same few status words every time (applied, OA, interview, offer, rejected, no reply) so you can sort it. Sounds boring, but it's what stops you missing an OA link that went to spam.
 
-Company | Role | Source | Applied | Referral | Status | Next step
----|---|---|---|---|---|---
-Example Labs | SDE 1 | Careers page | 2 Dec | Alumni | OA received | Attempt by 6 Dec
+Ask for referrals with something specific: the exact role and job ID, one line about a project you built, your resume, and a simple "would you be comfortable referring me?". Follow up once after a week, then let it go. "Please refer me for any opening" rarely gets a reply.
 
-Use the same status words every time: Wishlist, Applied, OA, Interview, Offer, Rejected, No response.
+Have a weekly rhythm instead of random bursts:
+- Mon: check careers pages on your list, add new roles
+- Tue: send 3-5 referral requests, apply to the good fits
+- Wed: one timed OA practice (2-3 problems in 90 minutes)
+- Thu: core subjects (OS, DBMS, CN, OOP)
+- Fri: improve a project or do a mock interview
+- Sun: update the tracker, follow up on anything older than two weeks
 
-**3. Ask for referrals properly**
-
-Name the exact role and job ID, give one line of proof (a project with a number), attach your resume and ask a yes-or-no question: "Would you be comfortable referring me?" Follow up once after 5-7 working days, then move on. "Please refer me for any opening" almost never works.
-
-**4. A weekly routine**
-
-- Mon: check careers pages of your target list, add new roles
-- Tue: 3-5 referral requests, apply to good fits
-- Wed: timed OA practice (2-3 problems in 90 minutes)
-- Thu: core subjects (OS, DBMS, CN, OOP), apply to new roles
-- Fri: project polish or a mock interview
-- Sun: update the tracker, follow up on applications older than 2 weeks
-
-**5. Watch for scams**
-
-Real companies don't charge you for training, registration, a laptop or a "security deposit". If there's an offer without an interview, check the opening on the company's official careers page.
-
-The tracker matters more than it sounds. Most people who stay organised for 2-3 months get interviews, and most people who get enough interviews get an offer.
+One warning: a real company won't ask you to pay for training, registration, a laptop or a "security deposit". If an offer shows up without an interview, find the role on the company's own careers page before doing anything.
 
 ${disclosure("/blog/off-campus-placement-guide-freshers-india")}`,
   },
   {
     subreddit: "csMajors",
-    title: "The OA patterns that come up most, plus a 4-week prep plan and test-day checklist",
-    body: `Online assessments are the first filter for most internship and new grad roles, and they're more predictable than they feel. Most problems are a standard pattern wrapped in a long story. These cover the majority of what shows up for interns and new grads:
+    title: "Most OA problems are one of about ten patterns. A 4-week plan to get comfortable with them",
+    body: `OAs feel random at first, but after a while you notice most problems are a familiar pattern hidden inside a long story about trucks or servers. For intern and new grad OAs, these come up again and again:
 
-- **Hashing:** count pairs, find duplicates, group things
-- **Two pointers:** pair sums in sorted arrays, partitioning
-- **Sliding window:** longest/shortest substring or subarray with a condition
-- **Prefix sums:** many range-sum or count queries
-- **Sorting + greedy:** intervals, scheduling, minimum cost
-- **Binary search on the answer:** "minimum capacity/time that works"
-- **BFS/DFS:** grids, islands, shortest path in unweighted graphs
-- **Heaps:** k largest, merging, scheduling
-- **DP:** 1D and 2D basics (climbing, paths, knapsack)
-- **Simulation/strings:** follow the rules exactly, edge cases
+- hashing (counting, duplicates, grouping)
+- two pointers and sliding window
+- prefix sums for range queries
+- sorting plus a greedy choice (intervals, scheduling)
+- binary search on the answer ("smallest capacity that works")
+- BFS/DFS on grids and graphs
+- heaps for top-k and scheduling
+- basic 1D and 2D DP
+- careful simulation and string handling
 
-**4-week plan (about 2 hours a day)**
+With about 2 hours a day, four weeks is enough to get solid:
 
-1. Week 1: arrays, strings, hashing, two pointers, prefix sums. Learn your language's standard library cold (sorting with keys, heaps, maps).
-2. Week 2: sliding window, greedy, binary search on the answer, stacks. Start timing: 25 min per medium.
-3. Week 3: graphs (BFS, DFS, topo sort, union find) and DP basics.
-4. Week 4: 3-4 full mocks, 2-3 problems in 90 minutes in one sitting, then review every mistake.
+Week 1: arrays, strings, hashing, two pointers, prefix sums. Also learn your language's standard library properly (custom sorts, heaps, maps). It saves a lot of time under pressure.
 
-**Test day**
+Week 2: sliding window, greedy, binary search on the answer, stacks. Start timing yourself, around 25 minutes for a medium.
 
-- Read every problem first, start with the one you're most confident about.
-- Check constraints: around 10^5 elements usually means O(n log n) or better.
-- Get a correct solution before an optimal one. Partial test cases still count.
-- Test edge cases yourself: empty, single element, duplicates, negatives, huge values, overflow.
-- Stuck for 20 minutes? Move on and come back. Submit brute force for small cases rather than nothing.
+Week 3: graphs (BFS, DFS, topological sort, union find) and DP basics.
 
-Write down the problems (in your own words) right after each OA. Patterns repeat across companies more than you'd expect.
+Week 4: full mock OAs. 2-3 problems in 90 minutes in one sitting, then go through every mistake.
+
+On the day:
+- read all the problems first and start with the one you're surest about
+- check the constraints, around 10^5 elements usually means you need O(n log n) or better
+- a correct slow solution beats an unfinished fast one, partial test cases still count
+- test edge cases yourself: empty input, one element, duplicates, negatives, overflow
+- stuck for 20 minutes? Move on and come back
 
 ${disclosure("/blog/how-to-prepare-for-online-assessments-coding-tests")}`,
   },
   {
     subreddit: "EngineeringStudents",
-    title: "For EE/ECE/CompE students: how to land an embedded software or firmware internship",
-    body: `Embedded internships get far fewer applicants than general software ones, and EE/ECE/CompE students are often the strongest candidates because they already understand the hardware side. What companies actually test:
+    title: "For EE/ECE/CompE students looking at embedded or firmware internships: what they actually test",
+    body: `Embedded roles tend to get less attention than general software ones, and EE, ECE and CompE students are often better placed for them than they think, because the hardware side is already familiar.
 
-**Must-have**
+C gets tested more than anything: pointers, memory layout, bit manipulation, structs, what volatile and static do, stack vs heap. After that, how a microcontroller works (registers, memory-mapped I/O, interrupts, endianness), the common protocols (UART, I2C, SPI, plus CAN if you're looking at automotive), and how you debug with a datasheet and a debugger. C++, an RTOS like FreeRTOS or Zephyr, embedded Linux and being comfortable with a scope or logic analyser are all a strong plus.
 
-- C: pointers, memory layout, bit manipulation, structs, \`volatile\`, \`static\`, stack vs heap
-- Architecture basics: registers, memory-mapped I/O, interrupts, endianness
-- Protocols: UART, I2C, SPI (CAN for automotive)
-- Debugging: a debugger, datasheets, reasoning about timing
+Projects on real hardware stand out much more than simulations. A few that work well:
+- a sensor driver over I2C or SPI written from the datasheet, without a library
+- an RTOS project with a few tasks sharing data safely
+- a battery-powered sensor where you measured the current draw before and after optimising it
+- a motor or small robot controller with PWM, encoders and a PID loop
 
-**Strong plus**
+Name the hardware in the project title ("STM32 weather station on FreeRTOS" says a lot more than "weather project"), and write down what broke and how you found it. That's what interviewers tend to dig into.
 
-- C++, an RTOS (FreeRTOS or Zephyr), embedded Linux, Python for test scripts, using a scope and logic analyser
+Questions that come up a lot:
+- what does volatile do, and when do you need it?
+- set, clear and toggle a bit in a register
+- what should you avoid doing inside an interrupt handler?
+- when would you pick I2C vs SPI vs UART?
+- mutex vs semaphore, and protecting data shared with an ISR
+- how would you debug a board that resets at random?
+- write a ring buffer in C
 
-**Projects that stand out (on real hardware)**
-
-1. A sensor driver over I2C or SPI written from the datasheet, without a library
-2. An RTOS app with several tasks sharing data safely, with measured timing
-3. A low-power battery sensor: report the current draw before and after your changes
-4. A motor or robot controller with PWM, encoders and a PID loop
-
-Put the hardware in the title ("STM32 weather station with FreeRTOS", not "weather project") and write down what broke and how you debugged it. That's what interviewers ask about.
-
-**Common interview questions**
-
-- What does \`volatile\` do and when do you need it?
-- Set, clear and toggle a bit in a register
-- What should and shouldn't you do in an interrupt handler?
-- I2C vs SPI vs UART: when would you pick each?
-- Mutex vs semaphore; protecting data shared between a task and an ISR
-- How would you debug a device that resets randomly?
-- Implement a ring buffer in C
-
-Big companies usually open summer internships from August to November, and Canadian co-ops (including 12-16 month placements) hire about one term ahead.
+Big companies usually open summer internships between August and November, and Canadian co-ops (including 12-16 month ones) hire roughly a term ahead.
 
 ${disclosure("/blog/embedded-software-engineering-internships-guide")}`,
   },
@@ -151,6 +140,7 @@ const FACTS = `Reblet (reblet.com) is a free platform for students and new grads
 // fewer than five are waiting, so they don't pile up when nobody is reviewing. Called from the hourly cron.
 export async function fillRedditDrafts({ allowAI = true } = {}) {
   await connectDB();
+  await refreshWaitingDrafts();
   const refs = new Set<string>(await RedditDraft.distinct("ref"));
   const seed = SEED_DRAFTS.findIndex((_, i) => !refs.has(`seed-${i}`));
   if (seed >= 0) {
@@ -170,6 +160,18 @@ export async function fillRedditDrafts({ allowAI = true } = {}) {
   return { added: "ai", subreddit: draft.subreddit };
 }
 
+// Drafts written before they became plain text still have formatting codes in them: hand-written ones get the
+// current text, the rest are cleaned. Once none are left this finds nothing.
+export async function refreshWaitingDrafts() {
+  const old = (await RedditDraft.find({ status: "draft", body: /\*\*/ }).select("ref body").lean()) as unknown as { _id: unknown; ref: string; body: string }[];
+  for (const d of old) {
+    const seed = /^seed-(\d+)$/.exec(d.ref);
+    const fresh = seed ? SEED_DRAFTS[Number(seed[1])] : undefined;
+    const update = fresh ? { title: fresh.title, body: fresh.body } : { body: plainText(d.body) };
+    await RedditDraft.updateOne({ _id: d._id }, { $set: update });
+  }
+}
+
 async function writeDraft(): Promise<RedditDraftInput | null> {
   // Spread drafts across subreddits: pick the one used least recently.
   const recent = (await RedditDraft.find().sort({ createdAt: -1 }).limit(30).select("subreddit title").lean()) as unknown as { subreddit: string; title: string }[];
@@ -186,7 +188,9 @@ async function writeDraft(): Promise<RedditDraftInput | null> {
         {
           role: "system",
           content: `You write genuinely useful Reddit text posts for r/${sub.name} (${sub.audience}).
-The post must stand on its own: a practical guide, checklist, template or breakdown someone would save, written plainly like a helpful student or engineer. Use Reddit markdown (bold, lists, simple tables). 1,200 to 2,200 characters.
+The post must stand on its own: a practical guide, checklist, template or breakdown someone would save, written like a helpful student or engineer talking to peers, not like an article. 1,200 to 2,200 characters.
+Plain text only: no **bold**, no italics, no # headings, no tables, no backticks. Short paragraphs, and at most two simple lists with lines starting "- ".
+Write naturally: vary sentence length, use contractions, no bold labels followed by colons, no em dashes, and none of these phrases: "here's", "let's dive", "game-changer", "in conclusion", "whether you're", "navigating", "landscape", "crucial", "key takeaways".
 Never invent personal experiences, statistics, company processes or numbers. No marketing language, no emoji, no hashtags, no clickbait.
 Do not mention Reblet in the body; a disclosure line with one link is added after it automatically.
 Pick the most relevant guide for the link from this list (give its path):
@@ -206,5 +210,5 @@ Reply as JSON: {"title": "...", "body": "...", "link": "/blog/..."}`,
   const body = answer?.body?.trim();
   if (!title || !body || title.length > 300 || body.length < 400) return null;
   const link = typeof answer?.link === "string" && /^\/blog\/[a-z0-9-]+$/.test(answer.link) ? answer.link : "/blog";
-  return { subreddit: sub.name, title, body: `${body}\n\n${disclosure(link)}` };
+  return { subreddit: sub.name, title: plainText(title), body: `${plainText(body)}\n\n${disclosure(link)}` };
 }
