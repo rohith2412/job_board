@@ -10,6 +10,8 @@ export interface IRedditDraft {
   status: "draft" | "posted" | "dismissed";
   // "seed-0" for the hand-written ones in reddit-drafts.ts, "ai" for ones the AI wrote.
   ref: string;
+  // Which text rules it was written under (TEXT_VERSION in reddit-drafts.ts); older waiting drafts get updated.
+  textVersion?: number;
   postedAt?: Date;
   createdAt: Date;
 }
@@ -21,6 +23,7 @@ const RedditDraftSchema = new Schema<IRedditDraft>(
     body: { type: String, required: true },
     status: { type: String, enum: ["draft", "posted", "dismissed"], default: "draft" },
     ref: { type: String, required: true },
+    textVersion: { type: Number },
     postedAt: { type: Date },
   },
   { timestamps: true }

@@ -4,7 +4,7 @@ import { isValidObjectId } from "mongoose";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { RedditDraft } from "@/models/RedditDraft";
-import { fillRedditDrafts, refreshWaitingDrafts } from "@/lib/reddit-drafts";
+import { TEXT_VERSION, fillRedditDrafts, refreshWaitingDrafts } from "@/lib/reddit-drafts";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -53,10 +53,12 @@ export async function PATCH(req: NextRequest) {
     const title = body.title.trim();
     if (!title || title.length > 300) return NextResponse.json({ error: "Title must be 1 to 300 characters" }, { status: 400 });
     set.title = title;
+    set.textVersion = TEXT_VERSION;
   }
   if (typeof body.body === "string") {
     if (!body.body.trim() || body.body.length > 40000) return NextResponse.json({ error: "Text is empty or too long" }, { status: 400 });
     set.body = body.body;
+    set.textVersion = TEXT_VERSION;
   }
   await connectDB();
   const draft = await RedditDraft.findByIdAndUpdate(body.id, { $set: set }, { new: true }).lean();

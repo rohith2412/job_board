@@ -20,20 +20,36 @@ export const SUBREDDITS: { name: string; audience: string }[] = [
   { name: "internships", audience: "students looking for internships in any field, mostly tech and engineering" },
 ];
 
-// Reddit's post form shows formatting codes like **bold** as raw symbols when text arrives through a link, and
-// heavy formatting reads as AI-written anyway. So drafts are plain text: short paragraphs and simple "- " lists.
-const disclosure = (path: string) =>
-  `Full disclosure: I run reblet.com, a free site where students share OA questions, interview experiences and offers. There's a longer version of this with templates at reblet.com${path} if it's useful. Happy to answer questions in the comments.`;
+// Drafts are plain text with plain punctuation only: periods, commas, apostrophes, quotes, question marks and
+// "-". Reddit's post form shows formatting codes like **bold** as raw symbols when text arrives through a link,
+// and colons, brackets and slashes everywhere read as AI-written. The one link in the disclosure is the exception.
+// Bump TEXT_VERSION when the hand-written drafts or these rules change, so drafts already waiting get updated.
+export const TEXT_VERSION = 2;
 
-// Strips formatting codes from text so it reads cleanly in Reddit's editor.
+const disclosure = (path: string) =>
+  `Full disclosure, I run reblet.com, a free site where students share OA questions, interview experiences and offers. There's a longer version of this with templates at reblet.com${path} if it's useful. Happy to answer questions in the comments.`;
+
+// Turns any text into plain text with plain punctuation, for drafts the AI writes.
 export function plainText(text: string) {
   return text
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/__(.+?)__/g, "$1")
-    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$|[.,;:!?)])/g, "$1$2")
-    .replace(/`([^`\n]+)`/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/^\s*\|?\s*-{3,}.*$/gm, "")
+    .replace(/[*`#|_~^]/g, "")
+    .replace(/[—–]/g, "-")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\S+/g, (word) => (word.includes(".") ? word : word.replace(/\//g, " or ")))
+    .replace(/\s*\(([^()\n]*)\)/g, ", $1,")
+    .replace(/[()]/g, "")
+    .replace(/\s*:[ \t]*(?=\n|$)/g, ".")
+    .replace(/\s*:(?=\s)/g, " -")
+    .replace(/;/g, ",")
+    .replace(/,\s*([.,?!])/g, "$1")
+    .replace(/,[ \t]*(?=\n|$)/g, "")
+    .replace(/^,\s*/gm, "")
+    .replace(/[ \t]+/g, " ")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -46,76 +62,76 @@ export const SEED_DRAFTS: RedditDraftInput[] = [
     title: "An off-campus job search routine for freshers that's actually easy to stick to",
     body: `Campus placement comes with structure. Drives get announced, everyone prepares for the same tests, someone from the placement cell keeps reminding you. Off-campus has none of that, and that's where most people struggle. It isn't harder, it's just easy to lose track.
 
-A setup that keeps it manageable:
+Here's a setup that keeps it manageable.
 
-Pick your companies once. Around 10-15 you'd really like to work at (go through referrals for these), 20-30 good-fit product companies and funded startups (apply directly, add a referral when you can), and a few safer options like the big service companies' national hiring drives.
+Pick your companies once. Around 10-15 you'd really like to work at, and go through referrals for those. Then 20-30 good-fit product companies and funded startups where you apply directly and add a referral when you can. And a few safer options like the big service companies' national hiring drives.
 
-Keep one tracker. A sheet with company, role, where you found it, date applied, who referred you, status and next step. Use the same few status words every time (applied, OA, interview, offer, rejected, no reply) so you can sort it. Sounds boring, but it's what stops you missing an OA link that went to spam.
+Keep one tracker. A sheet with company, role, where you found it, date applied, who referred you, status and next step. Use the same few status words every time, like applied, OA, interview, offer, rejected and no reply, so you can sort it. Sounds boring, but it's what stops you missing an OA link that went to spam.
 
-Ask for referrals with something specific: the exact role and job ID, one line about a project you built, your resume, and a simple "would you be comfortable referring me?". Follow up once after a week, then let it go. "Please refer me for any opening" rarely gets a reply.
+Ask for referrals with something specific. The exact role and job ID, one line about a project you built, your resume, and a simple "would you be comfortable referring me?" Follow up once after a week, then let it go. "Please refer me for any opening" rarely gets a reply.
 
-Have a weekly rhythm instead of random bursts:
-- Mon: check careers pages on your list, add new roles
-- Tue: send 3-5 referral requests, apply to the good fits
-- Wed: one timed OA practice (2-3 problems in 90 minutes)
-- Thu: core subjects (OS, DBMS, CN, OOP)
-- Fri: improve a project or do a mock interview
-- Sun: update the tracker, follow up on anything older than two weeks
+Have a weekly rhythm instead of random bursts.
+- Monday, check careers pages on your list and add new roles
+- Tuesday, send 3-5 referral requests and apply to the good fits
+- Wednesday, one timed OA practice, 2-3 problems in 90 minutes
+- Thursday, core subjects like OS, DBMS, CN and OOP
+- Friday, improve a project or do a mock interview
+- Sunday, update the tracker and follow up on anything older than two weeks
 
-One warning: a real company won't ask you to pay for training, registration, a laptop or a "security deposit". If an offer shows up without an interview, find the role on the company's own careers page before doing anything.
+One warning. A real company won't ask you to pay for training, registration, a laptop or a "security deposit". If an offer shows up without an interview, find the role on the company's own careers page before doing anything.
 
 ${disclosure("/blog/off-campus-placement-guide-freshers-india")}`,
   },
   {
     subreddit: "csMajors",
     title: "Most OA problems are one of about ten patterns. A 4-week plan to get comfortable with them",
-    body: `OAs feel random at first, but after a while you notice most problems are a familiar pattern hidden inside a long story about trucks or servers. For intern and new grad OAs, these come up again and again:
+    body: `OAs feel random at first, but after a while you notice most problems are a familiar pattern hidden inside a long story about trucks or servers. For intern and new grad OAs, these come up again and again.
 
-- hashing (counting, duplicates, grouping)
+- hashing, for counting, duplicates and grouping
 - two pointers and sliding window
 - prefix sums for range queries
-- sorting plus a greedy choice (intervals, scheduling)
-- binary search on the answer ("smallest capacity that works")
-- BFS/DFS on grids and graphs
+- sorting plus a greedy choice, like intervals and scheduling
+- binary search on the answer, the "smallest capacity that works" kind
+- BFS and DFS on grids and graphs
 - heaps for top-k and scheduling
 - basic 1D and 2D DP
 - careful simulation and string handling
 
-With about 2 hours a day, four weeks is enough to get solid:
+With about 2 hours a day, four weeks is enough to get solid.
 
-Week 1: arrays, strings, hashing, two pointers, prefix sums. Also learn your language's standard library properly (custom sorts, heaps, maps). It saves a lot of time under pressure.
+Week 1 is arrays, strings, hashing, two pointers and prefix sums. Also learn your language's standard library properly, like custom sorts, heaps and maps. It saves a lot of time under pressure.
 
-Week 2: sliding window, greedy, binary search on the answer, stacks. Start timing yourself, around 25 minutes for a medium.
+Week 2 is sliding window, greedy, binary search on the answer and stacks. Start timing yourself, around 25 minutes for a medium.
 
-Week 3: graphs (BFS, DFS, topological sort, union find) and DP basics.
+Week 3 is graphs, so BFS, DFS, topological sort and union find, plus DP basics.
 
-Week 4: full mock OAs. 2-3 problems in 90 minutes in one sitting, then go through every mistake.
+Week 4 is full mock OAs. 2-3 problems in 90 minutes in one sitting, then go through every mistake.
 
-On the day:
+On the day itself.
 - read all the problems first and start with the one you're surest about
-- check the constraints, around 10^5 elements usually means you need O(n log n) or better
+- check the constraints, with around a hundred thousand elements you usually need n log n or better
 - a correct slow solution beats an unfinished fast one, partial test cases still count
-- test edge cases yourself: empty input, one element, duplicates, negatives, overflow
+- test edge cases yourself, like empty input, one element, duplicates, negatives and overflow
 - stuck for 20 minutes? Move on and come back
 
 ${disclosure("/blog/how-to-prepare-for-online-assessments-coding-tests")}`,
   },
   {
     subreddit: "EngineeringStudents",
-    title: "For EE/ECE/CompE students looking at embedded or firmware internships: what they actually test",
+    title: "For EE, ECE and CompE students looking at embedded or firmware internships, what they actually test",
     body: `Embedded roles tend to get less attention than general software ones, and EE, ECE and CompE students are often better placed for them than they think, because the hardware side is already familiar.
 
-C gets tested more than anything: pointers, memory layout, bit manipulation, structs, what volatile and static do, stack vs heap. After that, how a microcontroller works (registers, memory-mapped I/O, interrupts, endianness), the common protocols (UART, I2C, SPI, plus CAN if you're looking at automotive), and how you debug with a datasheet and a debugger. C++, an RTOS like FreeRTOS or Zephyr, embedded Linux and being comfortable with a scope or logic analyser are all a strong plus.
+C gets tested more than anything. Pointers, memory layout, bit manipulation, structs, what volatile and static do, stack vs heap. After that it's how a microcontroller works, so registers, memory-mapped IO, interrupts and endianness. Then the common protocols, UART, I2C and SPI, plus CAN if you're looking at automotive. And how you debug with a datasheet and a debugger. C++, an RTOS like FreeRTOS or Zephyr, embedded Linux and being comfortable with a scope or logic analyser are all a strong plus.
 
-Projects on real hardware stand out much more than simulations. A few that work well:
+Projects on real hardware stand out much more than simulations. A few that work well.
 - a sensor driver over I2C or SPI written from the datasheet, without a library
 - an RTOS project with a few tasks sharing data safely
 - a battery-powered sensor where you measured the current draw before and after optimising it
 - a motor or small robot controller with PWM, encoders and a PID loop
 
-Name the hardware in the project title ("STM32 weather station on FreeRTOS" says a lot more than "weather project"), and write down what broke and how you found it. That's what interviewers tend to dig into.
+Name the hardware in the project title. "STM32 weather station on FreeRTOS" says a lot more than "weather project". And write down what broke and how you found it, because that's what interviewers tend to dig into.
 
-Questions that come up a lot:
+Questions that come up a lot.
 - what does volatile do, and when do you need it?
 - set, clear and toggle a bit in a register
 - what should you avoid doing inside an interrupt handler?
@@ -124,7 +140,7 @@ Questions that come up a lot:
 - how would you debug a board that resets at random?
 - write a ring buffer in C
 
-Big companies usually open summer internships between August and November, and Canadian co-ops (including 12-16 month ones) hire roughly a term ahead.
+Big companies usually open summer internships between August and November, and Canadian co-ops, including 12-16 month ones, hire roughly a term ahead.
 
 ${disclosure("/blog/embedded-software-engineering-internships-guide")}`,
   },
@@ -144,7 +160,7 @@ export async function fillRedditDrafts({ allowAI = true } = {}) {
   const refs = new Set<string>(await RedditDraft.distinct("ref"));
   const seed = SEED_DRAFTS.findIndex((_, i) => !refs.has(`seed-${i}`));
   if (seed >= 0) {
-    await RedditDraft.create({ ...SEED_DRAFTS[seed], ref: `seed-${seed}` });
+    await RedditDraft.create({ ...SEED_DRAFTS[seed], ref: `seed-${seed}`, textVersion: TEXT_VERSION });
     return { added: `seed-${seed}` };
   }
 
@@ -156,20 +172,30 @@ export async function fillRedditDrafts({ allowAI = true } = {}) {
 
   const draft = await writeDraft();
   if (!draft) return { added: null, reason: "AI gave no usable draft" };
-  await RedditDraft.create({ ...draft, ref: "ai" });
+  await RedditDraft.create({ ...draft, ref: "ai", textVersion: TEXT_VERSION });
   return { added: "ai", subreddit: draft.subreddit };
 }
 
-// Drafts written before they became plain text still have formatting codes in them: hand-written ones get the
-// current text, the rest are cleaned. Once none are left this finds nothing.
+// Drafts waiting from before the current TEXT_VERSION: hand-written ones get the current text, the rest are
+// cleaned. Drafts the admin edited are saved at the current version, so their edits are kept.
 export async function refreshWaitingDrafts() {
-  const old = (await RedditDraft.find({ status: "draft", body: /\*\*/ }).select("ref body").lean()) as unknown as { _id: unknown; ref: string; body: string }[];
+  const old = (await RedditDraft.find({ status: "draft", $or: [{ textVersion: { $exists: false } }, { textVersion: { $lt: TEXT_VERSION } }] })
+    .select("ref title body")
+    .lean()) as unknown as { _id: unknown; ref: string; title: string; body: string }[];
   for (const d of old) {
     const seed = /^seed-(\d+)$/.exec(d.ref);
     const fresh = seed ? SEED_DRAFTS[Number(seed[1])] : undefined;
-    const update = fresh ? { title: fresh.title, body: fresh.body } : { body: plainText(d.body) };
-    await RedditDraft.updateOne({ _id: d._id }, { $set: update });
+    const text = fresh ? { title: fresh.title, body: fresh.body } : { title: plainText(d.title), body: cleanBody(d.body) };
+    await RedditDraft.updateOne({ _id: d._id }, { $set: { ...text, textVersion: TEXT_VERSION } });
   }
+}
+
+// Cleans an AI draft but leaves its disclosure (the last paragraph, with the link) as it is.
+function cleanBody(body: string) {
+  const at = body.search(/\n\n\*?(Full disclosure|Disclosure)/);
+  if (at === -1) return plainText(body);
+  const tail = body.slice(at).trim().replace(/^\*|\*$/g, "").replace(/^Disclosure: I run Reblet, a free community/, "Full disclosure, I run reblet.com, a free site");
+  return `${plainText(body.slice(0, at))}\n\n${tail}`;
 }
 
 async function writeDraft(): Promise<RedditDraftInput | null> {
@@ -189,8 +215,8 @@ async function writeDraft(): Promise<RedditDraftInput | null> {
           role: "system",
           content: `You write genuinely useful Reddit text posts for r/${sub.name} (${sub.audience}).
 The post must stand on its own: a practical guide, checklist, template or breakdown someone would save, written like a helpful student or engineer talking to peers, not like an article. 1,200 to 2,200 characters.
-Plain text only: no **bold**, no italics, no # headings, no tables, no backticks. Short paragraphs, and at most two simple lists with lines starting "- ".
-Write naturally: vary sentence length, use contractions, no bold labels followed by colons, no em dashes, and none of these phrases: "here's", "let's dive", "game-changer", "in conclusion", "whether you're", "navigating", "landscape", "crucial", "key takeaways".
+Plain text only, with plain punctuation only: periods, commas, apostrophes, double quotes, question marks and hyphens. No colons, semicolons, brackets, slashes, asterisks, backticks, # headings, tables or em dashes. Short paragraphs, and at most two simple lists with lines starting "- ".
+Write naturally: vary sentence length, use contractions, no bold labels, and none of these phrases: "let's dive", "game-changer", "in conclusion", "whether you're", "navigating", "landscape", "crucial", "key takeaways".
 Never invent personal experiences, statistics, company processes or numbers. No marketing language, no emoji, no hashtags, no clickbait.
 Do not mention Reblet in the body; a disclosure line with one link is added after it automatically.
 Pick the most relevant guide for the link from this list (give its path):
