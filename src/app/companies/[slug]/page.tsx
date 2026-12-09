@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAllFeaturedJobs } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
+import { companySeo } from "@/lib/job-seo";
 
 export async function generateStaticParams() {
   const jobs = await getAllFeaturedJobs();
@@ -28,12 +29,17 @@ export async function generateMetadata({
     return { title: "Company Not Found | Reblet" };
   }
 
+  const { title, description } = companySeo(
+    companyName,
+    jobs.filter((j: { company: string }) => j.company === companyName)
+  );
+
   return {
-    title: `${companyName} Jobs | Reblet`,
-    description: `Browse open software engineering positions at ${companyName} in the USA and Canada. View roles, salaries, and apply directly.`,
+    title: `${title} | Reblet`,
+    description,
     openGraph: {
-      title: `Jobs at ${companyName}`,
-      description: `Browse open software engineering positions at ${companyName} in the USA and Canada.`,
+      title,
+      description,
       type: "website",
       url: `https://www.reblet.com/companies/${slug}`,
       siteName: "Reblet",

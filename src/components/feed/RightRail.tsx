@@ -26,8 +26,8 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 // The last copy loaded in this visit, shown at once when the column mounts again while a fresh one loads.
 let lastSidebar: Sidebar | null = null;
 
-// People to follow, new roles from the job board, and topics.
-export default function RightRail() {
+// People to follow, new roles from the job board, guides from the blog, and topics.
+export default function RightRail({ guides }: { guides?: React.ReactNode }) {
   const router = useRouter();
   const [data, setData] = useState<Sidebar | null>(() => lastSidebar);
   const [following, setFollowing] = useState<Set<string>>(new Set());
@@ -118,6 +118,9 @@ export default function RightRail() {
           </Link>
         </Card>
       )}
+
+      {/* Rendered on the server by the feed layout, so it shows before the rest of the column loads. */}
+      {guides}
 
       {data && data.topics.length > 0 && (
         <Card title="Topics">

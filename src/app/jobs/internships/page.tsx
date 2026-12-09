@@ -4,13 +4,13 @@ import { FilteredJobsPage } from "@/lib/filtered-jobs";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Software Engineering Internships 2027 | Reblet",
+  title: "Software Engineering Internships Summer 2027 (US & Canada) | Reblet",
   description:
-    "SWE internship openings at Google, Amazon, Meta, Stripe, and other tech companies. We add new ones as we find them.",
+    "Open summer 2027 software engineering, ML, data and embedded internships and co-ops in the US, Canada and remote, with pay ranges and direct apply links.",
   openGraph: {
-    title: "Software Engineering Internships 2027",
+    title: "Software Engineering Internships Summer 2027 (US & Canada)",
     description:
-      "SWE internship openings at tech companies. New roles added regularly.",
+      "Open summer 2027 software engineering, ML, data and embedded internships and co-ops in the US, Canada and remote, with pay ranges and direct apply links.",
     type: "website",
     url: "https://www.reblet.com/jobs/internships",
     siteName: "Reblet",

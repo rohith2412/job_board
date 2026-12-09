@@ -11,6 +11,7 @@ import AuthJobCard from "@/components/AuthJobCard";
 import JobDescription from "@/components/JobDescription";
 import SharePrompt from "@/components/SharePrompt";
 import ShareButton from "@/components/ShareButton";
+import { jobSeoTitle, jobSeoDescription } from "@/lib/job-seo";
 
 export async function generateStaticParams() {
   const jobs = await getAllFeaturedJobs();
@@ -29,13 +30,14 @@ export async function generateMetadata({
     return { title: "Job Not Found | Reblet" };
   }
 
-  const description = cleanSnippet(job.snippet).slice(0, 160);
+  const title = jobSeoTitle(job);
+  const description = jobSeoDescription(job);
 
   return {
-    title: `${job.title} at ${job.company} - Apply Now | Reblet`,
+    title: `${title} | Reblet`,
     description,
     openGraph: {
-      title: `${job.title} at ${job.company} - Apply Now`,
+      title,
       description,
       type: "website",
       url: `https://www.reblet.com/jobs/${job.slug}`,
@@ -43,7 +45,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary",
-      title: `${job.title} at ${job.company}`,
+      title,
       description,
     },
     alternates: {

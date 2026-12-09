@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { FEED_ENABLED } from "@/lib/features";
 import FeedShell from "@/components/feed/FeedShell";
 import SignInPrompt from "@/components/feed/SignInPrompt";
+import FeedGuides from "@/components/feed/FeedGuides";
 
 // reblet.com opens the feed, so this is what search results and link previews show for the site.
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ export default function FeedLayout({ children }: LayoutProps<"/feed">) {
   return (
     <div className="flex-1 bg-white text-gray-900 dark:bg-[#0f1113] dark:text-zinc-100">
       <Suspense fallback={null}>
-        <FeedShell>{children}</FeedShell>
+        <FeedShell guides={<FeedGuides />}>{children}</FeedShell>
       </Suspense>
       {/* Every feed page (home, posts, profiles, topics, messages) asks signed-out visitors to sign in. */}
       <SignInPrompt />

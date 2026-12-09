@@ -70,7 +70,7 @@ const FEED_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvet
 
 // X-style frame for the social pages: left navigation, the page in the middle, discovery on the right,
 // and a bottom tab bar on phones.
-export default function FeedShell({ children }: { children: React.ReactNode }) {
+export default function FeedShell({ children, guides }: { children: React.ReactNode; guides?: React.ReactNode }) {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
   const { data: session } = useSession();
@@ -221,7 +221,7 @@ export default function FeedShell({ children }: { children: React.ReactNode }) {
       {/* Discovery (desktop); chats use the full width instead */}
       <div className={`ml-auto hidden shrink-0 ${pathname.startsWith("/feed/messages") ? "" : "lg:block"}`}>
         <aside className="sticky top-[73px] h-[calc(100vh-73px)] w-[340px] overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <RightRail />
+          <RightRail guides={guides} />
         </aside>
       </div>
 
