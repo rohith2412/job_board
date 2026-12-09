@@ -3,11 +3,30 @@
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { redditSubmitUrl, rulesUrl } from "@/lib/reddit-links";
+import { accountAgeDays, eligibility, redditSubmitUrl, rulesUrl, type AccountStats, type Eligibility, type SubRequirement } from "@/lib/reddit-links";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
 type Draft = { _id: string; subreddit: string; title: string; body: string; status: string; ref: string; createdAt: string; postedAt?: string };
+type Data = { waiting: number; drafts: Draft[]; posted: Draft[]; account: AccountStats; saved: SubRequirement[]; requirements: SubRequirement[] };
+
+const BADGE: Record<Eligibility["state"], string> = {
+  ready: "bg-green-50 text-green-800 dark:bg-green-500/10 dark:text-green-300",
+  unknown: "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-zinc-300",
+  "not-yet": "bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300",
+  "ask-mods": "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200",
+  "no-stats": "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200",
+};
+
+async function sendJSON(url: string, method: string, body?: unknown) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Couldn't save");
+  return data;
+}
+
+const input =
+  "rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-gray-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 
 const button =
   "inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50";
@@ -21,14 +40,31 @@ function timeAgo(date: string) {
 }
 
 // One draft: edit it if needed, open Reddit's post form with it filled in, then mark it posted or delete it.
-function DraftCard({ draft, onChange }: { draft: Draft; onChange: () => void }) {
+function DraftCard({ draft, status, onChange }: { draft: Draft; status: Eligibility; onChange: () => void }) {
   const [title, setTitle] = useState(draft.title);
   const [body, setBody] = useState(draft.body);
   const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [botMessage, setBotMessage] = useState("");
   const edited = title !== draft.title || body !== draft.body;
+
+  async function saveBlocked() {
+    if (!botMessage.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await sendJSON("/api/admin/reddit-account", "POST", { subreddit: draft.subreddit, message: botMessage });
+      setBlockedOpen(false);
+      setBotMessage("");
+      onChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save");
+    }
+    setBusy(false);
+  }
 
   async function patch(update: Record<string, unknown>) {
     setBusy(true);
@@ -52,6 +88,7 @@ function DraftCard({ draft, onChange }: { draft: Draft; onChange: () => void }) 
         <a href={rulesUrl(draft.subreddit)} target="_blank" rel="noopener noreferrer" className="text-gray-500 hover:underline dark:text-zinc-400">
           Check the rules
         </a>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE[status.state]}`}>{status.label}</span>
         <span className="ml-auto text-xs text-gray-400 dark:text-zinc-500">
           {draft.ref === "ai" ? "Written by AI" : "Hand-written"} · {timeAgo(draft.createdAt)}
         </span>
@@ -80,15 +117,17 @@ function DraftCard({ draft, onChange }: { draft: Draft; onChange: () => void }) 
       {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <a
-          href={redditSubmitUrl({ subreddit: draft.subreddit, title, body })}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => setOpened(true)}
-          className={`${button} bg-orange-600 text-white hover:bg-orange-700`}
-        >
-          Post on Reddit
-        </a>
+        {status.postable && (
+          <a
+            href={redditSubmitUrl({ subreddit: draft.subreddit, title, body })}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpened(true)}
+            className={`${button} bg-orange-600 text-white hover:bg-orange-700`}
+          >
+            Post on Reddit
+          </a>
+        )}
         <button
           type="button"
           onClick={() => navigator.clipboard.writeText(`${title}\n\n${body}`).then(() => {
@@ -104,6 +143,15 @@ function DraftCard({ draft, onChange }: { draft: Draft; onChange: () => void }) 
             Save edits
           </button>
         )}
+        {status.postable && (
+          <button
+            type="button"
+            onClick={() => setBlockedOpen((o) => !o)}
+            className={`${button} border border-gray-200 text-gray-800 hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-white/5`}
+          >
+            Blocked?
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -115,6 +163,21 @@ function DraftCard({ draft, onChange }: { draft: Draft; onChange: () => void }) 
           Delete
         </button>
       </div>
+
+      {blockedOpen && (
+        <div className="mt-3 rounded-xl border border-gray-200 p-3 dark:border-zinc-700">
+          <label htmlFor={`bot-${draft._id}`} className="text-sm font-medium text-gray-800 dark:text-zinc-200">
+            Paste the message Reddit or the subreddit&apos;s bot showed you
+          </label>
+          <textarea id={`bot-${draft._id}`} value={botMessage} onChange={(e) => setBotMessage(e.target.value)} rows={4} className={`${input} mt-2 w-full`} />
+          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
+            The karma or account age it asks for is saved for r/{draft.subreddit}. If it names no limit, the subreddit is marked &quot;ask the mods first&quot;.
+          </p>
+          <button type="button" disabled={busy || !botMessage.trim()} onClick={saveBlocked} className={`${button} mt-2 bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200`}>
+            Save
+          </button>
+        </div>
+      )}
 
       {opened && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-green-50 px-3 py-2.5 text-sm text-green-900 dark:bg-green-500/10 dark:text-green-200">
@@ -129,11 +192,180 @@ function DraftCard({ draft, onChange }: { draft: Draft; onChange: () => void }) 
   );
 }
 
+const ORDER: Eligibility["state"][] = ["ready", "unknown", "no-stats", "not-yet", "ask-mods"];
+
+// Drafts you can post now first; drafts for subreddits you can't post in yet are held back in their own section.
+function DraftLists({ data, onChange }: { data: Data; onChange: () => void }) {
+  const rows = data.drafts
+    .map((d) => ({ d, status: eligibility(d.subreddit, data.account, data.requirements) }))
+    .sort((a, b) => ORDER.indexOf(a.status.state) - ORDER.indexOf(b.status.state));
+  const ready = rows.filter((r) => r.status.postable);
+  const held = rows.filter((r) => !r.status.postable);
+  return (
+    <>
+      {/* Keyed so the fields show the saved stats again whenever they change. */}
+      <AccountCard key={String(data.account.statsUpdatedAt ?? "none")} account={data.account} onChange={onChange} />
+      {ready.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-10 text-center text-sm text-gray-500 dark:border-zinc-800 dark:text-zinc-400">
+          No drafts you can post right now. A new one is written every hour for subreddits you can post in, or tap Write one now.
+        </p>
+      ) : (
+        ready.map(({ d, status }) => <DraftCard key={d._id} draft={d} status={status} onChange={onChange} />)
+      )}
+      {held.length > 0 && (
+        <details className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <summary className="cursor-pointer text-sm font-semibold text-gray-900 dark:text-zinc-100">
+            Held back until you&apos;re eligible ({held.length})
+          </summary>
+          <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">These move up with a Post button once your stats meet the subreddit&apos;s limits.</p>
+          <div className="mt-3 space-y-4">
+            {held.map(({ d, status }) => <DraftCard key={d._id} draft={d} status={status} onChange={onChange} />)}
+          </div>
+        </details>
+      )}
+      <RequirementsCard data={data} onChange={onChange} />
+    </>
+  );
+}
+
+const olderThanAWeek = (date: Date | null) => !date || Date.now() - date.getTime() > 7 * 86_400_000;
+
+// The admin's Reddit stats, typed in by hand: comment karma and account age.
+function AccountCard({ account, onChange }: { account: AccountStats; onChange: () => void }) {
+  const age = accountAgeDays(account);
+  const [karma, setKarma] = useState(account.commentKarma?.toString() ?? "");
+  const [months, setMonths] = useState(age === undefined ? "" : String(Math.round(age / 30)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const updated = account.statsUpdatedAt ? new Date(account.statsUpdatedAt) : null;
+  const stale = olderThanAWeek(updated);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await sendJSON("/api/admin/reddit-account", "PUT", { commentKarma: Number(karma), accountAgeMonths: Number(months) });
+      onChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+      <h2 className="text-sm font-bold text-gray-900 dark:text-zinc-100">Your Reddit account</h2>
+      <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
+        From your Reddit profile. Comment karma is under Karma, then Comment karma. {updated ? `Updated ${timeAgo(updated.toISOString())}.` : "Not added yet."}
+        {stale && " Update it every few days so the labels stay right."}
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="text-xs font-medium text-gray-500 dark:text-zinc-400">
+          Comment karma
+          <input inputMode="numeric" value={karma} onChange={(e) => setKarma(e.target.value.replace(/\D/g, ""))} className={`${input} mt-1 block w-32`} />
+        </label>
+        <label className="text-xs font-medium text-gray-500 dark:text-zinc-400">
+          Account age in months
+          <input inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} className={`${input} mt-1 block w-32`} />
+        </label>
+        <button type="button" disabled={busy || !karma || !months} onClick={save} className={`${button} bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200`}>
+          Save
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </section>
+  );
+}
+
+// What each subreddit is known to require, with a form to add one and Remove for saved ones.
+function RequirementsCard({ data, onChange }: { data: Data; onChange: () => void }) {
+  const [subreddit, setSubreddit] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const isSaved = (name: string) => data.saved.some((r) => r.subreddit.toLowerCase() === name.toLowerCase());
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      onChange();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function describe(r: SubRequirement) {
+    const parts: string[] = [];
+    if (r.minCommentKarma) parts.push(`${r.minCommentKarma} comment karma`);
+    if (r.minAccountDays) parts.push(`account ${r.minAccountDays} days old`);
+    if (r.askModsFirst) parts.push("ask the mods first");
+    if (r.postedOk && !parts.length) parts.push("you've posted here before");
+    return parts.join(", ") || "no limits known";
+  }
+
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+      <h2 className="text-sm font-bold text-gray-900 dark:text-zinc-100">What each subreddit requires</h2>
+      <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
+        Most subreddits keep their limits secret. These come from bot messages you got, or from posting there. Anything not listed shows as Unknown.
+      </p>
+      <ul className="mt-3 divide-y divide-gray-100 dark:divide-zinc-800">
+        {data.requirements.map((r) => {
+          const status = eligibility(r.subreddit, data.account, data.requirements);
+          return (
+            <li key={r.subreddit} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
+              <span className="font-semibold text-orange-600 dark:text-orange-400">r/{r.subreddit}</span>
+              <span className="text-gray-700 dark:text-zinc-300">{describe(r)}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE[status.state]}`}>{status.label}</span>
+              {isSaved(r.subreddit) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(() => sendJSON(`/api/admin/reddit-account?subreddit=${encodeURIComponent(r.subreddit)}`, "DELETE"))}
+                  className="ml-auto text-xs font-medium text-gray-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 cursor-pointer"
+                >
+                  Remove
+                </button>
+              )}
+              {r.note && <p className="w-full text-xs text-gray-500 dark:text-zinc-400">{r.note}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3 space-y-2 border-t border-gray-100 pt-3 dark:border-zinc-800">
+        <p className="text-sm font-medium text-gray-800 dark:text-zinc-200">Add one from a bot message</p>
+        <input value={subreddit} onChange={(e) => setSubreddit(e.target.value)} placeholder="Subreddit, like developersIndia" className={`${input} w-full`} />
+        <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} placeholder="Paste the message the bot showed you" className={`${input} w-full`} />
+        <button
+          type="button"
+          disabled={busy || !subreddit.trim() || !message.trim()}
+          onClick={async () => {
+            if (await run(() => sendJSON("/api/admin/reddit-account", "POST", { subreddit, message }))) {
+              setSubreddit("");
+              setMessage("");
+            }
+          }}
+          className={`${button} bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200`}
+        >
+          Save
+        </button>
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      </div>
+    </section>
+  );
+}
+
 // Reddit drafts waiting for review. A new one is written every hour while fewer than five are waiting; nothing
 // is posted until the admin sends it from Reddit's own form.
 export default function RedditDraftsPage() {
   const { data: session, status } = useSession();
-  const [data, setData] = useState<{ waiting: number; drafts: Draft[]; posted: Draft[] } | null>(null);
+  const [data, setData] = useState<Data | null>(null);
   const [writing, setWriting] = useState(false);
   const [note, setNote] = useState("");
   const isAdmin = session?.user?.email === ADMIN_EMAIL;
@@ -185,7 +417,7 @@ export default function RedditDraftsPage() {
             </Link>
             <div>
               <h1 className="text-lg font-bold leading-tight text-gray-900 dark:text-zinc-100">Reddit drafts</h1>
-              <p className="text-xs text-gray-500 dark:text-zinc-400">A new draft every hour. Check it, tap Post on Reddit, send it there.</p>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">A new draft every hour, only for subreddits you can post in. Tap Post on Reddit and send it there.</p>
             </div>
           </div>
           <button type="button" disabled={writing} onClick={writeNow} className={`${button} bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200`}>
@@ -201,12 +433,8 @@ export default function RedditDraftsPage() {
 
           {!data ? (
             <div className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
-          ) : data.drafts.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-10 text-center text-sm text-gray-500 dark:border-zinc-800 dark:text-zinc-400">
-              No drafts waiting. A new one is written every hour, or tap Write one now.
-            </p>
           ) : (
-            data.drafts.map((d) => <DraftCard key={d._id} draft={d} onChange={load} />)
+            <DraftLists data={data} onChange={load} />
           )}
 
           {data && data.posted.length > 0 && (

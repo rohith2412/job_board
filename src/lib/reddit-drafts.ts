@@ -2,12 +2,13 @@ import { connectDB } from "@/lib/mongodb";
 import { askJSON, parseJSON } from "@/lib/ai-json";
 import { getAllPosts } from "@/lib/blog";
 import { RedditDraft } from "@/models/RedditDraft";
+import { RedditAccount, type IRedditAccount } from "@/models/RedditAccount";
 
 // Reddit posts for the admin to review and send by hand. Each one is a useful, self-contained guide for a
 // subreddit, with a short disclosure and one link to Reblet at the end. Nothing here posts to Reddit: the admin
 // page opens Reddit's own post form with the draft filled in.
 
-import type { RedditDraftInput } from "@/lib/reddit-links";
+import { eligibility, mergeRequirements, type AccountStats, type RedditDraftInput } from "@/lib/reddit-links";
 
 // Subreddits worth writing for, with what each one cares about. Every subreddit has its own rules on
 // self-promotion, so the admin page links to them next to each draft.
@@ -164,13 +165,20 @@ export async function fillRedditDrafts({ allowAI = true } = {}) {
     return { added: `seed-${seed}` };
   }
 
-  const waiting = await RedditDraft.countDocuments({ status: "draft" });
-  if (waiting >= 5) return { added: null, reason: "5 drafts already waiting" };
+  // Only drafts the admin can post now count toward the five; ones held back for a subreddit they can't post in
+  // yet don't stop new ones.
+  const { account, requirements } = await loadRedditAccount();
+  const canPost = (subreddit: string) => eligibility(subreddit, account, requirements).postable;
+  const waitingSubs = (await RedditDraft.find({ status: "draft" }).select("subreddit").lean()) as unknown as { subreddit: string }[];
+  if (waitingSubs.filter((d) => canPost(d.subreddit)).length >= 5) return { added: null, reason: "5 drafts already waiting" };
   const latest = (await RedditDraft.findOne({ ref: "ai" }).sort({ createdAt: -1 }).select("createdAt").lean()) as { createdAt?: Date } | null;
   if (latest?.createdAt && Date.now() - new Date(latest.createdAt).getTime() < 50 * 60 * 1000) return { added: null, reason: "one an hour" };
   if (!allowAI) return { added: null, reason: "AI off" };
 
-  const draft = await writeDraft();
+  // Write only for subreddits the admin can post in now.
+  const open = SUBREDDITS.filter((s) => canPost(s.name));
+  if (!open.length) return { added: null, reason: "no subreddit you can post in yet" };
+  const draft = await writeDraft(open);
   if (!draft) return { added: null, reason: "AI gave no usable draft" };
   await RedditDraft.create({ ...draft, ref: "ai", textVersion: TEXT_VERSION });
   return { added: "ai", subreddit: draft.subreddit };
@@ -198,10 +206,19 @@ function cleanBody(body: string) {
   return `${plainText(body.slice(0, at))}\n\n${tail}`;
 }
 
-async function writeDraft(): Promise<RedditDraftInput | null> {
+// The admin's typed-in Reddit stats and every known subreddit requirement (saved ones plus the built-in ones).
+export async function loadRedditAccount() {
+  await connectDB();
+  const doc = (await RedditAccount.findOne({ key: "main" }).lean()) as IRedditAccount | null;
+  const account: AccountStats = { commentKarma: doc?.commentKarma, accountCreatedAt: doc?.accountCreatedAt, statsUpdatedAt: doc?.statsUpdatedAt };
+  const saved = (doc?.requirements ?? []).map(({ subreddit, minCommentKarma, minAccountDays, askModsFirst, postedOk, note }) => ({ subreddit, minCommentKarma, minAccountDays, askModsFirst, postedOk, note }));
+  return { account, saved, requirements: mergeRequirements(saved) };
+}
+
+async function writeDraft(open: typeof SUBREDDITS): Promise<RedditDraftInput | null> {
   // Spread drafts across subreddits: pick the one used least recently.
   const recent = (await RedditDraft.find().sort({ createdAt: -1 }).limit(30).select("subreddit title").lean()) as unknown as { subreddit: string; title: string }[];
-  const sub = [...SUBREDDITS].sort((a, b) => lastUse(a.name) - lastUse(b.name))[0];
+  const sub = [...open].sort((a, b) => lastUse(a.name) - lastUse(b.name))[0];
   function lastUse(name: string) {
     const i = recent.findIndex((r) => r.subreddit === name);
     return i === -1 ? -1 : recent.length - i;
@@ -216,7 +233,7 @@ async function writeDraft(): Promise<RedditDraftInput | null> {
           content: `You write genuinely useful Reddit text posts for r/${sub.name} (${sub.audience}).
 The post must stand on its own: a practical guide, checklist, template or breakdown someone would save, written like a helpful student or engineer talking to peers, not like an article. 1,200 to 2,200 characters.
 Plain text only, with plain punctuation only: periods, commas, apostrophes, double quotes, question marks and hyphens. No colons, semicolons, brackets, slashes, asterisks, backticks, # headings, tables or em dashes. Short paragraphs, and at most two simple lists with lines starting "- ".
-Write naturally: vary sentence length, use contractions, no bold labels, and none of these phrases: "let's dive", "game-changer", "in conclusion", "whether you're", "navigating", "landscape", "crucial", "key takeaways".
+Write naturally: vary sentence length, use contractions, no bold labels, and none of these phrases: "let's dive", "dive into", "game-changer", "in conclusion", "whether you're", "navigating", "landscape", "crucial", "key takeaways", "daunting", "journey", "embark", "practical steps", "it's important to", "ever-evolving", "here are some", "first step". Start with a specific point, not a general opener about how hard something is.
 Never invent personal experiences, statistics, company processes or numbers. No marketing language, no emoji, no hashtags, no clickbait.
 Do not mention Reblet in the body; a disclosure line with one link is added after it automatically.
 Pick the most relevant guide for the link from this list (give its path):

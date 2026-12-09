@@ -4,7 +4,8 @@ import { isValidObjectId } from "mongoose";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { RedditDraft } from "@/models/RedditDraft";
-import { TEXT_VERSION, fillRedditDrafts, refreshWaitingDrafts } from "@/lib/reddit-drafts";
+import { TEXT_VERSION, fillRedditDrafts, loadRedditAccount, refreshWaitingDrafts } from "@/lib/reddit-drafts";
+import { RedditAccount } from "@/models/RedditAccount";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -21,11 +22,12 @@ export async function GET(req: NextRequest) {
   const waiting = await RedditDraft.countDocuments({ status: "draft" });
   if (req.nextUrl.searchParams.get("count")) return NextResponse.json({ waiting });
   await refreshWaitingDrafts();
-  const [drafts, posted] = await Promise.all([
+  const [drafts, posted, reddit] = await Promise.all([
     RedditDraft.find({ status: "draft" }).sort({ createdAt: -1 }).lean(),
     RedditDraft.find({ status: "posted" }).sort({ postedAt: -1 }).limit(20).lean(),
+    loadRedditAccount(),
   ]);
-  return NextResponse.json({ waiting, drafts, posted });
+  return NextResponse.json({ waiting, drafts, posted, ...reddit });
 }
 
 // Write a new draft now, without waiting for the hourly run.
@@ -61,7 +63,18 @@ export async function PATCH(req: NextRequest) {
     set.textVersion = TEXT_VERSION;
   }
   await connectDB();
-  const draft = await RedditDraft.findByIdAndUpdate(body.id, { $set: set }, { new: true }).lean();
+  const draft = (await RedditDraft.findByIdAndUpdate(body.id, { $set: set }, { new: true }).lean()) as { subreddit: string } | null;
   if (!draft) return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+  // A post went through, so the account is eligible there: remember it when nothing else is known.
+  if (body.status === "posted") {
+    const { saved, requirements } = await loadRedditAccount();
+    if (!requirements.some((r) => r.subreddit.toLowerCase() === draft.subreddit.toLowerCase())) {
+      await RedditAccount.updateOne(
+        { key: "main" },
+        { $set: { requirements: [...saved, { subreddit: draft.subreddit, postedOk: true, updatedAt: new Date() }] } },
+        { upsert: true }
+      );
+    }
+  }
   return NextResponse.json({ draft });
 }
