@@ -155,7 +155,8 @@ const FACTS = `Reblet (reblet.com) is a free platform for students and new grads
 
 // Adds the next hand-written draft not added yet; once they're all in, the AI writes a new draft every hour while
 // fewer than five are waiting, so they don't pile up when nobody is reviewing. Called from the hourly cron.
-export async function fillRedditDrafts({ allowAI = true } = {}) {
+// manual: the admin tapped "Write one now", so the one-an-hour gap and the five-waiting limit don't apply.
+export async function fillRedditDrafts({ allowAI = true, manual = false } = {}) {
   await connectDB();
   await refreshWaitingDrafts();
   const refs = new Set<string>(await RedditDraft.distinct("ref"));
@@ -170,9 +171,11 @@ export async function fillRedditDrafts({ allowAI = true } = {}) {
   const { account, requirements } = await loadRedditAccount();
   const canPost = (subreddit: string) => eligibility(subreddit, account, requirements).postable;
   const waitingSubs = (await RedditDraft.find({ status: "draft" }).select("subreddit").lean()) as unknown as { subreddit: string }[];
-  if (waitingSubs.filter((d) => canPost(d.subreddit)).length >= 5) return { added: null, reason: "5 drafts already waiting" };
-  const latest = (await RedditDraft.findOne({ ref: "ai" }).sort({ createdAt: -1 }).select("createdAt").lean()) as { createdAt?: Date } | null;
-  if (latest?.createdAt && Date.now() - new Date(latest.createdAt).getTime() < 50 * 60 * 1000) return { added: null, reason: "one an hour" };
+  if (!manual) {
+    if (waitingSubs.filter((d) => canPost(d.subreddit)).length >= 5) return { added: null, reason: "5 drafts already waiting" };
+    const latest = (await RedditDraft.findOne({ ref: "ai" }).sort({ createdAt: -1 }).select("createdAt").lean()) as { createdAt?: Date } | null;
+    if (latest?.createdAt && Date.now() - new Date(latest.createdAt).getTime() < 50 * 60 * 1000) return { added: null, reason: "one an hour" };
+  }
   if (!allowAI) return { added: null, reason: "AI off" };
 
   // Write only for subreddits the admin can post in now.

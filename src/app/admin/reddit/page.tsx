@@ -387,7 +387,7 @@ export default function RedditDraftsPage() {
     const res = await fetch("/api/admin/reddit-drafts", { method: "POST" });
     const d = await res.json().catch(() => ({}));
     setWriting(false);
-    setNote(d.error || (d.added ? "New draft added." : d.reason ? `No new draft: ${d.reason}.` : ""));
+    setNote(d.error || (d.added ? "New draft added." : d.reason ? `No new draft, ${d.reason}.` : ""));
     load();
   }
 
@@ -421,7 +421,7 @@ export default function RedditDraftsPage() {
             </div>
           </div>
           <button type="button" disabled={writing} onClick={writeNow} className={`${button} bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200`}>
-            {writing ? "Writing…" : "Write one now"}
+            {writing ? "Writing, up to a minute…" : "Write one now"}
           </button>
         </header>
 

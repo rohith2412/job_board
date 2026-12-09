@@ -9,6 +9,9 @@ import { RedditAccount } from "@/models/RedditAccount";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
+// Writing a draft with the AI can take up to a minute.
+export const maxDuration = 120;
+
 async function isAdmin() {
   const session = await getServerSession(authOptions);
   return session?.user?.email === ADMIN_EMAIL;
@@ -30,11 +33,11 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ waiting, drafts, posted, ...reddit });
 }
 
-// Write a new draft now, without waiting for the hourly run.
+// Write a new draft now, without waiting for the hourly run or its limits.
 export async function POST() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    return NextResponse.json(await fillRedditDrafts());
+    return NextResponse.json(await fillRedditDrafts({ manual: true }));
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Couldn't write a draft" }, { status: 500 });
   }
