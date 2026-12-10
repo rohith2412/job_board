@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { interFonts, logo } from "@/lib/og-assets";
 
 // The link preview for a feed post that has no photo or video (X, LinkedIn, WhatsApp, iMessage): the post's own
-// words on a card, with who wrote it, so a shared link shows what the post says instead of a bare URL.
+// words on a card, with who wrote it, so a shared link shows what the post says instead of a bare URL. TeamPill
 
 const BG = "#000000";
 const WHITE = "#f4f7f5";
@@ -37,13 +37,27 @@ async function avatarPng(url: string | null | undefined) {
     const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
     const png = await sharp(Buffer.from(await res.arrayBuffer()), { limitInputPixels: 50_000_000 })
-      .resize(208, 208, { fit: "cover" })
+      .resize(288, 288, { fit: "cover" })
       .png()
       .toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;
   } catch {
     return null;
   }
+}
+
+// The author's name, beside their photo at the top of the card.
+function AuthorName({ name }: { name: string }) {
+  return <span style={{ fontSize: 54, fontWeight: 700, letterSpacing: "-0.02em" }}>{name}</span>;
+}
+
+// The grey pill beside the name on posts from Team accounts (run by Reblet), matching AuthorBadge on the site.
+function TeamPill() {
+  return (
+    <span style={{ fontSize: 26, fontWeight: 600, color: MUTED, background: "rgba(255,255,255,0.08)", borderRadius: 999, padding: "6px 16px" }}>
+      Team
+    </span>
+  );
 }
 
 // The post's photo (or video thumbnail) as a JPEG data URL fitted inside box (in card pixels, drawn at 2x for
@@ -69,10 +83,10 @@ async function photoJpeg(url: string | null | undefined, box: { width: number; h
 export async function postCardImage(post: { text: string; author: { name: string; image?: string | null; team?: boolean } }, photoUrl?: string | null) {
   const words = cardText(post.text);
   // With words, the photo sits on the right and may run lower: X's title strip only covers the bottom left.
-  const box = words ? { width: 460, height: 410 } : { width: 1056, height: 348 };
+  const box = words ? { width: 460, height: 370 } : { width: 1056, height: 308 };
   const [src, fonts, avatar, photo] = await Promise.all([logo(), interFonts(), avatarPng(post.author.image), photoJpeg(photoUrl, box)]);
   const text = words || (photo ? "" : `A post by ${post.author.name}`);
-  const short = photo ? (text.length > 140 ? 30 : text.length > 70 ? 36 : 44) : text.length > 200 ? 34 : text.length > 110 ? 42 : 54;
+  const short = photo ? (text.length > 140 ? 32 : text.length > 70 ? 38 : 48) : text.length > 200 ? 34 : text.length > 110 ? 44 : 60;
   const shown = photo && text.length > 200 ? `${text.slice(0, 199).replace(/\s+\S*$/, "")}…` : text;
   const initial = (post.author.name.trim()[0] ?? "R").toUpperCase();
   return new ImageResponse(
@@ -95,19 +109,19 @@ export async function postCardImage(post: { text: string; author: { name: string
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           {avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatar} width={104} height={104} style={{ borderRadius: 999 }} alt="" />
+            <img src={avatar} width={144} height={144} style={{ borderRadius: 999 }} alt="" />
           ) : (
           <div
             style={{
-              width: 104,
-              height: 104,
+              width: 144,
+              height: 144,
               borderRadius: 999,
               background: "rgba(74,222,128,0.18)",
               color: GREEN,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 48,
+              fontSize: 64,
               fontWeight: 900,
             }}
           >
@@ -115,19 +129,19 @@ export async function postCardImage(post: { text: string; author: { name: string
           </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontSize: 38, fontWeight: 600 }}>{post.author.name}</span>
-            {post.author.team && (
-              <span style={{ fontSize: 18, fontWeight: 600, color: MUTED, background: "rgba(255,255,255,0.08)", borderRadius: 999, padding: "4px 12px" }}>
-                Team
-              </span>
-            )}
+            <AuthorName name={post.author.name} />
+            
+            {post.author.team }
+
+
+            
           </div>
         </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} width={40} height={40} style={{ borderRadius: 10 }} alt="" />
-            <span style={{ fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em" }}>Reblet</span>
+            {/* eslint-disable-next-line @next/next/no-img-element  */}
+            <img src={src} width={56} height={56} style={{ borderRadius: 14 }} alt="" />
+            <span style={{ fontSize: 38, fontWeight: 900, letterSpacing: "-0.02em" }}>Reblet</span>
           </div>
         </div>
 

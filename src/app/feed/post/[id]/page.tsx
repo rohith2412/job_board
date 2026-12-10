@@ -33,7 +33,9 @@ export async function generateMetadata({ params }: PageProps<"/feed/post/[id]">)
       section: topicOf(post.topic)?.label,
       ...(images.length ? { images } : {}),
     },
-    twitter: { card: images.length ? "summary_large_image" : "summary", title: postHeadline(post), description, ...(images.length ? { images: images.map((i) => i.url) } : {}) },
+    // X lays the title over the bottom of the card, and the card already shows the post's words, so X gets a short
+    // tag instead of the first line again. LinkedIn and search engines still read the full og/page title.
+    twitter: { card: "summary_large_image", title: "Reblet", description, images: images.map((i) => i.url) },
   };
 }
 

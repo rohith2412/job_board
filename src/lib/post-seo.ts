@@ -130,7 +130,7 @@ export function postStructuredData(post: PublicPost, comments: PublicComment[]) 
 }
 
 // The pictures a link preview should show: the post's photos, or its YouTube video's thumbnail.
-const CARD_DESIGN = 6;
+const CARD_DESIGN = 8;
 
 // Every post shares with the same black card (see post-card-image), with its photo or video thumbnail inside, so
 // links look alike on X whatever the post holds.
