@@ -4,7 +4,6 @@ import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/feed/Avatar";
-import { TOPICS } from "@/lib/topics";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 const TEXT_MAX = 2000;
@@ -96,7 +95,6 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
   const [bio, setBio] = useState(account.bio);
   const [savingProfile, setSavingProfile] = useState(false);
   const [text, setText] = useState("");
-  const [topic, setTopic] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const [posting, setPosting] = useState(false);
   const [posted, setPosted] = useState<string | null>(null);
@@ -128,7 +126,6 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
     const form = new FormData();
     form.append("accountId", account.id);
     form.append("text", text);
-    if (topic) form.append("topic", topic);
     photos.forEach((p) => form.append("photos", p));
     const res = await fetch("/api/admin/team/post", { method: "POST", body: form });
     const data = await res.json().catch(() => ({}));
@@ -136,7 +133,6 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
     if (!res.ok) return setError(data.error || "Couldn't post");
     setPosted(data.id);
     setText("");
-    setTopic("");
     setPhotos([]);
     // Reload the list so the post count goes up.
     onSaved([]);
@@ -179,18 +175,6 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
             aria-label="Post text"
             className={`${field} mt-2 resize-none`}
           />
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {TOPICS.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setTopic((cur) => (cur === t.value ? "" : t.value))}
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-opacity cursor-pointer ${t.className} ${topic && topic !== t.value ? "opacity-40" : ""} ${topic === t.value ? "ring-2 ring-gray-900 dark:ring-white" : ""}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
           <input
             ref={files}
             type="file"

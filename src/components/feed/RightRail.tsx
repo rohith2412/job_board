@@ -26,7 +26,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 // The last copy loaded in this visit, shown at once when the column mounts again while a fresh one loads.
 let lastSidebar: Sidebar | null = null;
 
-// People to follow, new roles from the job board, guides from the blog, and topics.
+// People to follow, new roles from the job board and guides from the blog.
 export default function RightRail({ guides }: { guides?: React.ReactNode }) {
   const router = useRouter();
   const [data, setData] = useState<Sidebar | null>(() => lastSidebar);
@@ -121,23 +121,6 @@ export default function RightRail({ guides }: { guides?: React.ReactNode }) {
 
       {/* Rendered on the server by the feed layout, so it shows before the rest of the column loads. */}
       {guides}
-
-      {data && data.topics.length > 0 && (
-        <Card title="Topics">
-          <ul className="pb-2">
-            {data.topics.map((t) => (
-              <li key={t.href}>
-                <Link href={t.href} className="flex items-baseline justify-between gap-3 px-4 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
-                  <span className="truncate font-semibold">{t.label}</span>
-                  <span className="shrink-0 text-xs text-gray-500 dark:text-zinc-400">
-                    {t.posts} {t.posts === 1 ? "post" : "posts"}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       <p className="px-2 text-xs text-gray-400 dark:text-zinc-500">
         <Link href="/about" className="hover:underline">About</Link> · <Link href="/privacy" className="hover:underline">Privacy</Link> ·{" "}

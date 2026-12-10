@@ -13,7 +13,6 @@ import YouTubeEmbed from "./YouTubeEmbed";
 import { firstYouTubeVideo, withoutVideoLink } from "@/lib/youtube";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
-import { topicOf } from "@/lib/topics";
 import { trackImpression } from "./track";
 
 type Props = {
@@ -39,7 +38,6 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   const [draft, setDraft] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState("");
-  const topic = topicOf(post.topic);
   const postUrl = `/feed/post/${post.id}`;
   const video = firstYouTubeVideo(text);
   // The video's link is hidden from the text; the player under it stands for the link.
@@ -189,18 +187,6 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
               <span title={`Edited ${new Date(editedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}>
                 (edited)
               </span>
-            )}
-            {topic && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Link
-                  href={`/feed/topic/${topic.value}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="rounded-full bg-gray-100 px-2 py-px text-[12px] font-semibold text-gray-700 transition-colors hover:bg-gray-200 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
-                >
-                  {topic.label}
-                </Link>
-              </>
             )}
           </div>
         </div>
