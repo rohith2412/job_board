@@ -13,34 +13,116 @@ const PHOTOS_MAX = 4;
 type Account = { id: string; number: number; name: string; image: string; bio: string; location: string; link: string; posts: number; lastPostAt: string | null };
 
 const button =
-  "inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50";
+  "inline-flex h-10 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default disabled:opacity-40";
 const dark = `${button} bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200`;
-const outline = `${button} border border-gray-200 text-gray-800 hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-white/5`;
-const input =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-gray-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
-const card = "rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5";
+const field =
+  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500";
 
-async function send(url: string, method: string, body: unknown) {
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function patchAccount(body: Record<string, unknown>) {
+  const res = await fetch("/api/admin/team", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Couldn't save");
-  return data as { accounts: Account[] };
+  return data.accounts as Account[];
 }
 
-// Post to the feed as one of the Team accounts, with an optional topic and photos.
-function Composer({ accounts, selected, onSelect }: { accounts: Account[]; selected: string; onSelect: (id: string) => void }) {
+// Uploads a picked photo and makes it the account's profile picture.
+async function uploadPhoto(id: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("folder", "avatars");
+  const res = await fetch("/api/upload", { method: "POST", body });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Upload failed");
+  return patchAccount({ id, image: data.url });
+}
+
+const CameraIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+    <circle cx="12" cy="13" r="4" />
+  </svg>
+);
+
+// A profile photo that opens the file picker when tapped and saves the new photo right away.
+function PhotoPicker({ account, size, onSaved, onError }: { account: Account; size: number; onSaved: (a: Account[]) => void; onError: (m: string) => void }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          file.current?.click();
+        }}
+        aria-label={`Change ${account.name}'s photo`}
+        className="group relative shrink-0 rounded-full cursor-pointer"
+      >
+        <Avatar name={account.name} image={account.image} size={size} />
+        <span
+          className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white transition-opacity ${
+            busy ? "opacity-100" : account.image ? "opacity-0 group-hover:opacity-100" : "opacity-100 bg-black/30"
+          }`}
+        >
+          {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <CameraIcon />}
+        </span>
+      </button>
+      <input
+        ref={file}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        onClick={(e) => e.stopPropagation()}
+        onChange={async (e) => {
+          const picked = e.target.files?.[0];
+          e.target.value = "";
+          if (!picked) return;
+          setBusy(true);
+          try {
+            onSaved(await uploadPhoto(account.id, picked));
+          } catch (err) {
+            onError(err instanceof Error ? err.message : "Upload failed");
+          }
+          setBusy(false);
+        }}
+      />
+    </>
+  );
+}
+
+// The window for one account: its profile at the top, then a box to post as it.
+function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose: () => void; onSaved: (a: Account[]) => void }) {
+  const [name, setName] = useState(account.name);
+  const [bio, setBio] = useState(account.bio);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [text, setText] = useState("");
   const [topic, setTopic] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [posted, setPosted] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [posted, setPosted] = useState<{ id: string; name: string } | null>(null);
   const files = useRef<HTMLInputElement>(null);
-  const account = accounts.find((a) => a.id === selected);
+  const profileChanged = name.trim() !== account.name || bio.trim() !== account.bio;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function saveProfile() {
+    setSavingProfile(true);
+    setError("");
+    try {
+      onSaved(await patchAccount({ id: account.id, name, bio }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save");
+    }
+    setSavingProfile(false);
+  }
 
   async function post() {
-    if (!account) return;
-    setBusy(true);
+    setPosting(true);
     setError("");
     setPosted(null);
     const form = new FormData();
@@ -50,171 +132,102 @@ function Composer({ accounts, selected, onSelect }: { accounts: Account[]; selec
     photos.forEach((p) => form.append("photos", p));
     const res = await fetch("/api/admin/team/post", { method: "POST", body: form });
     const data = await res.json().catch(() => ({}));
-    setBusy(false);
+    setPosting(false);
     if (!res.ok) return setError(data.error || "Couldn't post");
-    setPosted({ id: data.id, name: account.name });
+    setPosted(data.id);
     setText("");
     setTopic("");
     setPhotos([]);
+    // Reload the list so the post count goes up.
+    onSaved([]);
   }
 
   return (
-    <section id="composer" className={card}>
-      <h2 className="text-sm font-bold text-gray-900 dark:text-zinc-100">Post as a Team account</h2>
-      <div className="mt-3 flex items-center gap-3">
-        {account && <Avatar name={account.name} image={account.image} size={40} />}
-        <select value={selected} onChange={(e) => onSelect(e.target.value)} className={`${input} w-auto min-w-0 flex-1`} aria-label="Account to post as">
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value.slice(0, TEXT_MAX))}
-        rows={5}
-        placeholder="What should this account post?"
-        className={`${input} mt-3`}
-        aria-label="Post text"
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select value={topic} onChange={(e) => setTopic(e.target.value)} className={`${input} w-auto`} aria-label="Topic">
-          <option value="">Topic: pick automatically</option>
-          {TOPICS.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        <input
-          ref={files}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
-          multiple
-          hidden
-          onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, PHOTOS_MAX))}
-        />
-        <button type="button" onClick={() => files.current?.click()} className={outline}>
-          {photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""}` : "Add photos"}
-        </button>
-        {photos.length > 0 && (
-          <button type="button" onClick={() => setPhotos([])} className="text-xs text-gray-500 hover:text-red-600 dark:text-zinc-400 cursor-pointer">
-            Remove photos
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={account.name}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-zinc-900 sm:max-w-lg sm:rounded-3xl"
+      >
+        <div className="flex items-start gap-4">
+          <PhotoPicker account={account} size={72} onSaved={onSaved} onError={setError} />
+          <div className="min-w-0 flex-1 space-y-2">
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="Name" aria-label="Name" className={`${field} font-semibold`} />
+            <input value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} placeholder="Bio (optional)" aria-label="Bio" className={field} />
+            {profileChanged && (
+              <button type="button" disabled={savingProfile || !name.trim()} onClick={saveProfile} className={`${dark} h-9`}>
+                {savingProfile ? "Saving…" : "Save"}
+              </button>
+            )}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
           </button>
-        )}
-        <span className="ml-auto text-xs text-gray-400 dark:text-zinc-500">
-          {text.length}/{TEXT_MAX}
-        </span>
-        <button type="button" disabled={busy || !account || (!text.trim() && !photos.length)} onClick={post} className={dark}>
-          {busy ? "Posting…" : "Post"}
-        </button>
-      </div>
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {posted && (
-        <p className="mt-2 text-sm text-green-700 dark:text-green-400">
-          Posted as {posted.name}.{" "}
-          <Link href={`/feed/post/${posted.id}`} target="_blank" className="font-semibold underline">
-            View it
-          </Link>
-        </p>
-      )}
-    </section>
-  );
-}
+        </div>
 
-// One Team account's profile: photo, name, bio, location and link.
-function AccountCard({ account, onSaved, onPostAs }: { account: Account; onSaved: (accounts: Account[]) => void; onPostAs: () => void }) {
-  const [form, setForm] = useState({ name: account.name, image: account.image, bio: account.bio, location: account.location, link: account.link });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const changed = (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k] !== account[k]);
-
-  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0];
-    e.target.value = "";
-    if (!picked) return;
-    setBusy(true);
-    setError("");
-    const body = new FormData();
-    body.append("file", picked);
-    body.append("folder", "avatars");
-    const res = await fetch("/api/upload", { method: "POST", body });
-    const data = await res.json().catch(() => ({}));
-    setBusy(false);
-    if (!res.ok) return setError(data.error || "Upload failed");
-    setForm((f) => ({ ...f, image: data.url }));
-  }
-
-  async function save() {
-    setBusy(true);
-    setError("");
-    try {
-      onSaved((await send("/api/admin/team", "PATCH", { id: account.id, ...form })).accounts);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 1500);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save");
-    }
-    setBusy(false);
-  }
-
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
-
-  return (
-    <article className={card}>
-      <div className="flex items-start gap-4">
-        <div className="flex shrink-0 flex-col items-center gap-1.5">
-          <Avatar name={form.name} image={form.image} size={56} />
-          <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={upload} />
-          <button type="button" disabled={busy} onClick={() => file.current?.click()} className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer">
-            {form.image ? "Change" : "Add photo"}
-          </button>
-          {form.image && (
-            <button type="button" onClick={() => setForm((f) => ({ ...f, image: "" }))} className="text-xs text-gray-500 hover:text-red-600 dark:text-zinc-400 cursor-pointer">
-              Remove
+        <div className="mt-5 border-t border-gray-100 pt-5 dark:border-zinc-800">
+          <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Post as {account.name}</p>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value.slice(0, TEXT_MAX))}
+            rows={5}
+            placeholder="Write a post…"
+            aria-label="Post text"
+            className={`${field} mt-2 resize-none`}
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {TOPICS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => setTopic((cur) => (cur === t.value ? "" : t.value))}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-opacity cursor-pointer ${t.className} ${topic && topic !== t.value ? "opacity-40" : ""} ${topic === t.value ? "ring-2 ring-gray-900 dark:ring-white" : ""}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <input
+            ref={files}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
+            multiple
+            hidden
+            onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, PHOTOS_MAX))}
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <button type="button" onClick={() => (photos.length ? setPhotos([]) : files.current?.click())} className="text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100 cursor-pointer">
+              {photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""} · remove` : "+ Photos"}
             </button>
+            <span className="ml-auto text-xs text-gray-400 dark:text-zinc-500">{text.length ? `${text.length}/${TEXT_MAX}` : ""}</span>
+            <button type="button" disabled={posting || (!text.trim() && !photos.length)} onClick={post} className={dark}>
+              {posting ? "Posting…" : "Post"}
+            </button>
+          </div>
+          {posted && (
+            <p className="mt-3 text-sm text-green-700 dark:text-green-400">
+              Posted.{" "}
+              <Link href={`/feed/post/${posted}`} target="_blank" className="font-semibold underline">
+                View it
+              </Link>
+            </p>
           )}
-        </div>
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-center gap-2">
-            <input value={form.name} onChange={set("name")} maxLength={100} className={`${input} font-semibold`} aria-label="Name" />
-            <span className="shrink-0 rounded-full bg-gray-100 px-1.5 py-px text-[10px] font-semibold text-gray-600 dark:bg-white/10 dark:text-zinc-300">Team</span>
-          </div>
-          <input value={form.bio} onChange={set("bio")} maxLength={160} placeholder="Bio" className={input} aria-label="Bio" />
-          <div className="flex gap-2">
-            <input value={form.location} onChange={set("location")} maxLength={60} placeholder="Location" className={input} aria-label="Location" />
-            <input value={form.link} onChange={set("link")} maxLength={200} placeholder="Link" className={input} aria-label="Link" />
-          </div>
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button type="button" disabled={busy || !changed} onClick={save} className={dark}>
-              {saved ? "Saved" : "Save"}
-            </button>
-            <button type="button" onClick={onPostAs} className={outline}>
-              Post as
-            </button>
-            <Link href={`/feed/u/${account.id}`} target="_blank" className="text-sm text-gray-500 hover:underline dark:text-zinc-400">
-              Profile
-            </Link>
-            <span className="ml-auto text-xs text-gray-400 dark:text-zinc-500">
-              {account.posts} post{account.posts === 1 ? "" : "s"}
-            </span>
-          </div>
+          {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
         </div>
       </div>
-    </article>
+    </div>
   );
 }
 
-// Accounts the admin runs: edit their profiles and post to the feed as them. Their posts show a small "Team" label.
+// The admin's Team accounts as a grid of profiles. Tap a photo to change it, tap a profile to edit it and post as it.
 export default function TeamPage() {
   const { data: session, status } = useSession();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [selected, setSelected] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isAdmin = session?.user?.email === ADMIN_EMAIL;
@@ -230,17 +243,17 @@ export default function TeamPage() {
     if (isAdmin) load();
   }, [isAdmin, load]);
 
-  const current = accounts?.some((a) => a.id === selected) ? selected : (accounts?.[0]?.id ?? "");
+  // A save returns the whole updated list; an empty one (after posting) means "reload the counts".
+  const saved = useCallback((list: Account[]) => (list.length ? setAccounts(list) : load()), [load]);
 
   async function create(count: number) {
     setBusy(true);
     setError("");
-    try {
-      setAccounts((await send("/api/admin/team", "POST", { count })).accounts);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't create accounts");
-    }
+    const res = await fetch("/api/admin/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ count }) });
+    const data = await res.json().catch(() => ({}));
     setBusy(false);
+    if (!res.ok) return setError(data.error || "Couldn't create accounts");
+    setAccounts(data.accounts);
   }
 
   if (status === "loading") return <main className="min-h-screen bg-gray-50 dark:bg-[#0f1113]" />;
@@ -252,62 +265,71 @@ export default function TeamPage() {
     );
   }
 
+  const current = accounts?.find((a) => a.id === open);
+
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-[#0f1113]">
-      <div className="mx-auto max-w-3xl">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 py-4 dark:border-zinc-800 dark:bg-zinc-900 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin"
-              aria-label="Back to admin"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-zinc-100"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M19 12H5" />
-                <path d="M12 19l-7-7 7-7" />
-              </svg>
-            </Link>
-            <div>
-              <h1 className="text-lg font-bold leading-tight text-gray-900 dark:text-zinc-100">Team accounts</h1>
-              <p className="text-xs text-gray-500 dark:text-zinc-400">Edit their profiles and post as them. Their posts show a small Team label.</p>
-            </div>
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin"
+            aria-label="Back to admin"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-zinc-100"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M19 12H5" />
+              <path d="M12 19l-7-7 7-7" />
+            </svg>
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold text-gray-900 dark:text-zinc-100">Team accounts</h1>
+            <p className="text-sm text-gray-500 dark:text-zinc-400">Tap a photo to change it. Tap a profile to edit it or post as it.</p>
           </div>
-          {accounts && accounts.length > 0 && (
-            <button type="button" disabled={busy} onClick={() => create(1)} className={outline}>
-              Add an account
+          {accounts && accounts.length > 0 && accounts.length < 50 && (
+            <button type="button" disabled={busy} onClick={() => create(1)} className="text-sm font-semibold text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100 cursor-pointer">
+              + Add
             </button>
           )}
-        </header>
-
-        <div className="space-y-4 px-4 py-5 sm:px-6">
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          {!accounts ? (
-            <div className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
-          ) : accounts.length === 0 ? (
-            <div className={`${card} text-center`}>
-              <p className="text-sm text-gray-600 dark:text-zinc-300">No Team accounts yet. They start as &quot;Team member 1&quot; and so on, with no photo, for you to fill in.</p>
-              <button type="button" disabled={busy} onClick={() => create(20)} className={`${dark} mt-4`}>
-                {busy ? "Creating…" : "Create 20 Team accounts"}
-              </button>
-            </div>
-          ) : (
-            <>
-              <Composer accounts={accounts} selected={current} onSelect={setSelected} />
-              {accounts.map((a) => (
-                <AccountCard
-                  key={`${a.id}-${a.name}-${a.image}`}
-                  account={a}
-                  onSaved={setAccounts}
-                  onPostAs={() => {
-                    setSelected(a.id);
-                    document.getElementById("composer")?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                />
-              ))}
-            </>
-          )}
         </div>
+
+        {error && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+        {!accounts ? (
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+            {Array.from({ length: 10 }, (_, i) => (
+              <div key={i} className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
+            ))}
+          </div>
+        ) : accounts.length === 0 ? (
+          <div className="mt-10 text-center">
+            <p className="text-sm text-gray-600 dark:text-zinc-300">No Team accounts yet.</p>
+            <button type="button" disabled={busy} onClick={() => create(20)} className={`${dark} mt-4`}>
+              {busy ? "Creating…" : "Create 20 accounts"}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+            {accounts.map((a) => (
+              <div
+                key={a.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setOpen(a.id)}
+                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen(a.id)}
+                className="flex cursor-pointer flex-col items-center rounded-2xl border border-gray-200 bg-white px-3 pt-5 pb-4 text-center transition-all hover:border-gray-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+              >
+                <PhotoPicker account={a} size={72} onSaved={saved} onError={setError} />
+                <p className="mt-3 w-full truncate text-sm font-semibold text-gray-900 dark:text-zinc-100">{a.name}</p>
+                <p className="mt-0.5 text-xs text-gray-400 dark:text-zinc-500">
+                  {a.posts} post{a.posts === 1 ? "" : "s"}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {current && <AccountSheet key={current.id} account={current} onClose={() => setOpen(null)} onSaved={saved} />}
     </main>
   );
 }
