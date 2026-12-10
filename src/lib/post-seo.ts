@@ -130,7 +130,7 @@ export function postStructuredData(post: PublicPost, comments: PublicComment[]) 
 }
 
 // The pictures a link preview should show: the post's photos, or its YouTube video's thumbnail.
-const CARD_DESIGN = 2;
+const CARD_DESIGN = 3;
 
 export function postPreviewImages(post: PublicPost) {
   if (post.images.length) return post.images.slice(0, 4).map((i) => ({ url: i.url, width: i.width, height: i.height }));

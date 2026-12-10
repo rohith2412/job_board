@@ -61,13 +61,15 @@ export async function postCardImage(post: { text: string; author: { name: string
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "56px 72px 52px",
+          // X lays the post title over the bottom-left of the card, so the bottom is left empty.
+          padding: "56px 72px 110px",
           fontFamily: "Inter",
           color: WHITE,
           background: BG,
           backgroundImage: "radial-gradient(circle at 95% 0%, rgba(74,222,128,0.16), transparent 45%)",
         }}
       >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           {avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -100,17 +102,15 @@ export async function postCardImage(post: { text: string; author: { name: string
           </div>
         </div>
 
-        <div style={{ display: "flex", flex: 1, alignItems: "center", padding: "28px 0" }}>
-          <span style={{ fontSize: size, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.02em", whiteSpace: "pre-wrap", maxWidth: 1056 }}>{text}</span>
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "2px solid rgba(255,255,255,0.08)", paddingTop: 24 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} width={40} height={40} style={{ borderRadius: 10 }} alt="" />
             <span style={{ fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em" }}>Reblet</span>
           </div>
-          <span style={{ fontSize: 24, color: MUTED }}>reblet.com</span>
+        </div>
+
+        <div style={{ display: "flex", flex: 1, alignItems: "center", paddingTop: 28 }}>
+          <span style={{ fontSize: size, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.02em", whiteSpace: "pre-wrap", maxWidth: 1056 }}>{text}</span>
         </div>
       </div>
     ),
