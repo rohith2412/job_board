@@ -133,7 +133,11 @@ export function postStructuredData(post: PublicPost, comments: PublicComment[]) 
 export function postPreviewImages(post: PublicPost) {
   if (post.images.length) return post.images.slice(0, 4).map((i) => ({ url: i.url, width: i.width, height: i.height }));
   const video = firstYouTubeVideo(post.text);
-  return video ? [{ url: youtubeThumbnail(video.id), width: 480, height: 360 }] : [];
+  if (video) return [{ url: youtubeThumbnail(video.id), width: 480, height: 360 }];
+  // No photo or video: a card with the post's words, so a shared link still shows a picture. The edit time is in
+  // the address so an edited post gets a fresh card instead of the one X and others cached.
+  const v = new Date(post.editedAt ?? post.createdAt).getTime();
+  return [{ url: `${postUrl(post.id)}/card?v=${v}`, width: 1200, height: 630 }];
 }
 
 // Everything the post page needs, loaded once per request for both its metadata and its content.
