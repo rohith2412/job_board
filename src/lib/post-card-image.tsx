@@ -5,7 +5,7 @@ import { interFonts, logo } from "@/lib/og-assets";
 // The link preview for a feed post that has no photo or video (X, LinkedIn, WhatsApp, iMessage): the post's own
 // words on a card, with who wrote it, so a shared link shows what the post says instead of a bare URL.
 
-const BG = "#0b100e";
+const BG = "#000000";
 const WHITE = "#f4f7f5";
 const MUTED = "#8a9a92";
 const GREEN = "#4ade80";
@@ -37,7 +37,7 @@ async function avatarPng(url: string | null | undefined) {
     const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
     const png = await sharp(Buffer.from(await res.arrayBuffer()), { limitInputPixels: 50_000_000 })
-      .resize(160, 160, { fit: "cover" })
+      .resize(208, 208, { fit: "cover" })
       .png()
       .toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;
@@ -50,7 +50,7 @@ async function avatarPng(url: string | null | undefined) {
 export async function postCardImage(post: { text: string; author: { name: string; image?: string | null; team?: boolean } }) {
   const [src, fonts, avatar] = await Promise.all([logo(), interFonts(), avatarPng(post.author.image)]);
   const text = cardText(post.text) || `A post by ${post.author.name}`;
-  const size = text.length > 200 ? 36 : text.length > 110 ? 44 : 56;
+  const size = text.length > 200 ? 34 : text.length > 110 ? 42 : 54;
   const initial = (post.author.name.trim()[0] ?? "R").toUpperCase();
   return new ImageResponse(
     (
@@ -62,30 +62,29 @@ export async function postCardImage(post: { text: string; author: { name: string
           flexDirection: "column",
           justifyContent: "space-between",
           // X lays the post title over the bottom-left of the card, so the bottom is left empty.
-          padding: "56px 72px 110px",
+          padding: "48px 72px 110px",
           fontFamily: "Inter",
           color: WHITE,
           background: BG,
-          backgroundImage: "radial-gradient(circle at 95% 0%, rgba(74,222,128,0.16), transparent 45%)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           {avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatar} width={64} height={64} style={{ borderRadius: 999 }} alt="" />
+            <img src={avatar} width={104} height={104} style={{ borderRadius: 999 }} alt="" />
           ) : (
           <div
             style={{
-              width: 64,
-              height: 64,
+              width: 104,
+              height: 104,
               borderRadius: 999,
               background: "rgba(74,222,128,0.18)",
               color: GREEN,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 30,
+              fontSize: 48,
               fontWeight: 900,
             }}
           >
@@ -93,7 +92,7 @@ export async function postCardImage(post: { text: string; author: { name: string
           </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontSize: 32, fontWeight: 600 }}>{post.author.name}</span>
+            <span style={{ fontSize: 38, fontWeight: 600 }}>{post.author.name}</span>
             {post.author.team && (
               <span style={{ fontSize: 18, fontWeight: 600, color: MUTED, background: "rgba(255,255,255,0.08)", borderRadius: 999, padding: "4px 12px" }}>
                 Team
@@ -109,7 +108,7 @@ export async function postCardImage(post: { text: string; author: { name: string
           </div>
         </div>
 
-        <div style={{ display: "flex", flex: 1, alignItems: "center", paddingTop: 28 }}>
+        <div style={{ display: "flex", flex: 1, alignItems: "center", paddingTop: 20 }}>
           <span style={{ fontSize: size, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.02em", whiteSpace: "pre-wrap", maxWidth: 1056 }}>{text}</span>
         </div>
       </div>
