@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import type { PostImage } from "@/models/Post";
 
-// 1 photo: natural shape (capped); 2: side by side; 3: one tall + two stacked; 4: a 2x2 grid. Tap opens full screen.
+// Every photo shows whole, never cropped, so nobody has to open the post to see it: 1 photo at its own shape and
+// full width; 2 or more side by side in two columns, each at its own shape. Tap opens full screen.
 export default function PhotoGrid({ images }: { images: PostImage[] }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!images.length) return null;
@@ -12,18 +13,13 @@ export default function PhotoGrid({ images }: { images: PostImage[] }) {
 
   return (
     <>
-      <div
-        className={`mt-3 grid gap-0.5 overflow-hidden rounded-2xl border border-gray-200 dark:border-zinc-800 ${
-          one ? "" : "aspect-[16/10] grid-cols-2"
-        } ${images.length >= 3 ? "grid-rows-2" : ""}`}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className={`mt-3 grid items-start gap-1 ${one ? "" : "grid-cols-2"}`} onClick={(e) => e.stopPropagation()}>
         {images.map((img, i) => (
           <button
             key={img.url}
             onClick={() => setOpen(i)}
             aria-label={`Open photo ${i + 1} of ${images.length}`}
-            className={`relative block min-h-0 overflow-hidden bg-gray-100 cursor-zoom-in dark:bg-[#0f1113] ${images.length === 3 && i === 0 ? "row-span-2" : ""}`}
+            className="relative block overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 cursor-zoom-in dark:border-zinc-800 dark:bg-[#0f1113]"
           >
             <img
               src={img.url}
@@ -31,8 +27,8 @@ export default function PhotoGrid({ images }: { images: PostImage[] }) {
               width={img.width}
               height={img.height}
               loading="lazy"
-              className={one ? "max-h-[32rem] w-full object-cover" : "h-full w-full object-cover"}
-              style={one ? { aspectRatio: `${Math.max(img.width / img.height, 0.8)}` } : undefined}
+              className="block h-auto w-full"
+              style={{ aspectRatio: `${img.width} / ${img.height}` }}
             />
           </button>
         ))}
