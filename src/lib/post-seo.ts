@@ -130,17 +130,22 @@ export function postStructuredData(post: PublicPost, comments: PublicComment[]) 
 }
 
 // The pictures a link preview should show: the post's photos, or its YouTube video's thumbnail.
-const CARD_DESIGN = 4;
+const CARD_DESIGN = 5;
 
+// Every post shares with the same black card (see post-card-image), with its photo or video thumbnail inside, so
+// links look alike on X whatever the post holds.
 export function postPreviewImages(post: PublicPost) {
-  if (post.images.length) return post.images.slice(0, 4).map((i) => ({ url: i.url, width: i.width, height: i.height }));
-  const video = firstYouTubeVideo(post.text);
-  if (video) return [{ url: youtubeThumbnail(video.id), width: 480, height: 360 }];
-  // No photo or video: a card with the post's words, so a shared link still shows a picture. The edit time is in
-  // the address so an edited post gets a fresh card instead of the one X and others cached.
-  const v = new Date(post.editedAt ?? post.createdAt).getTime();
+  // The edit time is in the address so an edited post gets a fresh card instead of the one X and others cached;
   // CARD_DESIGN goes up whenever the card's look changes, for the same reason.
+  const v = new Date(post.editedAt ?? post.createdAt).getTime();
   return [{ url: `${postUrl(post.id)}/card?v=${v}-${CARD_DESIGN}`, width: 1200, height: 630 }];
+}
+
+// The picture shown inside a post's card: its first photo, else its YouTube video's thumbnail.
+export function postCardPhoto(post: PublicPost) {
+  if (post.images.length) return post.images[0].url;
+  const video = firstYouTubeVideo(post.text);
+  return video ? youtubeThumbnail(video.id) : null;
 }
 
 // Everything the post page needs, loaded once per request for both its metadata and its content.

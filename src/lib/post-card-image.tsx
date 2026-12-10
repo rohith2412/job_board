@@ -46,11 +46,34 @@ async function avatarPng(url: string | null | undefined) {
   }
 }
 
-// 1200×630, the size X shows as a large preview.
-export async function postCardImage(post: { text: string; author: { name: string; image?: string | null; team?: boolean } }) {
-  const [src, fonts, avatar] = await Promise.all([logo(), interFonts(), avatarPng(post.author.image)]);
-  const text = cardText(post.text) || `A post by ${post.author.name}`;
-  const size = text.length > 200 ? 34 : text.length > 110 ? 42 : 54;
+// The post's photo (or video thumbnail) as a JPEG data URL fitted inside box (in card pixels, drawn at 2x for
+// sharpness), never cropped. Null when it can't be fetched, and the card shows only the words.
+async function photoJpeg(url: string | null | undefined, box: { width: number; height: number }) {
+  if (!url || !/^https:\/\//.test(url)) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const { data, info } = await sharp(Buffer.from(await res.arrayBuffer()), { limitInputPixels: 50_000_000 })
+      .rotate()
+      .resize(box.width * 2, box.height * 2, { fit: "inside" })
+      .jpeg({ quality: 85 })
+      .toBuffer({ resolveWithObject: true });
+    return { src: `data:image/jpeg;base64,${data.toString("base64")}`, width: Math.round(info.width / 2), height: Math.round(info.height / 2) };
+  } catch {
+    return null;
+  }
+}
+
+// 1200×630, the size X shows as a large preview. Every shared post gets this card, so links look the same on X
+// whether the post has a photo or not: the author on top, the words, and the photo (whole) beside them.
+export async function postCardImage(post: { text: string; author: { name: string; image?: string | null; team?: boolean } }, photoUrl?: string | null) {
+  const words = cardText(post.text);
+  // With words, the photo sits on the right and may run lower: X's title strip only covers the bottom left.
+  const box = words ? { width: 460, height: 410 } : { width: 1056, height: 348 };
+  const [src, fonts, avatar, photo] = await Promise.all([logo(), interFonts(), avatarPng(post.author.image), photoJpeg(photoUrl, box)]);
+  const text = words || (photo ? "" : `A post by ${post.author.name}`);
+  const short = photo ? (text.length > 140 ? 30 : text.length > 70 ? 36 : 44) : text.length > 200 ? 34 : text.length > 110 ? 42 : 54;
+  const shown = photo && text.length > 200 ? `${text.slice(0, 199).replace(/\s+\S*$/, "")}…` : text;
   const initial = (post.author.name.trim()[0] ?? "R").toUpperCase();
   return new ImageResponse(
     (
@@ -62,7 +85,7 @@ export async function postCardImage(post: { text: string; author: { name: string
           flexDirection: "column",
           justifyContent: "space-between",
           // X lays the post title over the bottom-left of the card, so the bottom is left empty.
-          padding: "48px 72px 110px",
+          padding: photo && text ? "48px 72px 48px" : "48px 72px 110px",
           fontFamily: "Inter",
           color: WHITE,
           background: BG,
@@ -108,8 +131,29 @@ export async function postCardImage(post: { text: string; author: { name: string
           </div>
         </div>
 
-        <div style={{ display: "flex", flex: 1, alignItems: "center", paddingTop: 20 }}>
-          <span style={{ fontSize: size, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.02em", whiteSpace: "pre-wrap", maxWidth: 1056 }}>{text}</span>
+        <div style={{ display: "flex", flex: 1, alignItems: photo && !text ? "center" : "flex-start", justifyContent: photo && !text ? "center" : "space-between", gap: 44, paddingTop: 20 }}>
+          {text && (
+            <span
+              style={{
+                display: "flex",
+                alignSelf: photo ? "flex-start" : "center",
+                flex: 1,
+                fontSize: short,
+                fontWeight: 600,
+                lineHeight: 1.3,
+                letterSpacing: "-0.02em",
+                whiteSpace: "pre-wrap",
+                // Kept clear of X's title strip along the bottom left.
+                paddingBottom: photo ? 62 : 0,
+              }}
+            >
+              {shown}
+            </span>
+          )}
+          {photo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo.src} width={photo.width} height={photo.height} style={{ borderRadius: 20, border: "2px solid rgba(255,255,255,0.1)" }} alt="" />
+          )}
         </div>
       </div>
     ),
