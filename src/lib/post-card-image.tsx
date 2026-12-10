@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { interFonts, logo } from "@/lib/og-assets";
 
 // The link preview for a feed post that has no photo or video (X, LinkedIn, WhatsApp, iMessage): the post's own
@@ -28,9 +29,26 @@ function cardText(text: string) {
   return out;
 }
 
+// The author's profile photo as a round-ready PNG data URL: photos are stored as WebP, which the image renderer
+// can't read. Null when there's no photo or it can't be fetched, and the card shows the initial instead.
+async function avatarPng(url: string | null | undefined) {
+  if (!url || !/^https:\/\//.test(url)) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const png = await sharp(Buffer.from(await res.arrayBuffer()), { limitInputPixels: 50_000_000 })
+      .resize(160, 160, { fit: "cover" })
+      .png()
+      .toBuffer();
+    return `data:image/png;base64,${png.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 // 1200×630, the size X shows as a large preview.
-export async function postCardImage(post: { text: string; author: { name: string; team?: boolean } }) {
-  const [src, fonts] = await Promise.all([logo(), interFonts()]);
+export async function postCardImage(post: { text: string; author: { name: string; image?: string | null; team?: boolean } }) {
+  const [src, fonts, avatar] = await Promise.all([logo(), interFonts(), avatarPng(post.author.image)]);
   const text = cardText(post.text) || `A post by ${post.author.name}`;
   const size = text.length > 200 ? 36 : text.length > 110 ? 44 : 56;
   const initial = (post.author.name.trim()[0] ?? "R").toUpperCase();
@@ -51,6 +69,10 @@ export async function postCardImage(post: { text: string; author: { name: string
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          {avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatar} width={64} height={64} style={{ borderRadius: 999 }} alt="" />
+          ) : (
           <div
             style={{
               width: 64,
@@ -67,6 +89,7 @@ export async function postCardImage(post: { text: string; author: { name: string
           >
             {initial}
           </div>
+          )}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ fontSize: 32, fontWeight: 600 }}>{post.author.name}</span>
             {post.author.team && (
