@@ -129,7 +129,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("analytics");
   const [moreOpen, setMoreOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
-  const [bots, setBots] = useState<(User & { bot: "official" | "ai" | "demo" })[]>([]);
+  const [bots, setBots] = useState<(User & { bot: "official" | "ai" | "team" | "demo" })[]>([]);
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [ratings, setRatings] = useState<RatingItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -437,6 +437,12 @@ export default function AdminPage() {
                 LinkedIn content
               </Link>
               <Link
+                href="/admin/team"
+                className="text-xs font-medium text-gray-700 dark:text-zinc-300 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+              >
+                Team
+              </Link>
+              <Link
                 href="/admin/reddit"
                 className="inline-flex items-center text-xs font-medium text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
               >
@@ -532,10 +538,10 @@ export default function AdminPage() {
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        b.bot === "ai" ? "bg-violet-100 text-violet-800" : b.bot === "official" ? "bg-green-200 dark:bg-green-500/25 text-green-900 dark:text-green-200" : "bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                        b.bot === "ai" ? "bg-violet-100 text-violet-800" : b.bot === "official" ? "bg-green-200 dark:bg-green-500/25 text-green-900 dark:text-green-200" : b.bot === "team" ? "bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-zinc-300" : "bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300"
                       }`}
                     >
-                      {b.bot === "ai" ? "AI" : b.bot === "official" ? "Official" : "Demo"}
+                      {b.bot === "ai" ? "AI" : b.bot === "official" ? "Official" : b.bot === "team" ? "Team" : "Demo"}
                     </span>
                   </div>
                 ))}
@@ -1084,6 +1090,10 @@ export default function AdminPage() {
             <Link href="/admin/content" className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-700 dark:text-zinc-300">
               <TabIcon icon="send" />
               LinkedIn content
+            </Link>
+            <Link href="/admin/team" className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-700 dark:text-zinc-300">
+              <TabIcon icon="users" />
+              Team accounts
             </Link>
             <Link href="/admin/reddit" className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-700 dark:text-zinc-300">
               <TabIcon icon="send" />

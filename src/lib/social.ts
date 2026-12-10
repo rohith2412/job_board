@@ -20,9 +20,14 @@ export const PAGE_SIZE = 15;
 
 // Accounts that aren't real people: Reblet's own, the AI accounts, and demo sample accounts.
 export const BOT_EMAIL = /@(([a-z0-9-]+\.)*reblet\.com|demo\.reblet\.invalid)$/i;
-export function botKind(email: string): "official" | "ai" | "demo" | null {
+// Accounts the admin runs from the admin panel's Team page. Their posts carry a small "Team" label.
+export const TEAM_EMAIL_DOMAIN = "team.reblet.com";
+export const isTeamEmail = (email?: string | null) => Boolean(email?.endsWith(`@${TEAM_EMAIL_DOMAIN}`));
+
+export function botKind(email: string): "official" | "ai" | "team" | "demo" | null {
   if (email === REBLET_ACCOUNT_EMAIL) return "official";
   if (email.endsWith("@ai.reblet.com")) return "ai";
+  if (isTeamEmail(email)) return "team";
   if (email.endsWith("@demo.reblet.invalid")) return "demo";
   return BOT_EMAIL.test(email) ? "official" : null;
 }
@@ -43,7 +48,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   return { id: String(user._id), name: user.name, image: resolveImage(user.image), email, isAdmin: email === ADMIN_EMAIL };
 });
 
-export type PublicUser = { id: string; name: string; image: string; bio: string; official: boolean; ai: boolean };
+export type PublicUser = { id: string; name: string; image: string; bio: string; official: boolean; ai: boolean; team: boolean };
 
 export function toPublicUser(u: { _id: Types.ObjectId | string; name?: string; image?: string; bio?: string; email?: string }): PublicUser {
   return {
@@ -53,6 +58,7 @@ export function toPublicUser(u: { _id: Types.ObjectId | string; name?: string; i
     bio: u.bio ?? "",
     official: u.email === REBLET_ACCOUNT_EMAIL,
     ai: Boolean(u.email?.endsWith("@ai.reblet.com")),
+    team: isTeamEmail(u.email),
   };
 }
 
