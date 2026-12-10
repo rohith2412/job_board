@@ -158,6 +158,10 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
     <article
       ref={card}
       onClick={linkToPost && !editing ? () => router.push(postUrl) : undefined}
+      // The card isn't a link, so Next doesn't prefetch it: start as soon as a finger or pointer lands on it, so the
+      // post page's loading skeleton (feed/post/[id]/loading.tsx) shows the moment it's tapped.
+      onPointerEnter={linkToPost ? () => router.prefetch(postUrl) : undefined}
+      onFocus={linkToPost ? () => router.prefetch(postUrl) : undefined}
       className={`transition-all duration-200 ${
         linkToPost
           ? "cursor-pointer rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-gray-300 hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)] dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]"
