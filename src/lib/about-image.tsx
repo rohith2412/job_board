@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { interFonts, logo } from "@/lib/og-assets";
 
-// The picture for a short "about Reblet" post: the headline, big, on the same dark card as the user count, with
+// The picture for a short "about Reblet" post: the headline, big, on the same dark card as the user count, with team
 // which part of Reblet it's about. The accent colour changes with the part, so posts in a row don't look the same.
 
 const BG = "#0b100e";

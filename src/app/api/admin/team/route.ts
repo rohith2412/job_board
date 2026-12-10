@@ -48,7 +48,7 @@ export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   return NextResponse.json({ accounts: await listTeam() });
 }
-
+//team
 // Create Team accounts, numbered after the existing ones. They start with a placeholder name and no photo.
 export async function POST(req: NextRequest) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
