@@ -93,6 +93,8 @@ function PhotoPicker({ account, size, onSaved, onError }: { account: Account; si
 function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose: () => void; onSaved: (a: Account[]) => void }) {
   const [name, setName] = useState(account.name);
   const [bio, setBio] = useState(account.bio);
+  const [location, setLocation] = useState(account.location);
+  const [link, setLink] = useState(account.link);
   const [savingProfile, setSavingProfile] = useState(false);
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
@@ -100,7 +102,8 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
   const [posted, setPosted] = useState<string | null>(null);
   const [error, setError] = useState("");
   const files = useRef<HTMLInputElement>(null);
-  const profileChanged = name.trim() !== account.name || bio.trim() !== account.bio;
+  const profileChanged =
+    name.trim() !== account.name || bio.trim() !== account.bio || location.trim() !== account.location || link.trim() !== account.link;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -112,7 +115,16 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
     setSavingProfile(true);
     setError("");
     try {
-      onSaved(await patchAccount({ id: account.id, name, bio }));
+      const list = await patchAccount({ id: account.id, name, bio, location, link });
+      // Show what was saved: the server trims text and tidies the link.
+      const now = list.find((a) => a.id === account.id);
+      if (now) {
+        setName(now.name);
+        setBio(now.bio);
+        setLocation(now.location);
+        setLink(now.link);
+      }
+      onSaved(list);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save");
     }
@@ -147,22 +159,46 @@ function AccountSheet({ account, onClose, onSaved }: { account: Account; onClose
         onClick={(e) => e.stopPropagation()}
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-zinc-900 sm:max-w-lg sm:rounded-3xl"
       >
-        <div className="flex items-start gap-4">
+        <div className="flex items-center gap-4">
           <PhotoPicker account={account} size={72} onSaved={onSaved} onError={setError} />
-          <div className="min-w-0 flex-1 space-y-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="Name" aria-label="Name" className={`${field} font-semibold`} />
-            <input value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} placeholder="Bio (optional)" aria-label="Bio" className={field} />
-            {profileChanged && (
-              <button type="button" disabled={savingProfile || !name.trim()} onClick={saveProfile} className={`${dark} h-9`}>
-                {savingProfile ? "Saving…" : "Save"}
-              </button>
-            )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-bold text-gray-900 dark:text-zinc-100">{account.name}</p>
+            <Link href={`/feed/u/${account.id}`} target="_blank" className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+              View profile
+            </Link>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 self-start rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
+        </div>
+
+        {/* The profile, as shown on the account's profile page. */}
+        <div className="mt-5 space-y-3">
+          <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400">
+            Name
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className={`${field} mt-1 font-semibold`} />
+          </label>
+          <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400">
+            Bio
+            <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} rows={2} placeholder="A line about this person" className={`${field} mt-1 resize-none`} />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400">
+              Location
+              <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={60} placeholder="Bangalore, India" className={`${field} mt-1`} />
+            </label>
+            <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400">
+              Link
+              <input value={link} onChange={(e) => setLink(e.target.value)} maxLength={200} placeholder="github.com/name" className={`${field} mt-1`} />
+            </label>
+          </div>
+          {profileChanged && (
+            <button type="button" disabled={savingProfile || !name.trim()} onClick={saveProfile} className={dark}>
+              {savingProfile ? "Saving…" : "Save profile"}
+            </button>
+          )}
         </div>
 
         <div className="mt-5 border-t border-gray-100 pt-5 dark:border-zinc-800">
