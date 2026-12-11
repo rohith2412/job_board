@@ -1,8 +1,9 @@
 "use client";
 
-import { useSession, signIn } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import RecruiterLanding from "@/components/post-job/RecruiterLanding";
 
 type Step = "loading" | "company" | "dashboard" | "job" | "edit" | "success";
 
@@ -239,38 +240,14 @@ export default function PostJobPage() {
   }
 
   if (status === "loading" || step === "loading") {
-    if (!session && status !== "loading") {
-      return (
-        <main className="min-h-screen bg-white">
-          <div className="mx-auto max-w-xl flex flex-col min-h-screen px-6">
-            <nav className="py-5">
-              <Link
-                href="/"
-                className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors"
-              >
-                &larr; Back
-              </Link>
-            </nav>
-            <div className="flex-1 flex flex-col items-center justify-center text-center pb-20">
-              <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-6">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              </div>
-              <h1 className="text-xl font-semibold text-gray-800 mb-2">Sign in to post a job</h1>
-              <p className="text-sm text-gray-500 mb-6 max-w-sm">Create a company profile and start hiring on Reblet.</p>
-              <button onClick={() => signIn("google")} className="cursor-pointer hover:opacity-90 active:opacity-80 transition-opacity">
-                <img src="/google-signin-button.svg" alt="Sign in with Google" className="h-[40px]" />
-              </button>
-            </div>
-          </div>
-        </main>
-      );
-    }
+    if (!session && status !== "loading") return <RecruiterLanding />;
     return (
-      <main className="min-h-screen bg-white flex items-center justify-center">
-        <p className="text-gray-400">Loading...</p>
+      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+        <div className="mx-auto flex max-w-2xl flex-col gap-4 px-6 pt-20" aria-busy="true" aria-label="Loading">
+          <div className="h-8 w-60 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
+          <div className="h-24 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/10" />
+          <div className="h-24 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/10" />
+        </div>
       </main>
     );
   }
