@@ -19,6 +19,7 @@ interface User {
   lastLoginCountry?: string;
   lastLoginRegion?: string;
   emailConsent?: boolean;
+  postEmailsOff?: boolean;
   createdAt: string;
   // Where they signed up; estimated for accounts made before sign-ups recorded it.
   signupSource?: "feed" | "jobs";
@@ -758,6 +759,7 @@ export default function AdminPage() {
         {/* Email Tab */}
         {tab === "email" && (
           <div className="px-6 py-6 flex flex-col gap-5">
+            <PostEmailList users={users} />
             <div className="bg-white dark:bg-zinc-900/60 rounded-2xl border border-gray-100 dark:border-zinc-800 p-5">
               <div className="flex items-center justify-between mb-1">
                 <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Send Job Alerts</h2>
@@ -1141,5 +1143,34 @@ export default function AdminPage() {
         </div>
       </nav>
     </main>
+  );
+}
+
+// The addresses for the "someone posted on Reblet" emails sent from Gmail: every real user except those who
+// unsubscribed at /unsubscribe/emails.
+function PostEmailList({ users }: { users: User[] }) {
+  const [copied, setCopied] = useState(false);
+  const list = users.filter((u) => !u.postEmailsOff).map((u) => u.email);
+  const off = users.length - list.length;
+
+  return (
+    <div className="bg-white dark:bg-zinc-900/60 rounded-2xl border border-gray-100 dark:border-zinc-800 p-5">
+      <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-1">Post emails list</h2>
+      <p className="text-xs text-gray-500 dark:text-zinc-400 mb-4">
+        {list.length} users to email{off > 0 && `, ${off} unsubscribed`}. The unsubscribe link for the email is reblet.com/unsubscribe/emails
+      </p>
+      <button
+        onClick={() => {
+          navigator.clipboard.writeText(list.join(", ")).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          });
+        }}
+        disabled={list.length === 0}
+        className="w-full py-3 rounded-full text-sm font-semibold border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+      >
+        {copied ? "Copied" : `Copy ${list.length} emails`}
+      </button>
+    </div>
   );
 }

@@ -57,6 +57,7 @@ export async function GET() {
     lastLoginCountry: (u as any).lastLoginCountry || "",
     lastLoginRegion: (u as any).lastLoginRegion || "",
     emailConsent: !!(u as any).emailConsent,
+    postEmailsOff: !!(u as { postEmailsOff?: boolean }).postEmailsOff,
     hasPassword: !!u.password,
     createdAt: u.createdAt,
     ...sourceOf(u),

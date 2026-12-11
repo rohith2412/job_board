@@ -14,6 +14,7 @@ export interface IUser {
   lastLoginRegion?: string;
   emailConsent?: boolean;
   unsubscribeToken?: string;
+  postEmailsOff?: boolean;
   signupSource?: "feed" | "jobs";
   createdAt: Date;
 }
@@ -35,6 +36,8 @@ const UserSchema = new Schema<IUser>(
     lastLoginRegion: { type: String, default: "" },
     emailConsent: { type: Boolean, default: false },
     unsubscribeToken: { type: String, default: "" },
+    // Set from /unsubscribe/emails: they asked to stop the "someone posted on Reblet" emails sent from the admin's Gmail.
+    postEmailsOff: { type: Boolean, default: false },
     // Where they signed up: the community feed or the job board. Missing for accounts made before this was recorded.
     signupSource: { type: String, enum: ["feed", "jobs"] },
   },
@@ -42,7 +45,7 @@ const UserSchema = new Schema<IUser>(
 );
 
 // In development the model survives hot reloads; rebuild it when this schema has gained fields, or updates
-// to the new fields (such as signupSource) would be silently dropped until the server restarts.
-if (models.User && !models.User.schema.path("signupSource")) mongoose.deleteModel("User");
+// to the new fields (such as postEmailsOff) would be silently dropped until the server restarts.
+if (models.User && !models.User.schema.path("postEmailsOff")) mongoose.deleteModel("User");
 
 export const User = models.User || mongoose.model<IUser>("User", UserSchema);
