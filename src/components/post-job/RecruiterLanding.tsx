@@ -267,6 +267,25 @@ export default function RecruiterLanding({ stats }: { stats: RecruiterStats }) {
             Students come here to find internships and their first engineering job. Post a role for free and it&apos;s in front of them in minutes.
           </p>
 
+          {/* What every employer gets, all free */}
+          <ul className="mt-7 grid max-w-xl gap-x-6 gap-y-2.5 text-[15px] text-gray-700 sm:grid-cols-2 dark:text-zinc-300">
+            {[
+              "Unlimited job posts, free",
+              "Track applicants with stages and notes",
+              "Views and Apply clicks for every role",
+              "Apply on Reblet or on your own site",
+              "Edit, hide or close a role any time",
+              "A company page with all your roles",
+            ].map((f) => (
+              <li key={f} className="flex items-start gap-2.5">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-[3px] shrink-0 text-green-600 dark:text-green-400">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+                {f}
+              </li>
+            ))}
+          </ul>
+
           <dl className="mt-8 grid max-w-lg grid-cols-3 divide-x divide-gray-200 rounded-2xl border border-gray-200 dark:divide-white/10 dark:border-white/10">
             {[
               [fmt(stats.roles), "live roles"],
