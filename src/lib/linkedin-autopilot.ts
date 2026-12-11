@@ -14,6 +14,7 @@ import { makeTemplatePage } from "@/lib/template-pages";
 import { DRAFTED_KINDS, SITE, WEEK_TIMEZONE, drawingPostText, milestonePostText, nextPoll, recapPostText, templatePostText, type WeekSlot } from "@/lib/promo-week";
 import { uploadToR2 } from "@/lib/r2";
 import { LinkedInPost, PROMO_KINDS } from "@/models/LinkedInPost";
+import { LinkedInAccount } from "@/models/LinkedInAccount";
 
 // Keeps the LinkedIn queue filled. Every run, empty slots in the next two days get a scheduled post, so there's
 // time to edit or delete it first. Two plans can be set: `week`, a calendar of slots per weekday with fixed IDs
@@ -163,6 +164,16 @@ export async function runAutopilot({ force = false } = {}) {
   return { enabled: true, scheduled: drafts.length + promoted + week.filled.length, open: open.length, week };
 }
 
+// The connected LinkedIn profiles that haven't expired, to spread autopilot's posts across them.
+async function liveProfiles(): Promise<string[]> {
+  const accounts = (await LinkedInAccount.find({ expiresAt: { $gt: new Date() } }).select("profileKey").lean()) as unknown as { profileKey: string }[];
+  const keys = [...new Set(accounts.map((a) => a.profileKey))];
+  return keys.length ? keys : ["personal1"];
+}
+
+// A random profile, so each post goes out from one account and the accounts take turns unpredictably.
+const randomProfile = (keys: string[]) => keys[Math.floor(Math.random() * keys.length)];
+
 type Base = { profile: string; status: string; jobSlugs: string[]; kind: string; slotId: string; scheduledFor: Date };
 type Budget = { aiUntil: number; retryUntil: number };
 
@@ -228,12 +239,13 @@ async function autoPayout(base: Base) {
 // milestones are always made here. When making one fails (or a poll has no topics left), an "about Reblet" post
 // goes there instead, so slots don't go empty. AI work that doesn't fit in this run is left for the next (`later`).
 async function fillWeekSlots(open: { when: Date; slot: WeekSlot }[], budget: Budget) {
+  const profiles = await liveProfiles();
   const filled: string[] = [];
   const empty: string[] = [];
   const later: string[] = [];
   const failed: { slot: string; error: string }[] = [];
   for (const { when, slot } of open) {
-    const base: Base = { profile: "personal1", status: "scheduled", jobSlugs: [], kind: slot.kind, slotId: slot.id, scheduledFor: when };
+    const base: Base = { profile: randomProfile(profiles), status: "scheduled", jobSlugs: [], kind: slot.kind, slotId: slot.id, scheduledFor: when };
     const aiKind = slot.kind === "drawing" || slot.kind === "template" || slot.kind === "payout";
     try {
       let made = false;
@@ -242,7 +254,7 @@ async function fillWeekSlots(open: { when: Date; slot: WeekSlot }[], budget: Bud
         made = Boolean(
           await LinkedInPost.findOneAndUpdate(
             { status: "draft", kind: slot.kind },
-            { $set: { status: "scheduled", scheduledFor: when, slotId: slot.id } },
+            { $set: { status: "scheduled", scheduledFor: when, slotId: slot.id, profile: base.profile } },
             { sort: { createdAt: 1 } }
           )
         );

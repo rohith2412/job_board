@@ -71,15 +71,12 @@ async function uploadImage(token: string, linkedinId: string, bytes: Buffer): Pr
 
 type Poll = { question: string; options: string[] };
 
-async function publishToAccounts(content: string, image?: { url: string; alt: string }, poll?: Poll): Promise<PublishResult[]> {
-  const accounts = await LinkedInAccount.find({}).sort({ updatedAt: -1 });
-  // The same LinkedIn member connected under two profile keys must still get the post only once.
-  const seen = new Set<string>();
-  const connected = accounts.filter((a) => {
-    if (new Date(a.expiresAt) <= new Date() || seen.has(a.linkedinId)) return false;
-    seen.add(a.linkedinId);
-    return true;
-  });
+// Each post goes to one account: the one its profile names, or, when that one isn't connected or has expired, the
+// other one, so a post never goes out twice across accounts and never misses its slot.
+async function publishToAccounts(content: string, image: { url: string; alt: string } | undefined, poll: Poll | undefined, profile: string): Promise<PublishResult[]> {
+  const live = (await LinkedInAccount.find({}).sort({ updatedAt: -1 })).filter((a) => new Date(a.expiresAt) > new Date());
+  const pick = live.find((a) => a.profileKey === profile) ?? live[0];
+  const connected = pick ? [pick] : [];
   if (connected.length === 0) {
     return [{ profile: "-", name: "LinkedIn", success: false, error: "No connected LinkedIn accounts" }];
   }
@@ -170,7 +167,7 @@ export async function publishPost(postId: string, allowedStatuses: string[]) {
   }
 
   const poll = post.poll?.options?.length >= 2 ? { question: post.poll.question, options: [...post.poll.options] } : undefined;
-  const results = await publishToAccounts(post.content, post.image ? { url: post.image, alt: post.imageAlt || "" } : undefined, poll);
+  const results = await publishToAccounts(post.content, post.image ? { url: post.image, alt: post.imageAlt || "" } : undefined, poll, post.profile);
   const anySuccess = results.some((r) => r.success);
   const failures = results.filter((r) => !r.success);
   const outcome = {
