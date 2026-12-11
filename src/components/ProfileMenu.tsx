@@ -162,7 +162,8 @@ export default function ProfileMenu({ user }: { user: User }) {
               // Nothing of theirs stays on this device after signing out.
               storage.remove(KEYS.session);
               storage.purgeUserData();
-              signOut({ callbackUrl: "/" });
+              // Stay on this page; it reloads signed out. Pages only for signed-in people send them to sign in.
+              signOut({ callbackUrl: window.location.pathname + window.location.search + window.location.hash });
             }}
             className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium text-red-500 transition-colors hover:bg-red-50 cursor-pointer dark:hover:bg-red-500/10"
           >
