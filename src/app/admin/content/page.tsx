@@ -36,7 +36,7 @@ function nextHour() {
   return d;
 }
 
-type PostKind = "spotlight" | "roundup" | "popular" | "blog" | "student" | "about" | "drawing" | "note" | "template" | "carousel" | "poll" | "recap" | "milestone" | "custom";
+type PostKind = "spotlight" | "roundup" | "popular" | "blog" | "student" | "about" | "drawing" | "note" | "template" | "carousel" | "poll" | "recap" | "milestone" | "payout" | "custom";
 
 type DrawingPage = { id: string; title: string; icon: string };
 const KIND_LABELS: Record<PostKind, string> = {
@@ -53,6 +53,7 @@ const KIND_LABELS: Record<PostKind, string> = {
   poll: "Poll",
   recap: "Weekly recap",
   milestone: "Milestone",
+  payout: "Earn on Reblet",
   custom: "Custom",
 };
 
@@ -1605,6 +1606,7 @@ const KIND_COLORS: Record<PostKind, string> = {
   poll: "bg-lime-50 dark:bg-lime-500/10 text-lime-800 dark:text-lime-300",
   recap: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
   milestone: "bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  payout: "bg-yellow-50 dark:bg-yellow-500/10 text-yellow-800 dark:text-yellow-300",
   custom: "bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-zinc-300",
 };
 

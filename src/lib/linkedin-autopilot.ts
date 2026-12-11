@@ -8,6 +8,7 @@ import { designImage } from "@/lib/design-image";
 import { milestoneImage, userGrowth } from "@/lib/milestone-image";
 import { noteImage, recapImage, weeklyRecap } from "@/lib/promo";
 import { aboutPostText, nextAboutPost } from "@/lib/promo-about";
+import { aiPayoutPost } from "@/lib/promo-payout";
 import { aboutImage } from "@/lib/about-image";
 import { makeTemplatePage } from "@/lib/template-pages";
 import { DRAFTED_KINDS, SITE, WEEK_TIMEZONE, drawingPostText, milestonePostText, nextPoll, recapPostText, templatePostText, type WeekSlot } from "@/lib/promo-week";
@@ -214,6 +215,14 @@ async function autoAbout(base: Base, budget: Budget) {
   return true;
 }
 
+// An Earn on Reblet post written by the AI (hand-written drafts are taken before this is reached).
+async function autoPayout(base: Base) {
+  const content = await aiPayoutPost();
+  if (!content) return false;
+  await LinkedInPost.create({ ...base, kind: "payout", ref: "payout-ai", content });
+  return true;
+}
+
 // Fills calendar slots. Drawings, templates, notes pages and carousels take the oldest draft of their kind first;
 // with none waiting, autopilot draws a drawing or makes a template itself. Posts about Reblet, polls, recaps and
 // milestones are always made here. When making one fails (or a poll has no topics left), an "about Reblet" post
@@ -225,7 +234,7 @@ async function fillWeekSlots(open: { when: Date; slot: WeekSlot }[], budget: Bud
   const failed: { slot: string; error: string }[] = [];
   for (const { when, slot } of open) {
     const base: Base = { profile: "personal1", status: "scheduled", jobSlugs: [], kind: slot.kind, slotId: slot.id, scheduledFor: when };
-    const aiKind = slot.kind === "drawing" || slot.kind === "template";
+    const aiKind = slot.kind === "drawing" || slot.kind === "template" || slot.kind === "payout";
     try {
       let made = false;
       if (DRAFTED_KINDS.includes(slot.kind)) {
@@ -263,6 +272,7 @@ async function fillWeekSlots(open: { when: Date; slot: WeekSlot }[], budget: Bud
           await LinkedInPost.create({ ...base, content: post.content, image: await upload(slot.kind, post.image), imageAlt: post.alt });
           made = true;
         } else if (slot.kind === "about") made = await autoAbout(base, budget);
+        else if (slot.kind === "payout") made = await autoPayout(base).catch((err) => (failed.push({ slot: slot.id, error: String(err?.message ?? err) }), false));
       }
       // Couldn't make what the slot asks for: a post about Reblet instead (notes pages and carousels stay empty,
       // they're only ever added by hand).

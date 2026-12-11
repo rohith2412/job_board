@@ -1,7 +1,7 @@
 // The weekly promo calendar for LinkedIn: each slot has a fixed ID (MON-1, MON-2, …) shown in the admin, so a
 // slot can be pointed at and changed by name. Shared by the admin page and autopilot.
 
-export const WEEK_KINDS = ["about", "drawing", "template", "poll", "recap", "milestone", "note", "carousel"] as const;
+export const WEEK_KINDS = ["about", "drawing", "template", "poll", "recap", "milestone", "note", "carousel", "payout"] as const;
 export type WeekKind = (typeof WEEK_KINDS)[number];
 export type WeekSlot = { id: string; day: number; time: string; kind: WeekKind };
 
@@ -18,11 +18,13 @@ export const WEEK_KIND_LABELS: Record<WeekKind, string> = {
   poll: "Poll",
   recap: "Weekly recap",
   milestone: "Milestone",
+  payout: "Earn on Reblet",
 };
 
 // Kinds that take a draft you added first, oldest first. With none waiting, autopilot makes drawings and templates
 // itself; notes pages and carousels only go out when you've added one.
-export const DRAFTED_KINDS: WeekKind[] = ["drawing", "note", "template", "carousel"];
+// Earn on Reblet posts also take a draft first, so hand-written ones go out before the AI writes more.
+export const DRAFTED_KINDS: WeekKind[] = ["drawing", "note", "template", "carousel", "payout"];
 
 // The default week: five posts a day, at India time (IST). The times end in :30 so they fall exactly on the hourly
 // publishing run (IST is UTC+5:30).

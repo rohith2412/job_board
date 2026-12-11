@@ -1,9 +1,9 @@
 import mongoose, { Schema, models } from "mongoose";
 
-export const POST_KINDS = ["spotlight", "roundup", "popular", "blog", "student", "about", "drawing", "note", "template", "carousel", "poll", "recap", "milestone", "custom"] as const;
+export const POST_KINDS = ["spotlight", "roundup", "popular", "blog", "student", "about", "drawing", "note", "template", "carousel", "poll", "recap", "milestone", "payout", "custom"] as const;
 // Posts that promote Reblet itself, put in the weekly calendar's slots by autopilot. It makes them itself, except
 // notes pages and carousels, which only go out when added as drafts.
-export const PROMO_KINDS = ["about", "drawing", "note", "template", "carousel", "poll", "recap", "milestone"] as const;
+export const PROMO_KINDS = ["about", "drawing", "note", "template", "carousel", "poll", "recap", "milestone", "payout"] as const;
 export type PostKind = (typeof POST_KINDS)[number];
 
 export interface ILinkedInPost {
@@ -57,7 +57,7 @@ const LinkedInPostSchema = new Schema<ILinkedInPost>(
 );
 
 // In development a hot reload keeps the first compiled model, so a schema change replaces it.
-if (models.LinkedInPost && !(models.LinkedInPost.schema.path("kind") as unknown as { enumValues?: string[] })?.enumValues?.includes("about")) delete mongoose.models.LinkedInPost;
+if (models.LinkedInPost && !(models.LinkedInPost.schema.path("kind") as unknown as { enumValues?: string[] })?.enumValues?.includes("payout")) delete mongoose.models.LinkedInPost;
 export const LinkedInPost =
   models.LinkedInPost ||
   mongoose.model<ILinkedInPost>("LinkedInPost", LinkedInPostSchema);
