@@ -19,8 +19,8 @@ function NavbarContent() {
   const onFeedPages = /^\/(feed|notifications)(\/|$)/.test(pathname);
   // A single job page lays out wider (role plus side panel), so the bar matches its width.
   const onJobPage = /^\/jobs\/(?!internships$|new-grad$|remote$)[^/]+$/.test(pathname);
-  // The employer page shown to signed-out visitors on /post-job lays out wide too.
-  const onRecruiterLanding = pathname === "/post-job" && status === "unauthenticated";
+  // The employer page shown to signed-out visitors on /employers lays out wide too.
+  const onRecruiterLanding = pathname === "/employers" && status === "unauthenticated";
   // The sign-in page is the form itself, so the bar doesn't repeat its button.
   const onLoginPage = pathname.startsWith("/login");
 

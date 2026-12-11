@@ -26,7 +26,7 @@ const REGION_LABELS: Record<string, string> = {
 
 const QUICK_LINKS = [
   { href: "/jobs", label: "Browse jobs", icon: <><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" /></> },
-  { href: "/post-job", label: "Post a job", icon: <><path d="M12 5v14" /><path d="M5 12h14" /></> },
+  { href: "/employers", label: "Post a job", icon: <><path d="M12 5v14" /><path d="M5 12h14" /></> },
   { href: "/companies", label: "View companies", icon: <><path d="M3 21h18" /><path d="M5 21V7l8-4v18" /><path d="M19 21V11l-6-4" /></> },
 ];
 

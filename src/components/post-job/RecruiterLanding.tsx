@@ -7,7 +7,7 @@ import type { RecruiterStats } from "@/lib/data";
 import { KEYS, type PostJobDraft } from "@/lib/storage";
 import { useStoredState } from "@/lib/storage/react";
 
-// What recruiters see on /post-job before they sign in. They can start their listing right here and watch it
+// What recruiters see on /employers before they sign in. They can start their listing right here and watch it
 // take shape; the draft is kept in this browser and fills the post form once they've signed in.
 
 const EMPTY_DRAFT: PostJobDraft = { company: "", title: "", location: "", salary: "", type: "Internship" };
@@ -28,7 +28,7 @@ function StartButton({ label = "Continue with Google", full = false }: { label?:
   return (
     <button
       type="button"
-      onClick={() => signIn("google", { callbackUrl: "/post-job" })}
+      onClick={() => signIn("google", { callbackUrl: "/employers" })}
       className={`inline-flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border-2 border-black bg-green-400 px-6 text-base font-semibold text-black shadow-[0_4px_0_0_#000] transition-all hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#000] active:translate-y-[4px] active:shadow-none ${full ? "w-full" : "w-full sm:w-auto"}`}
     >
       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">

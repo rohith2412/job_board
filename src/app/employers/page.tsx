@@ -3,9 +3,9 @@ import { getRecruiterStats } from "@/lib/data";
 import PostJobApp from "./PostJobApp";
 
 export const metadata: Metadata = {
-  title: "Post a job | Reblet",
+  title: "Hire on Reblet | Post internships and new grad jobs",
   description: "Post internships and new grad roles on Reblet for free and reach CS students and early-career engineers.",
-  alternates: { canonical: "https://www.reblet.com/post-job" },
+  alternates: { canonical: "https://www.reblet.com/employers" },
 };
 
 export default async function PostJobPage() {

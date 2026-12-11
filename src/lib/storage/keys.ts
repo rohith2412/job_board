@@ -64,7 +64,7 @@ export const KEYS = {
     validate: (v): v is Session => isObject(v) && isObject(v.user) && typeof v.user.id === "string" && typeof v.expires === "string",
   }),
 
-  /** A job a recruiter started on /post-job before signing in, filled into the post form afterwards. */
+  /** A job a recruiter started on /employers before signing in, filled into the post form afterwards. */
   postJobDraft: defineKey<PostJobDraft>({
     name: "post-job-draft",
     version: 1,

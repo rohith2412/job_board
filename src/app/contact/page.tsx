@@ -67,7 +67,7 @@ export default function ContactPage() {
                 <p className="font-medium text-gray-700 dark:text-zinc-300">How do I post a job?</p>
                 <p className="text-gray-500 mt-1 dark:text-zinc-400">
                   Sign in with Google, go to{" "}
-                  <Link href="/post-job" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">Post a Job</Link>,
+                  <Link href="/employers" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">Post a Job</Link>,
                   set up your company profile, and create your listing.
                 </p>
               </div>
