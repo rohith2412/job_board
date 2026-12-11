@@ -40,7 +40,8 @@ function NavbarContent() {
             </svg>
           </button>
         )}
-        <Link href="/feed" className="flex items-center gap-2.5 rounded-xl py-1 pr-1">
+        {/* The logo is just the brand, not a link: tapping it doesn't leave the page. */}
+        <div className="flex select-none items-center gap-2.5 py-1 pr-1">
           <img
             src="/favicon.png"
             alt="Reblet"
@@ -49,7 +50,7 @@ function NavbarContent() {
           <span className="text-lg font-bold text-gray-900 tracking-tight dark:text-white">
             Reblet
           </span>
-        </Link>
+        </div>
         </div>
 
         {onFeedPages && (
