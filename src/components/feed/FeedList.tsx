@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicPost } from "@/lib/social";
 import PostCard from "./PostCard";
+import { KEYS, storage } from "@/lib/storage";
+import { useStored } from "@/lib/storage/react";
 
 type Props = {
   // Filters for /api/feed: sort, tab, topic, q, author.
@@ -13,7 +15,8 @@ type Props = {
 };
 
 // The first page of each list seen in this visit, so coming back to it (say, from a post) shows posts at once
-// while a fresh copy loads in the background.
+// while a fresh copy loads in the background. Signed-in readers also keep the last few in storage, so the feed
+// shows at once on the next visit too.
 const firstPages = new Map<string, { posts: PublicPost[]; nextCursor: string | null }>();
 
 // Loads pages of posts as the reader scrolls. Posts the viewer just made are passed in as `fresh`.
@@ -36,6 +39,9 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
     setError(false);
   }
   const [removed, setRemoved] = useState<Set<string>>(new Set());
+  // From the last visit: shown until the fresh first page arrives (never mixed with it).
+  const stored = useStored(KEYS.feedFirstPage, signedIn ? qs : undefined);
+  const fromStorage = signedIn && (loading || error) && posts.length === 0 && stored && stored.posts.length > 0 ? stored.posts : null;
   const sentinel = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
 
@@ -68,6 +74,7 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
       .then((data) => {
         if (cancelled) return;
         firstPages.set(qs, { posts: data.posts, nextCursor: data.nextCursor });
+        if (signedIn) storage.set(KEYS.feedFirstPage, { posts: data.posts, nextCursor: data.nextCursor }, qs);
         setPosts(data.posts);
         setCursor(data.nextCursor);
         setDone(!data.nextCursor);
@@ -77,7 +84,7 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
     return () => {
       cancelled = true;
     };
-  }, [qs]);
+  }, [qs, signedIn]);
 
   useEffect(() => {
     const el = sentinel.current;
@@ -89,15 +96,18 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
     return () => io.disconnect();
   }, [cursor, done, load]);
 
-  const ids = new Set(posts.map((p) => p.id));
-  const shown = [...fresh.filter((p) => !ids.has(p.id)), ...posts].filter((p) => !removed.has(p.id));
+  const base = fromStorage ?? posts;
+  const ids = new Set(base.map((p) => p.id));
+  const shown = [...fresh.filter((p) => !ids.has(p.id)), ...base].filter((p) => !removed.has(p.id));
 
   return (
     <div className="flex flex-col gap-3 px-3 py-3 sm:px-4">
       {shown.map((post) => (
-        <PostCard key={post.id} post={post} signedIn={signedIn} onDeleted={(id) => {
+        // Stored cards are swapped for fresh ones (new keys), so likes and counts come from the fresh copy.
+        <PostCard key={fromStorage ? `stored:${post.id}` : post.id} post={post} signedIn={signedIn} onDeleted={(id) => {
           setRemoved((s) => new Set(s).add(id));
           for (const [k, page] of firstPages) firstPages.set(k, { ...page, posts: page.posts.filter((p) => p.id !== id) });
+          storage.update(KEYS.feedFirstPage, (page) => page && { ...page, posts: page.posts.filter((p) => p.id !== id) }, qs);
         }} />
       ))}
       {!loading && !error && shown.length === 0 && <div className="rounded-2xl border border-dashed border-gray-200 px-6 py-14 text-center dark:border-zinc-800">{empty}</div>}
@@ -109,7 +119,7 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
           </button>
         </div>
       )}
-      {loading &&
+      {loading && !fromStorage &&
         // Placeholder cards in the shape of a post while the next page loads.
         Array.from({ length: shown.length ? 1 : 3 }, (_, i) => (
           <div key={i} aria-hidden="true" className="animate-pulse rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">

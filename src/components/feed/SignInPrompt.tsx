@@ -37,10 +37,12 @@ export default function SignInPrompt() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-labelledby="signin-prompt-title">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" />
-      <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl dark:bg-zinc-900 dark:ring-1 dark:ring-white/10">
-        <img src="/favicon.png" alt="" className="mx-auto h-12 w-12 rounded-xl" />
+    // On phones it rises from the bottom like a native sheet, within thumb reach; wider screens get a centered card.
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:px-4" role="dialog" aria-modal="true" aria-labelledby="signin-prompt-title">
+      <div className="animate-fade-in absolute inset-0 bg-black/50 backdrop-blur-[2px]" />
+      <div className="animate-sheet-up sm:animate-pop-in relative w-full rounded-t-[28px] bg-white px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] text-center shadow-2xl sm:max-w-sm sm:rounded-3xl sm:p-6 dark:bg-zinc-900 dark:ring-1 dark:ring-white/10">
+        <div aria-hidden="true" className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-gray-200 sm:hidden dark:bg-white/15" />
+        <img src="/favicon.png" alt="" className="mx-auto h-14 w-14 rounded-2xl shadow-md shadow-black/10 sm:h-12 sm:w-12 sm:rounded-xl" />
         <h2 id="signin-prompt-title" className="mt-4 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white">
           Join the conversation
         </h2>
@@ -50,16 +52,16 @@ export default function SignInPrompt() {
           type="button"
           autoFocus
           onClick={() => signIn("google", { callbackUrl: window.location.href })}
-          className="mt-6 flex h-12 w-full items-center justify-center gap-3 rounded-full border border-gray-300 bg-white font-semibold text-gray-800 transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:bg-white dark:text-gray-900 dark:hover:bg-zinc-100"
+          className="press mt-6 flex h-12 w-full items-center justify-center gap-3 rounded-full border border-gray-300 bg-white font-semibold text-gray-800 shadow-sm transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:bg-white dark:text-gray-900 dark:hover:bg-zinc-100"
         >
           <GoogleLogo />
           Continue with Google
         </button>
 
-        <Link href={`/login?callbackUrl=${encodeURIComponent(pathname)}`} className="mt-4 inline-block text-sm font-medium text-gray-500 hover:text-gray-800 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200">
+        <Link href={`/login?callbackUrl=${encodeURIComponent(pathname)}`} className="mt-2 inline-flex h-11 items-center px-3 text-sm font-medium text-gray-500 hover:text-gray-800 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200">
           Other ways to sign in
         </Link>
-        <p className="mt-4 text-xs leading-relaxed text-gray-400 dark:text-zinc-500">
+        <p className="mt-2 text-xs leading-relaxed text-gray-400 dark:text-zinc-500">
           By continuing, you agree to our{" "}
           <Link href="/terms" className="underline hover:text-gray-600 dark:hover:text-zinc-300">
             Terms

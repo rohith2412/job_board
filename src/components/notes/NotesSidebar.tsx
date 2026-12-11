@@ -4,15 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { NoteSummary } from "@/lib/notes";
-import { readThemePref, THEME_EVENT, THEME_KEY, type ThemePref } from "@/lib/theme";
+import { readThemePref, THEME_EVENT, type ThemePref } from "@/lib/theme";
 import { useNotes } from "./NotesContext";
+import { RAW_KEYS, storage } from "@/lib/storage";
 
-const EXPANDED_KEY = "rb_notes_open";
 export const QUICK_FIND_EVENT = "rb:notes-quick-find";
 
 function readExpanded(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(EXPANDED_KEY) || "[]") as string[]);
+    return new Set(JSON.parse(storage.getRaw(RAW_KEYS.notesExpanded) || "[]") as string[]);
   } catch {
     return new Set();
   }
@@ -142,10 +142,7 @@ export function ThemeButton({ className }: { className: string }) {
     <button
       type="button"
       onClick={() => {
-        try {
-          if (next === "system") localStorage.removeItem(THEME_KEY);
-          else localStorage.setItem(THEME_KEY, next);
-        } catch {}
+        storage.setRaw(RAW_KEYS.themePref, next === "system" ? null : next);
         window.dispatchEvent(new Event(THEME_EVENT));
       }}
       title={`Theme: ${label}`}
@@ -243,9 +240,7 @@ export default function NotesSidebar({ activeId, onNavigate }: { activeId: strin
   const [drop, setDrop] = useState<Drop>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expanded]));
-    } catch {}
+    storage.setRaw(RAW_KEYS.notesExpanded, JSON.stringify([...expanded]));
   }, [expanded]);
 
   // The open page's parents unfold so it shows in the tree.

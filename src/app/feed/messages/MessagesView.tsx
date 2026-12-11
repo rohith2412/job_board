@@ -16,7 +16,7 @@ const MAX = 1000;
 // The chat fills exactly the space between the site header and, on phones, the bottom tab bar, so the
 // message box is never hidden. Both are measured, since their heights change with screen size.
 function useScreenHeight() {
-  const [height, setHeight] = useState<string>("calc(100dvh - 73px)");
+  const [height, setHeight] = useState<string>("calc(100dvh - var(--header-h))");
   useLayoutEffect(() => {
     const header = document.querySelector("header");
     const bar = [...document.querySelectorAll<HTMLElement>("nav[aria-label=Feed]")].find((n) => getComputedStyle(n).position === "fixed");

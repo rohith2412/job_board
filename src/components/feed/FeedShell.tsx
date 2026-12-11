@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import RightRail from "./RightRail";
+import { KEYS, RAW_KEYS, storage } from "@/lib/storage";
+import { useRawStored, useStored } from "@/lib/storage/react";
 import { FEED_MENU_EVENT, MESSAGES_READ_EVENT } from "./menu";
 
 type NavItem = { href: string; label: string; icon: string; match: (path: string, tab: string | null) => boolean; badge?: number; newTab?: boolean };
@@ -44,25 +46,27 @@ function NavIcon({ item, filled }: { item: NavItem; filled: boolean }) {
   );
 }
 
+// One icon in the phone tab bar: a full-height tap area, with a small bar under the page you're on.
+function TabLink({ item, active, children }: { item: NavItem; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={item.href}
+      aria-label={item.badge ? `${item.label}, ${item.badge} unread` : item.label}
+      aria-current={active ? "page" : undefined}
+      className={`press relative flex h-14 items-center justify-center transition-colors ${active ? "text-gray-900 dark:text-white" : "text-gray-400 dark:text-zinc-500"}`}
+    >
+      {children}
+      <span
+        aria-hidden="true"
+        className={`absolute bottom-1.5 h-1 w-1 rounded-full bg-current transition-opacity ${active ? "opacity-100" : "opacity-0"}`}
+      />
+    </Link>
+  );
+}
+
 // Whether the wide left navigation is collapsed to icons, remembered on this device.
-const NAV_KEY = "rb_nav_collapsed";
-const navListeners = new Set<() => void>();
-function subscribeNav(cb: () => void) {
-  navListeners.add(cb);
-  return () => navListeners.delete(cb);
-}
-function readNav() {
-  try {
-    return localStorage.getItem(NAV_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 function writeNav(collapsed: boolean) {
-  try {
-    localStorage.setItem(NAV_KEY, collapsed ? "1" : "0");
-  } catch {}
-  navListeners.forEach((l) => l());
+  storage.setRaw(RAW_KEYS.navCollapsed, collapsed ? "1" : "0");
 }
 
 // The feed uses the device's own font, like Instagram on the web; the rest of the site keeps Anaheim.
@@ -74,12 +78,14 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
   const { data: session } = useSession();
-  const [meId, setMeId] = useState<string | null>(null);
+  const userId = session?.user?.id;
+  // Kept in storage, so the Profile link and the Messages badge are right from the first render.
+  const meId = useStored(KEYS.feedMe)?.id ?? null;
+  const unreadChats = useStored(KEYS.unreadMessages) ?? 0;
   // On wide screens the navigation shows labels unless collapsed; narrower screens always show icons only.
-  const collapsed = useSyncExternalStore(subscribeNav, readNav, () => false);
+  const collapsed = useRawStored(RAW_KEYS.navCollapsed) === "1";
   const wide = (cls: string) => (collapsed ? "" : cls);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [unreadChats, setUnreadChats] = useState(0);
 
   useEffect(() => {
     const open = () => setMenuOpen(true);
@@ -101,12 +107,12 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
 
   // How many chats have unread messages; refreshed every 30 seconds, on focus, on page change and when a chat is read.
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
     let cancelled = false;
     const load = () =>
       fetch("/api/messages?count=1", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => !cancelled && d && setUnreadChats(d.unread))
+        .then((d) => !cancelled && d && storage.set(KEYS.unreadMessages, d.unread))
         .catch(() => {});
     load();
     const id = window.setInterval(() => document.visibilityState === "visible" && load(), 30_000);
@@ -118,19 +124,23 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
       window.removeEventListener("focus", load);
       window.removeEventListener(MESSAGES_READ_EVENT, load);
     };
-  }, [session?.user, pathname]);
+  }, [userId, pathname]);
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
     let cancelled = false;
     fetch("/api/feed/me", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => !cancelled && setMeId(d?.user?.id ?? null))
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((d) => {
+        if (cancelled || d === undefined) return;
+        if (d?.user?.id) storage.set(KEYS.feedMe, { id: d.user.id });
+        else storage.remove(KEYS.feedMe);
+      })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [session?.user]);
+  }, [userId]);
 
   const items: NavItem[] = [
     { href: "/feed", label: "Home", icon: "home", match: (p, t) => p === "/feed" && t !== "saved" },
@@ -160,7 +170,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
       <div className="hidden shrink-0 sm:block">
       <nav
         aria-label="Feed"
-        className={`sticky top-[73px] flex h-[calc(100vh-73px)] w-12 shrink-0 flex-col items-center gap-1 py-3 transition-[width] duration-200 ${wide("xl:w-60 xl:items-stretch")}`}
+        className={`sticky top-[var(--header-h)] flex h-[calc(100vh-var(--header-h))] w-12 shrink-0 flex-col items-center gap-1 py-3 transition-[width] duration-200 ${wide("xl:w-60 xl:items-stretch")}`}
       >
         {items.map((it) => {
           const active = it.match(pathname, tab);
@@ -216,11 +226,11 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
 
       {/* Page */}
       {/* Chats fill exactly the screen under the header, so they skip the page's extra height and tab-bar padding. */}
-      <div className={`w-full min-w-0 max-w-[1000px] flex-1 border-x border-gray-100 dark:border-zinc-800 sm:pb-0 ${pathname.startsWith("/feed/messages") ? "" : "min-h-screen pb-20"}`}>{children}</div>
+      <div className={`w-full min-w-0 max-w-[1000px] flex-1 border-x border-gray-100 dark:border-zinc-800 sm:pb-0 ${pathname.startsWith("/feed/messages") ? "" : "min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))]"}`}>{children}</div>
 
       {/* Discovery (desktop); chats use the full width instead */}
       <div className={`ml-auto hidden shrink-0 ${pathname.startsWith("/feed/messages") ? "" : "lg:block"}`}>
-        <aside className="sticky top-[73px] h-[calc(100vh-73px)] w-[340px] overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <aside className="sticky top-[var(--header-h)] h-[calc(100vh-var(--header-h))] w-[340px] overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <RightRail guides={guides} />
         </aside>
       </div>
@@ -228,23 +238,24 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
       {/* Bottom tab bar (phones) */}
       <nav
         aria-label="Feed"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-[#0f1113]/95 sm:hidden"
+        data-tabbar
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#0f1113]/85 sm:hidden"
       >
         {[items[0], items[1]].map((it) => (
-          <Link key={it.label} href={it.href} aria-label={it.label} className={`flex justify-center py-3 ${it.match(pathname, tab) ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}`}>
+          <TabLink key={it.label} item={it} active={it.match(pathname, tab)}>
             <Icon name={it.icon} filled={it.match(pathname, tab) && it.icon !== "jobs"} />
-          </Link>
+          </TabLink>
         ))}
-        <Link href="/feed" onClick={compose} aria-label="New post" className="flex justify-center py-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-lg dark:bg-white dark:text-black">
-            <Icon name="plus" size={20} />
+        <Link href="/feed" onClick={compose} aria-label="New post" className="press flex h-14 items-center justify-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-900 text-white shadow-lg shadow-black/20 ring-4 ring-white/80 dark:bg-white dark:text-black dark:shadow-black/50 dark:ring-[#0f1113]/80">
+            <Icon name="plus" size={22} />
           </span>
         </Link>
         {/* The header already has the notifications bell, so the tab bar offers Messages. */}
         {[items.find((it) => it.icon === "messages")!, items[items.length - 1]].map((it) => (
-          <Link key={it.label} href={it.href} aria-label={it.badge ? `${it.label}, ${it.badge} unread` : it.label} className={`flex justify-center py-3 ${it.match(pathname, tab) ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}`}>
+          <TabLink key={it.label} item={it} active={it.match(pathname, tab)}>
             <NavIcon item={it} filled={it.match(pathname, tab)} />
-          </Link>
+          </TabLink>
         ))}
       </nav>
 
@@ -259,17 +270,21 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
         />
         <nav
           aria-label="Menu"
-          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-xl transition-transform duration-200 dark:bg-[#0f1113] ${
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col rounded-r-3xl bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] dark:bg-[#0f1113] dark:ring-1 dark:ring-white/10 ${
             menuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           <div className="flex items-center justify-between px-4 py-3">
-            <span className="text-lg font-bold">Menu</span>
+            <span className="flex items-center gap-2.5 text-lg font-bold">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the app icon is a static file */}
+              <img src="/favicon.png" alt="" className="h-8 w-8 rounded-lg" />
+              Reblet
+            </span>
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close menu"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10"
+              className="press -mr-1 flex h-11 w-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M18 6L6 18M6 6l12 12" />

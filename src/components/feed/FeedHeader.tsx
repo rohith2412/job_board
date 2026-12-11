@@ -15,7 +15,7 @@ export default function FeedHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="sticky top-[73px] z-30 border-b border-gray-100 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
+    <div className="sticky top-[var(--header-h)] z-30 border-b border-gray-100 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           {back && (

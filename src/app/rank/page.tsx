@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { RAW_KEYS, storage } from "@/lib/storage";
 
 interface Rating {
   score: number;
@@ -107,9 +108,7 @@ export default function RankPage() {
           setRating(data.rating);
           setCanRate(data.canRateAgain);
           setNextRateDate(data.nextRateDate);
-          try {
-            localStorage.setItem("rate-promo-rated", "1");
-          } catch {}
+          storage.setRaw(RAW_KEYS.ratePromoRated, "1");
           if (data.links) {
             setGithub(data.links.github);
             setLinkedin(data.links.linkedin);
@@ -151,9 +150,7 @@ export default function RankPage() {
           Date.now() + 7 * 86400000
         ).toISOString();
         setNextRateDate(next);
-        try {
-          localStorage.setItem("rate-promo-rated", "1");
-        } catch {}
+        storage.setRaw(RAW_KEYS.ratePromoRated, "1");
       }
     } catch {
       setError("Failed to get rating");

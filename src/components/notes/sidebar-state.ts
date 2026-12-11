@@ -1,19 +1,16 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { RAW_KEYS, storage } from "@/lib/storage";
 
 // Whether the notes sidebar is hidden, and how wide it is, remembered on this device.
-const KEY = "rb_notes_sidebar";
 const listeners = new Set<() => void>();
 type State = { collapsed: boolean; width: number; railHidden: boolean; railShut: string[] };
 const DEFAULT: State = { collapsed: false, width: 272, railHidden: false, railShut: [] };
 let cache: { raw: string | null; value: State } | null = null;
 
 function read(): State {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(KEY);
-  } catch {}
+  const raw = storage.getRaw(RAW_KEYS.notesSidebar);
   if (cache && cache.raw === raw) return cache.value;
   let value = DEFAULT;
   try {
@@ -30,9 +27,7 @@ function read(): State {
 }
 
 function write(next: State) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {}
+  storage.setRaw(RAW_KEYS.notesSidebar, JSON.stringify(next));
   listeners.forEach((l) => l());
 }
 

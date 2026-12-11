@@ -1,37 +1,42 @@
 import Link from "next/link";
 import { FEED_ENABLED } from "@/lib/features";
 
+const LINK = "py-1.5 transition-colors hover:text-gray-800 dark:hover:text-white";
+
 export default function Footer() {
   return (
-    <footer className="border-t border-gray-100 bg-white dark:border-zinc-800 dark:bg-[#0f1113]">
-      <div className="mx-auto max-w-3xl px-6 py-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+    <footer className="border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] dark:border-zinc-800 dark:bg-[#0f1113]">
+      <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div>
-            <Link href="/" className="text-base font-bold text-gray-900 dark:text-white">
+            <Link href="/" className="inline-flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the app icon is a static file */}
+              <img src="/favicon.png" alt="" className="h-6 w-6 rounded-md" />
               Reblet
             </Link>
-            <p className="text-xs text-gray-400 mt-1">
-              Curated software engineering jobs in USA & Canada
+            <p className="mt-1.5 text-xs text-gray-400 dark:text-zinc-500">
+              Curated software engineering jobs in USA &amp; Canada
             </p>
           </div>
 
-          <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-500">
-            <Link href="/jobs" className="hover:text-gray-800 transition-colors dark:hover:text-white">Jobs</Link>
-            {FEED_ENABLED && <Link href="/feed" className="hover:text-gray-800 transition-colors dark:hover:text-white">Feed</Link>}
-            <Link href="/companies" className="hover:text-gray-800 transition-colors">Companies</Link>
-            <Link href="/about" className="hover:text-gray-800 transition-colors">About</Link>
-            <Link href="/contact" className="hover:text-gray-800 transition-colors">Contact</Link>
+          {/* Phones get an even grid of comfortable tap targets; wider screens keep one row. */}
+          <nav className="grid grid-cols-3 gap-x-4 gap-y-1 text-sm text-gray-500 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 dark:text-zinc-400">
+            <Link href="/jobs" className={LINK}>Jobs</Link>
+            {FEED_ENABLED && <Link href="/feed" className={LINK}>Feed</Link>}
+            <Link href="/companies" className={LINK}>Companies</Link>
+            <Link href="/about" className={LINK}>About</Link>
+            <Link href="/contact" className={LINK}>Contact</Link>
           </nav>
         </div>
 
-        <div className="mt-6 pt-6 border-t border-gray-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <p className="text-xs text-gray-400">
+        <div className="mt-6 flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
+          <p className="text-xs text-gray-400 dark:text-zinc-500">
             &copy; 2026 Reblet. All rights reserved.
           </p>
-          <nav className="flex gap-x-5 text-xs text-gray-400">
-            <Link href="/privacy" className="hover:text-gray-600 transition-colors">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-gray-600 transition-colors">Terms of Service</Link>
-            <a href="mailto:rayandteamsupport@gmail.com" className="hover:text-gray-600 transition-colors">Support</a>
+          <nav className="flex flex-wrap gap-x-5 text-xs text-gray-400 dark:text-zinc-500">
+            <Link href="/privacy" className="py-1.5 transition-colors hover:text-gray-600 dark:hover:text-zinc-300">Privacy Policy</Link>
+            <Link href="/terms" className="py-1.5 transition-colors hover:text-gray-600 dark:hover:text-zinc-300">Terms of Service</Link>
+            <a href="mailto:rayandteamsupport@gmail.com" className="py-1.5 transition-colors hover:text-gray-600 dark:hover:text-zinc-300">Support</a>
           </nav>
         </div>
       </div>

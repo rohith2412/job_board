@@ -80,6 +80,94 @@ html.dark body {
 
 html {
   touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ---- Phones ---------------------------------------------------------------------------------------------
+   The site header is a little shorter on phones; sticky bars under it read its height from here. */
+:root {
+  --header-h: 64px;
+}
+@media (min-width: 640px) {
+  :root {
+    --header-h: 73px;
+  }
+}
+
+/* The page is laid out edge to edge (viewport-fit=cover), so in landscape it keeps clear of the notch. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Taps give their own pressed state instead of the grey flash phones paint over links. */
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .press {
+    transition: transform 120ms ease, opacity 120ms ease;
+  }
+  .press:active {
+    transform: scale(0.96);
+  }
+}
+
+/* Pages with the feed's bottom tab bar (phones only) keep the footer and the cookie notice above it. */
+@media (max-width: 639px) {
+  body:has(nav[data-tabbar]) footer {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  body:has(nav[data-tabbar]) .above-tabbar {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: 12px;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-sheet-up {
+  animation: sheet-up 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.animate-fade-in {
+  animation: fade-in 200ms ease-out both;
+}
+@media (min-width: 640px) {
+  .sm\:animate-pop-in {
+    animation: pop-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-fade-in,
+  .sm\:animate-pop-in {
+    animation: none;
+  }
 }
 
 /* ---- Notes (/notes and shared pages at /n/…) ----------------------------------------------------------

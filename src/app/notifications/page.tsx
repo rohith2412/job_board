@@ -62,7 +62,7 @@ export default function NotificationsPage() {
 
   return (
     <main className="min-h-screen w-full">
-      <div className="sticky top-[73px] z-30 border-b border-gray-100 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
+      <div className="sticky top-[var(--header-h)] z-30 border-b border-gray-100 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
         <h1 className="text-lg font-bold">Notifications</h1>
       </div>
       {status === "unauthenticated" && (

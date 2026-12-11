@@ -1,19 +1,17 @@
+import { RAW_KEYS, storage } from "@/lib/storage";
+
 // Site theme preference: "system" follows the device; stored per browser.
 export type ThemePref = "system" | "light" | "dark";
 // Renamed from "rb_theme" so choices saved while testing reset to the default, Auto (system).
-export const THEME_KEY = "rb_theme_pref";
+export const THEME_KEY = RAW_KEYS.themePref.name;
 export const THEME_EVENT = "rb-theme";
 
 // Pages with dark styles. Other pages (blog, ...) stay light until they get them.
 export const DARK_READY = /^\/(jobs|feed|profile|notifications|login|admin|notes|n)(\/|$)/;
 
 export function readThemePref(): ThemePref {
-  try {
-    const v = localStorage.getItem(THEME_KEY);
-    return v === "light" || v === "dark" ? v : "system";
-  } catch {
-    return "system";
-  }
+  const v = storage.getRaw(RAW_KEYS.themePref);
+  return v === "light" || v === "dark" ? v : "system";
 }
 
 export function prefersDark(pref: ThemePref) {

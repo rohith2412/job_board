@@ -2,21 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { RAW_KEYS, storage } from "@/lib/storage";
 
-const VISITOR_KEY = "rb_vid";
-const SESSION_KEY = "rb_session";
-const INTERNAL_KEY = "rb_internal";
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 
 type Identity = { visitorId?: string; sessionId?: string; internal?: boolean };
-
-function storage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 function newId() {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -24,24 +14,22 @@ function newId() {
 
 // A persistent visitor ID is only kept for visitors who accepted cookies; everyone else is counted anonymously.
 function identity(): Identity {
-  const ls = storage();
-  if (!ls) return {};
-  const internal = ls.getItem(INTERNAL_KEY) === "1" || undefined;
-  if (ls.getItem("cookie_consent") !== "accepted") return { internal };
+  const internal = storage.getRaw(RAW_KEYS.internalTraffic) === "1" || undefined;
+  if (storage.getRaw(RAW_KEYS.cookieConsent) !== "accepted") return { internal };
 
-  let visitorId = ls.getItem(VISITOR_KEY);
+  let visitorId = storage.getRaw(RAW_KEYS.visitorId);
   if (!visitorId) {
     visitorId = newId();
-    ls.setItem(VISITOR_KEY, visitorId);
+    storage.setRaw(RAW_KEYS.visitorId, visitorId);
   }
   let session: { id: string; last: number } | null = null;
   try {
-    session = JSON.parse(ls.getItem(SESSION_KEY) || "null");
+    session = JSON.parse(storage.getRaw(RAW_KEYS.visitSession) || "null");
   } catch {}
   const now = Date.now();
   if (!session || now - session.last > SESSION_IDLE_MS) session = { id: newId(), last: now };
   session.last = now;
-  ls.setItem(SESSION_KEY, JSON.stringify(session));
+  storage.setRaw(RAW_KEYS.visitSession, JSON.stringify(session));
   return { visitorId, sessionId: session.id, internal };
 }
 
@@ -78,9 +66,7 @@ export default function PageTracker() {
 
   useEffect(() => {
     if (pathname.startsWith("/admin")) {
-      try {
-        storage()?.setItem(INTERNAL_KEY, "1");
-      } catch {}
+      storage.setRaw(RAW_KEYS.internalTraffic, "1");
       return;
     }
     if (pathname.startsWith("/api")) return;

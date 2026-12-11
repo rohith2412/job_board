@@ -170,11 +170,11 @@ export default async function JobDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <main className="min-h-screen bg-gray-50/50 dark:bg-[#0f1113]">
-        <div className="mx-auto max-w-2xl px-6 overflow-hidden">
-          <nav className="flex items-center gap-3 py-5 relative z-10">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6 overflow-hidden">
+          <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5 relative z-10">
             <Link
               href="/jobs"
-              className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 transition-colors"
+              className="-my-2 flex shrink-0 items-center gap-2 py-2 text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 transition-colors"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
@@ -190,7 +190,7 @@ export default async function JobDetailPage({
             </Link>
           </nav>
 
-          <div className="py-6 sm:py-10">
+          <div className="pb-8 pt-1 sm:py-10">
             <div className="w-full flex flex-col gap-5">
               {/* Desktop: arrows + card side by side. Mobile: card full width */}
               <div className="w-full flex items-center gap-3">
@@ -211,7 +211,7 @@ export default async function JobDetailPage({
 
                 {/* Card */}
                 <AuthJobCard>
-                  <div className="flex-1 min-w-0 bg-white dark:bg-[#0f1113] rounded-2xl border border-gray-200 dark:border-white/15 shadow-sm p-7 sm:p-12 flex flex-col gap-6">
+                  <div className="flex-1 min-w-0 bg-white dark:bg-[#0f1113] rounded-2xl border border-gray-200 dark:border-white/15 shadow-sm p-5 sm:p-12 flex flex-col gap-5 sm:gap-6">
                     <div className="flex items-center gap-3">
                       {companyLogo && (
                         <img
@@ -229,8 +229,8 @@ export default async function JobDetailPage({
                         </Link>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-400 dark:text-zinc-500 mt-1">
                           {job.location && (
-                            <span className="inline-flex items-center gap-1.5">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <span className="inline-flex items-start gap-1.5">
+                              <svg className="mt-[0.25em] shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                                 <circle cx="12" cy="10" r="3" />
                               </svg>
@@ -292,11 +292,11 @@ export default async function JobDetailPage({
               </div>
 
               {/* Mobile nav arrows - below card */}
-              <div className="flex sm:hidden items-center justify-center gap-4">
+              <div className="flex sm:hidden items-center justify-center gap-3">
                 {adjacent.prev ? (
                   <Link
                     href={`/jobs/${adjacent.prev.slug}`}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
+                    className="press flex h-11 flex-1 items-center justify-center gap-2 px-5 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] text-sm font-medium text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M15 18l-6-6 6-6" />
@@ -304,12 +304,12 @@ export default async function JobDetailPage({
                     Prev
                   </Link>
                 ) : (
-                  <div className="w-24" />
+                  <div className="flex-1" />
                 )}
                 {adjacent.next ? (
                   <Link
                     href={`/jobs/${adjacent.next.slug}`}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
+                    className="press flex h-11 flex-1 items-center justify-center gap-2 px-5 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] text-sm font-medium text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
                   >
                     Next
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -317,7 +317,7 @@ export default async function JobDetailPage({
                     </svg>
                   </Link>
                 ) : (
-                  <div className="w-24" />
+                  <div className="flex-1" />
                 )}
               </div>
             </div>

@@ -10,6 +10,7 @@ import FeaturedProfileLink from "@/components/FeaturedProfileLink";
 import MenuRow from "@/components/MenuRow";
 import { FEED_ENABLED } from "@/lib/features";
 import DefaultAvatar from "@/components/DefaultAvatar";
+import { KEYS, storage } from "@/lib/storage";
 
 const REGION_LABELS: Record<string, string> = {
   US: "United States",
@@ -102,7 +103,7 @@ export default function ProfileMenu({ user }: { user: User }) {
       {open && (
         <div
           role="menu"
-          className="fixed right-3 top-[60px] z-50 flex max-h-[min(62dvh,520px)] w-[min(290px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-3 shadow-xl shadow-black/10 sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:max-h-[calc(100dvh-80px)] sm:w-96 sm:gap-4 sm:p-4 dark:border-white/15 dark:bg-[#0f1113] dark:shadow-black/40"
+          className="animate-fade-in fixed right-3 top-[calc(var(--header-h)+4px)] z-50 flex max-h-[min(62dvh,520px)] w-[min(290px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-3 shadow-xl shadow-black/10 sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:max-h-[calc(100dvh-80px)] sm:w-96 sm:gap-4 sm:p-4 dark:border-white/15 dark:bg-[#0f1113] dark:shadow-black/40"
         >
           <Link href="/profile" title="Edit profile" className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
             <Avatar user={user} size="w-10 h-10 sm:w-12 sm:h-12" />
@@ -157,7 +158,12 @@ export default function ProfileMenu({ user }: { user: User }) {
           <div className="h-px bg-gray-100 dark:bg-white/10" />
 
           <button
-            onClick={() => signOut({ callbackUrl: "/" })}
+            onClick={() => {
+              // Nothing of theirs stays on this device after signing out.
+              storage.remove(KEYS.session);
+              storage.purgeUserData();
+              signOut({ callbackUrl: "/" });
+            }}
             className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium text-red-500 transition-colors hover:bg-red-50 cursor-pointer dark:hover:bg-red-500/10"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 dark:bg-red-500/10">

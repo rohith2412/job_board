@@ -5,31 +5,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import FeaturedCard, { type FeaturedCardProfile } from "@/components/FeaturedCard";
 import { STAR_PATH } from "@/lib/card-design";
+import { RAW_KEYS, storage } from "@/lib/storage";
 
 type Student = FeaturedCardProfile & { id: string };
 
 const COOLDOWN_MS = 20 * 60 * 1000;
-const DISMISSED_KEY = "featured-spotlight-dismissed-at";
-const ROTATION_KEY = "featured-spotlight-index";
 
 function recentlyDismissed() {
-  try {
-    const at = Number(localStorage.getItem(DISMISSED_KEY));
-    return Number.isFinite(at) && Date.now() - at < COOLDOWN_MS;
-  } catch {
-    return false;
-  }
+  const at = Number(storage.getRaw(RAW_KEYS.spotlightDismissedAt));
+  return Number.isFinite(at) && at > 0 && Date.now() - at < COOLDOWN_MS;
 }
 
 // Round-robin so every featured student gets a fair share of spotlights.
 function nextIndex(count: number) {
-  try {
-    const next = ((Number(localStorage.getItem(ROTATION_KEY)) || 0) + 1) % count;
-    localStorage.setItem(ROTATION_KEY, String(next));
-    return next;
-  } catch {
-    return Math.floor(Math.random() * count);
-  }
+  const next = ((Number(storage.getRaw(RAW_KEYS.spotlightIndex)) || 0) + 1) % count;
+  storage.setRaw(RAW_KEYS.spotlightIndex, String(next));
+  return next;
 }
 
 export default function FeaturedSpotlight() {
@@ -65,9 +56,7 @@ export default function FeaturedSpotlight() {
 
   function handleClosed() {
     setStudent(null);
-    try {
-      localStorage.setItem(DISMISSED_KEY, Date.now().toString());
-    } catch {}
+    storage.setRaw(RAW_KEYS.spotlightDismissedAt, Date.now().toString());
   }
 
   if (!student) return null;

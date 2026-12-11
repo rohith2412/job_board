@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Anaheim } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
@@ -46,6 +46,13 @@ export const metadata: Metadata = {
   other: {
     "google-adsense-account": "ca-pub-7656656037446061",
   },
+};
+
+// Edge to edge on phones, so the tab bar and sheets can pad themselves clear of the home indicator.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

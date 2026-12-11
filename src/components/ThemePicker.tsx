@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { readThemePref, THEME_EVENT, THEME_KEY, type ThemePref } from "@/lib/theme";
+import { readThemePref, THEME_EVENT, type ThemePref } from "@/lib/theme";
+import { RAW_KEYS, storage } from "@/lib/storage";
 
 const OPTIONS: { value: ThemePref; label: string }[] = [
   { value: "system", label: "Auto" },
@@ -19,10 +20,7 @@ export default function ThemePicker() {
   const pref = useSyncExternalStore(subscribe, readThemePref, () => "system" as ThemePref);
 
   function choose(value: ThemePref) {
-    try {
-      if (value === "system") localStorage.removeItem(THEME_KEY);
-      else localStorage.setItem(THEME_KEY, value);
-    } catch {}
+    storage.setRaw(RAW_KEYS.themePref, value === "system" ? null : value);
     window.dispatchEvent(new Event(THEME_EVENT));
   }
 
