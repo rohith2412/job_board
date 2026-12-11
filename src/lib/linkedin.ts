@@ -74,7 +74,7 @@ type Poll = { question: string; options: string[] };
 // Each post goes to one account: the one its profile names, or, when that one isn't connected or has expired, the
 // other one, so a post never goes out twice across accounts and never misses its slot.
 async function publishToAccounts(content: string, image: { url: string; alt: string } | undefined, poll: Poll | undefined, profile: string): Promise<PublishResult[]> {
-  const live = (await LinkedInAccount.find({}).sort({ updatedAt: -1 })).filter((a) => new Date(a.expiresAt) > new Date());
+  const live = (await LinkedInAccount.find({ profileKey: { $in: ["personal1", "personal2"] } }).sort({ updatedAt: -1 })).filter((a) => new Date(a.expiresAt) > new Date());
   const pick = live.find((a) => a.profileKey === profile) ?? live[0];
   const connected = pick ? [pick] : [];
   if (connected.length === 0) {

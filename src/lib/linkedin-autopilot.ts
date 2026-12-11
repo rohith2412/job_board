@@ -166,7 +166,10 @@ export async function runAutopilot({ force = false } = {}) {
 
 // The connected LinkedIn profiles that haven't expired, to spread autopilot's posts across them.
 async function liveProfiles(): Promise<string[]> {
-  const accounts = (await LinkedInAccount.find({ expiresAt: { $gt: new Date() } }).select("profileKey").lean()) as unknown as { profileKey: string }[];
+  // Only the two personal profiles: an old "company" connection may still be stored, and posts can't name it.
+  const accounts = (await LinkedInAccount.find({ expiresAt: { $gt: new Date() }, profileKey: { $in: ["personal1", "personal2"] } })
+    .select("profileKey")
+    .lean()) as unknown as { profileKey: string }[];
   const keys = [...new Set(accounts.map((a) => a.profileKey))];
   return keys.length ? keys : ["personal1"];
 }
