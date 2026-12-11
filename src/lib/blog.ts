@@ -1,3 +1,5 @@
+import { decemberGuides } from "./blog-guides-dec-2026";
+
 export interface BlogPost {
   slug: string;
   title: string;
@@ -14,6 +16,7 @@ export interface BlogPost {
 }
 
 export const posts: BlogPost[] = [
+  ...decemberGuides,
   {
     slug: "how-to-ask-for-a-referral-linkedin-email-templates",
     title: "How to Ask for a Referral (LinkedIn and Email Templates That Actually Get Replies)",
