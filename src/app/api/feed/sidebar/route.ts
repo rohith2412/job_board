@@ -11,6 +11,7 @@ import { Follow } from "@/models/Follow";
 import { Post } from "@/models/Post";
 import { SavedJob } from "@/models/SavedJob";
 import { CompanyLogo } from "@/models/CompanyLogo";
+import { Company } from "@/models/Company";
 import { getShowAiContent, isAiEmailAddress } from "@/lib/ai-content";
 
 // The parts of the right-hand column that are the same for everyone: the most-followed people, the newest
@@ -36,11 +37,13 @@ async function sharedSidebar() {
 
   // Topics and hashtags come only from real people's posts in the last 30 days: Reblet's own and AI
   // accounts don't count, so the list stays empty until real users post.
-  const [people, logos, recent] = await Promise.all([
+  const [people, logos, employerLogos, recent] = await Promise.all([
     User.find({ _id: { $in: popular.map((c) => c._id) } }).select("name image bio email").lean() as unknown as Promise<
       { _id: Types.ObjectId; name: string; image?: string; bio?: string; email: string }[]
     >,
     CompanyLogo.find({ name: { $in: jobs.map((j) => j.company) } }).select("name logo").lean() as unknown as Promise<{ name: string; logo: string }[]>,
+    // Logos employers upload for their own company (roles posted on Reblet).
+    Company.find({ name: { $in: jobs.map((j) => j.company) }, logo: { $ne: "" } }).select("name logo").lean() as unknown as Promise<{ name: string; logo: string }[]>,
     Post.find({ author: { $nin: bots.map((b) => b._id) }, createdAt: { $gte: new Date(Date.now() - 30 * 86_400_000) } })
       .sort({ createdAt: -1 })
       .limit(2000)
@@ -56,7 +59,8 @@ async function sharedSidebar() {
     .filter((p) => showAi || !isAiEmailAddress(p.email))
     .map((p) => toPublicUser(p));
 
-  const logoOf = new Map(logos.map((l) => [l.name, l.logo]));
+  // An employer's own logo wins over the one saved for feed companies, as on the job pages.
+  const logoOf = new Map([...logos, ...employerLogos].map((l) => [l.name, l.logo]));
   const topicCounts = new Map<string, number>();
   for (const p of recent) if (p.topic) topicCounts.set(p.topic, (topicCounts.get(p.topic) ?? 0) + 1);
   const topics = [

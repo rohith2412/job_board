@@ -76,3 +76,30 @@ export async function PUT(req: NextRequest) {
 
   return NextResponse.json({ job: JSON.parse(JSON.stringify(job)) });
 }
+
+// Removes one of the employer's roles for good, with the applications to it.
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.email) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const slug = req.nextUrl.searchParams.get("slug");
+  if (!slug) {
+    return NextResponse.json({ error: "Slug required" }, { status: 400 });
+  }
+
+  await connectDB();
+
+  const job = await SavedJob.findOneAndDelete({ slug, postedByEmail: session.user.email });
+  if (!job) {
+    return NextResponse.json({ error: "Job not found" }, { status: 404 });
+  }
+  await Application.deleteMany({ jobSlug: slug });
+
+  revalidatePath("/jobs");
+  revalidatePath(`/jobs/${slug}`);
+  revalidatePath("/");
+
+  return NextResponse.json({ deleted: slug });
+}

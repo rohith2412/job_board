@@ -178,7 +178,7 @@ export default function RankPage() {
             Sign in to get your AI-powered profile rating.
           </p>
           <Link
-            href="/login"
+            href="/login?callbackUrl=/rank"
             className="inline-flex px-6 py-3 rounded-full text-sm font-semibold border-2 border-black bg-green-300 text-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all"
           >
             Sign in

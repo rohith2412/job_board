@@ -4,35 +4,12 @@ import { useSession } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import RecruiterLanding from "@/components/post-job/RecruiterLanding";
+import EmployerDashboard from "@/components/employers/EmployerDashboard";
+import type { AppEntry, PostedJob } from "@/components/employers/types";
 import type { RecruiterStats } from "@/lib/data";
 import { storage, KEYS, type PostJobDraft } from "@/lib/storage";
 
 type Step = "loading" | "company" | "dashboard" | "job" | "edit" | "success";
-
-interface PostedJob {
-  _id: string;
-  slug: string;
-  title: string;
-  location: string;
-  salary: string;
-  experienceType: string;
-  description: string;
-  applyUrl: string;
-  featured: boolean;
-  applicationCount: number;
-  createdAt: string;
-}
-
-interface AppEntry {
-  _id: string;
-  jobSlug: string;
-  jobTitle: string;
-  applicantName: string;
-  applicantEmail: string;
-  resumeUrl: string;
-  note: string;
-  createdAt: string;
-}
 
 export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
   const { data: session, status } = useSession();
@@ -254,13 +231,29 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
     setStep("job");
   }
 
-  async function toggleJobVisibility(job: PostedJob) {
-    await fetch("/api/company/jobs", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: job.slug, featured: !job.featured }),
-    });
-    loadDashboard();
+  // A new role filled in from an existing one, to tweak and post.
+  function startDuplicate(job: PostedJob) {
+    setEditSlug("");
+    setJobTitle(job.title);
+    setJobDesc(job.description || "");
+    setJobLocation(job.location || "");
+    setJobSalary(job.salary || "");
+    setJobType(job.experienceType || "Full-time");
+    setApplyUrl(job.applyUrl || "");
+    setStep("job");
+  }
+
+  // After the company is deleted they start over with an empty company form.
+  function onCompanyDeleted() {
+    setCompanyName("");
+    setCompanyLogo("");
+    setCompanyDesc("");
+    setCompanyLocation("");
+    setCompanyWebsite("");
+    setCompanyExists(false);
+    setPostedJobs([]);
+    setApplications([]);
+    setStep("company");
   }
 
   if (status === "loading" || step === "loading") {
@@ -276,22 +269,42 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
     );
   }
 
+  if (step === "dashboard") {
+    return (
+      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+        <EmployerDashboard
+          company={{ name: companyName, logo: companyLogo, description: companyDesc, location: companyLocation, website: companyWebsite }}
+          jobs={postedJobs}
+          applications={applications}
+          onNewJob={startNewJob}
+          onEditJob={startEdit}
+          onDuplicateJob={startDuplicate}
+          onEditCompany={() => setStep("company")}
+          onChanged={() => loadDashboard()}
+          onCompanyDeleted={onCompanyDeleted}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-2xl flex flex-col min-h-screen px-6">
         <nav className="flex items-center justify-between py-5">
-          <Link
-            href={step === "dashboard" ? "/profile" : ""}
-            onClick={(e) => {
-              if (step !== "dashboard" && step !== "company") {
-                e.preventDefault();
-                loadDashboard();
-              }
-            }}
-            className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors dark:text-zinc-400 dark:hover:text-zinc-100"
-          >
-            &larr; {step === "dashboard" || step === "company" ? "Back" : "Dashboard"}
-          </Link>
+          {/* Back to the dashboard, or, while setting up a first company, back to the job board */}
+          {step === "company" && !companyExists ? (
+            <Link href="/jobs" className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors dark:text-zinc-400 dark:hover:text-zinc-100">
+              &larr; Back
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => loadDashboard()}
+              className="cursor-pointer text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors dark:text-zinc-400 dark:hover:text-zinc-100"
+            >
+              &larr; Dashboard
+            </button>
+          )}
           {(step === "job" || step === "edit") && (
             <span className="text-xs font-medium text-gray-400 uppercase tracking-wider dark:text-zinc-500">
               {step === "edit" ? "Edit Job" : "New Job"}
@@ -351,137 +364,6 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
               {saving ? "Saving..." : companyExists ? "Save Changes" : "Continue"}
             </button>
           </form>
-        )}
-
-        {step === "dashboard" && (
-          <div className="flex-1 flex flex-col gap-8 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {companyLogo && (
-                  <img src={companyLogo} alt={companyName} className="w-12 h-12 rounded-xl object-cover border border-gray-200 dark:border-white/10" />
-                )}
-                <div>
-                  <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{companyName}</h1>
-                  <p className="text-sm text-gray-500 mt-0.5 dark:text-zinc-400">Employer Dashboard</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setStep("company")}
-                className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
-              >
-                Edit Profile
-              </button>
-            </div>
-
-            <button
-              onClick={startNewJob}
-              className="w-full py-3.5 rounded-full text-black text-base font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all cursor-pointer"
-            >
-              + Post a New Job
-            </button>
-
-            <div className="flex flex-col gap-3">
-              <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
-                Your Jobs ({postedJobs.length})
-              </h2>
-              {dashLoading ? (
-                <p className="text-sm text-gray-400 py-4 text-center dark:text-zinc-500">Loading...</p>
-              ) : postedJobs.length === 0 ? (
-                <p className="text-sm text-gray-400 py-8 text-center dark:text-zinc-500">No jobs posted yet. Post your first job above.</p>
-              ) : (
-                postedJobs.map((job) => (
-                  <div key={job._id} className="border border-gray-200 rounded-xl p-4 flex flex-col gap-3 dark:border-white/10">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <Link href={`/jobs/${job.slug}`} className="text-base font-semibold text-gray-900 hover:text-gray-600 transition-colors dark:text-zinc-100 dark:hover:text-zinc-300">
-                          {job.title}
-                        </Link>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mt-1 dark:text-zinc-500">
-                          {job.location && <span>{job.location}</span>}
-                          {job.salary && <span>{job.salary}</span>}
-                          <span>{job.experienceType}</span>
-                        </div>
-                      </div>
-                      <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${job.featured ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" : "bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-zinc-400"}`}>
-                        {job.featured ? "Live" : "Hidden"}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium dark:bg-blue-500/10 dark:text-blue-400">
-                        {job.applicationCount} application{job.applicationCount !== 1 ? "s" : ""}
-                      </span>
-                      <span className="text-gray-300 dark:text-zinc-600">|</span>
-                      <span className="text-gray-400 dark:text-zinc-500">
-                        Posted {new Date(job.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        onClick={() => startEdit(job)}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => toggleJobVisibility(job)}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
-                      >
-                        {job.featured ? "Hide" : "Make Live"}
-                      </button>
-                      <Link
-                        href={`/jobs/${job.slug}`}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
-                      >
-                        View
-                      </Link>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {applications.length > 0 && (
-              <div className="flex flex-col gap-3">
-                <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
-                  Applications ({applications.length})
-                </h2>
-                {applications.map((app) => (
-                  <div key={app._id} className="border border-gray-200 rounded-xl p-4 flex flex-col gap-2 dark:border-white/10">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">{app.applicantName}</p>
-                        <p className="text-xs text-gray-400 dark:text-zinc-500">{app.applicantEmail}</p>
-                      </div>
-                      <span className="text-xs text-gray-400 shrink-0 dark:text-zinc-500">
-                        {new Date(app.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <p className="text-xs text-gray-500 dark:text-zinc-400">
-                      Applied for <span className="font-medium text-gray-700 dark:text-zinc-300">{app.jobTitle}</span>
-                    </p>
-                    {app.note && (
-                      <p className="text-xs text-gray-500 bg-gray-50 rounded-lg p-3 mt-1 dark:text-zinc-400 dark:bg-white/[0.03]">{app.note}</p>
-                    )}
-                    {app.resumeUrl && (
-                      <a
-                        href={app.resumeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 mt-1 w-fit dark:text-blue-400"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-                          <polyline points="7 10 12 15 17 10" />
-                          <line x1="12" y1="15" x2="12" y2="3" />
-                        </svg>
-                        Download Resume
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         )}
 
         {(step === "job" || step === "edit") && (
