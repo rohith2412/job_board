@@ -25,7 +25,7 @@ import {
 } from "./engine";
 
 export { KEYS, RAW_KEYS } from "./keys";
-export type { FeedPage, RawKey, StorageKey, StorageScope } from "./keys";
+export type { FeedPage, PostJobDraft, RawKey, StorageKey, StorageScope } from "./keys";
 
 export const storage = {
   get: read,

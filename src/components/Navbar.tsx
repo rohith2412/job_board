@@ -19,12 +19,14 @@ function NavbarContent() {
   const onFeedPages = /^\/(feed|notifications)(\/|$)/.test(pathname);
   // A single job page lays out wider (role plus side panel), so the bar matches its width.
   const onJobPage = /^\/jobs\/(?!internships$|new-grad$|remote$)[^/]+$/.test(pathname);
+  // The employer page shown to signed-out visitors on /post-job lays out wide too.
+  const onRecruiterLanding = pathname === "/post-job" && status === "unauthenticated";
   // The sign-in page is the form itself, so the bar doesn't repeat its button.
   const onLoginPage = pathname.startsWith("/login");
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#0f1113]/80">
-      <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onJobPage ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
+      <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onJobPage || onRecruiterLanding ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         {onFeedPages && (
           <button

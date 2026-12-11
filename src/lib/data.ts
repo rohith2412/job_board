@@ -183,3 +183,32 @@ export async function getRelatedJobs(slug: string, company: string, experienceTy
       : [];
   return JSON.parse(JSON.stringify([...sameCompany, ...more]));
 }
+
+export type RecruiterStats = { roles: number; companies: number; thisWeek: number; logos: { name: string; logo: string }[] };
+
+// Real numbers for the employer page: live roles, how many companies they come from, what was added this
+// week, and the logos of the companies with the most roles.
+export async function getRecruiterStats(): Promise<RecruiterStats> {
+  "use cache";
+  cacheLife("hours");
+  await connectDB();
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const [byCompany, thisWeek, logos] = await Promise.all([
+    SavedJob.aggregate<{ _id: string; n: number }>([
+      { $match: { featured: true } },
+      { $group: { _id: "$company", n: { $sum: 1 } } },
+      { $sort: { n: -1 } },
+    ]),
+    SavedJob.countDocuments({ featured: true, createdAt: { $gte: weekAgo } }),
+    getCompanyLogos(),
+  ]);
+  return {
+    roles: byCompany.reduce((sum, c) => sum + c.n, 0),
+    companies: byCompany.length,
+    thisWeek,
+    logos: byCompany
+      .filter((c) => c._id && c._id !== "Reblet" && logos[c._id])
+      .slice(0, 20)
+      .map((c) => ({ name: c._id, logo: logos[c._id] })),
+  };
+}

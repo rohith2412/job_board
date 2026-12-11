@@ -48,6 +48,8 @@ const DAY = 24 * HOUR;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
+export type PostJobDraft = { company: string; title: string; location: string; salary: string; type: string };
+
 export type FeedPage = { posts: PublicPost[]; nextCursor: string | null };
 
 export const KEYS = {
@@ -60,6 +62,17 @@ export const KEYS = {
     scope: "device",
     ttl: 30 * DAY,
     validate: (v): v is Session => isObject(v) && isObject(v.user) && typeof v.user.id === "string" && typeof v.expires === "string",
+  }),
+
+  /** A job a recruiter started on /post-job before signing in, filled into the post form afterwards. */
+  postJobDraft: defineKey<PostJobDraft>({
+    name: "post-job-draft",
+    version: 1,
+    scope: "device",
+    ttl: 7 * DAY,
+    maxBytes: 4_000,
+    validate: (v): v is PostJobDraft =>
+      isObject(v) && ["company", "title", "location", "salary", "type"].every((k) => typeof v[k] === "string"),
   }),
 
   // ---- Signed-in person ------------------------------------------------------------------------------
