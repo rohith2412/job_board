@@ -548,11 +548,6 @@ function JobsFilterInner({
                         )}
                         <span className="text-sm text-gray-500 dark:text-zinc-400 font-medium truncate">{job.company}</span>
                       </span>
-                      {job.source === "company" && (
-                        <span className="text-[10px] font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-white/10 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
-                          Hiring
-                        </span>
-                      )}
                     </div>
                     <h3 className="text-[15px] font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-gray-700 dark:group-hover:text-zinc-300 transition-colors line-clamp-2 leading-snug">
                       {job.title}
@@ -625,9 +620,6 @@ function JobsFilterInner({
                             )}
                           </div>
                         </div>
-                        <span className="text-[10px] font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-white/10 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
-                          Hiring
-                        </span>
                       </div>
 
                       <h3 className="text-lg font-bold text-gray-900 dark:text-zinc-100 group-hover:text-gray-700 dark:group-hover:text-zinc-300 transition-colors">
