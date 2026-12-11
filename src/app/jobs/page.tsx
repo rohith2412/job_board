@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, getJobPosters, type JobFilters } from "@/lib/data";
+import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
 import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
@@ -56,11 +56,6 @@ export default async function JobsPage({
 
   const jobs = await getPaginatedFeaturedJobs(currentPage, pageSize, filters);
 
-  const posterEmails = (jobs as any[])
-    .map((j: any) => j.postedByEmail)
-    .filter((e: string) => e);
-  const posterMap = await getJobPosters([...new Set(posterEmails)]);
-
   const serialized = jobs.map(
     (job: {
       slug: string;
@@ -75,9 +70,7 @@ export default async function JobsPage({
       source?: string;
       description?: string;
       applyUrl?: string;
-      postedByEmail?: string;
     }) => {
-      const poster = job.postedByEmail ? posterMap[job.postedByEmail] : undefined;
       return {
         slug: job.slug,
         title: job.title,
@@ -92,8 +85,6 @@ export default async function JobsPage({
         description: job.description || "",
         applyUrl: job.applyUrl || "",
         logo: logoMap[job.company] || "",
-        postedByName: poster?.name || "",
-        postedByImage: poster?.image || "",
       };
     }
   );

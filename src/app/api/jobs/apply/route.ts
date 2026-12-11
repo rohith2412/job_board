@@ -8,17 +8,28 @@ import { uploadToR2 } from "@/lib/r2";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.email) {
-    return NextResponse.json({ error: "Sign in to apply" }, { status: 401 });
-  }
 
   const formData = await req.formData();
   const jobSlug = formData.get("jobSlug") as string;
-  const note = (formData.get("note") as string) || "";
+  const note = ((formData.get("note") as string) || "").slice(0, 3000);
   const resume = formData.get("resume") as File | null;
 
   if (!jobSlug) {
     return NextResponse.json({ error: "Job slug required" }, { status: 400 });
+  }
+
+  // No account needed: signed-in people apply as themselves, guests give a name and email.
+  // "website" is a hidden field people never see, so anything in it came from a bot.
+  if (formData.get("website")) {
+    return NextResponse.json({ success: true });
+  }
+  const applicantEmail = (session?.user?.email || String(formData.get("email") || "")).trim().toLowerCase();
+  const applicantName = (session?.user?.name || String(formData.get("name") || "")).trim().slice(0, 100);
+  if (!applicantName) {
+    return NextResponse.json({ error: "Please add your name" }, { status: 400 });
+  }
+  if (applicantEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(applicantEmail)) {
+    return NextResponse.json({ error: "Please add a valid email" }, { status: 400 });
   }
 
   await connectDB();
@@ -30,7 +41,7 @@ export async function POST(req: NextRequest) {
 
   const existing = await Application.findOne({
     jobSlug,
-    applicantEmail: session.user.email,
+    applicantEmail,
   });
   if (existing) {
     return NextResponse.json(
@@ -62,8 +73,8 @@ export async function POST(req: NextRequest) {
       jobSlug,
       jobTitle: (job as any).title,
       companyEmail: (job as any).postedByEmail || "",
-      applicantName: session.user.name || "",
-      applicantEmail: session.user.email,
+      applicantName,
+      applicantEmail,
       resumeUrl,
       note,
     });

@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getJobBySlug, getAllFeaturedJobs, getAdjacentJobs, getCompanyLogos } from "@/lib/data";
+import { getJobBySlug, getAllFeaturedJobs, getAdjacentJobs, getCompanyLogos, getRelatedJobs } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
 import PostedTime from "@/components/PostedTime";
 import ApplyButton from "@/components/ApplyButton";
-import AuthApplyButton from "@/components/AuthApplyButton";
-import AuthJobCard from "@/components/AuthJobCard";
 import JobDescription from "@/components/JobDescription";
 import SharePrompt from "@/components/SharePrompt";
 import ShareButton from "@/components/ShareButton";
@@ -66,11 +64,36 @@ export default async function JobDetailPage({
     notFound();
   }
 
-  const [snippet, adjacent, companyLogo] = await Promise.all([
+  const [snippet, adjacent, logos, related] = await Promise.all([
     Promise.resolve(cleanSnippet(job.snippet)),
     getAdjacentJobs(id),
-    getCompanyLogos().then((logos) => logos[job.company] || ""),
+    getCompanyLogos(),
+    getRelatedJobs(id, job.company, job.experienceType),
   ]);
+  const companyLogo = logos[job.company] || "";
+  const jobUrl = `https://www.reblet.com/jobs/${job.slug}`;
+  const jobType = job.experienceType || (/intern/i.test(job.title) ? "Internship" : "");
+
+  // The apply button, full size in the card and compact in the side panel. Anyone can apply; no account needed.
+  const applyCta = (size: "lg" | "sm") =>
+    job.source === "company" && !job.applyUrl ? (
+      <ApplyButton slug={job.slug} />
+    ) : (
+      <a
+        href={job.applyUrl || job.link}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-apply-btn
+        className={`flex items-center justify-center gap-3 w-full rounded-full transition-all text-black font-semibold border-2 border-black bg-green-400 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] ${
+          size === "lg" ? "mt-2 py-3 text-base sm:py-4 sm:text-lg" : "py-2.5 text-base"
+        }`}
+      >
+        Apply
+        <svg width={size === "lg" ? 20 : 18} height={size === "lg" ? 20 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M7 17L17 7" /><path d="M7 7h10v10" />
+        </svg>
+      </a>
+    );
   const companySlug = slugifyCompany(job.company);
 
   const parsedLocation = parseJobLocation(job.location);
@@ -170,13 +193,13 @@ export default async function JobDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <main className="min-h-screen bg-gray-50/50 dark:bg-[#0f1113]">
-        <div className="mx-auto max-w-2xl px-4 sm:px-6 overflow-hidden">
-          <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5 relative z-10">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:max-w-6xl">
+          <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5">
             <Link
               href="/jobs"
               className="-my-2 flex shrink-0 items-center gap-2 py-2 text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 transition-colors"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
               </svg>
               All Jobs
@@ -190,140 +213,173 @@ export default async function JobDetailPage({
             </Link>
           </nav>
 
-          <div className="pb-8 pt-1 sm:py-10">
-            <div className="w-full flex flex-col gap-5">
-              {/* Desktop: arrows + card side by side. Mobile: card full width */}
-              <div className="w-full flex items-center gap-3">
-                {/* Left arrow - hidden on mobile */}
-                {adjacent.prev ? (
-                  <Link
-                    href={`/jobs/${adjacent.prev.slug}`}
-                    className="hidden sm:flex shrink-0 w-10 h-10 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] items-center justify-center text-gray-400 dark:text-zinc-500 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
-                    title={adjacent.prev.title}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M15 18l-6-6 6-6" />
-                    </svg>
-                  </Link>
-                ) : (
-                  <div className="hidden sm:block shrink-0 w-10 h-10" />
-                )}
-
-                {/* Card */}
-                <AuthJobCard>
-                  <div className="flex-1 min-w-0 bg-white dark:bg-[#0f1113] rounded-2xl border border-gray-200 dark:border-white/15 shadow-sm p-5 sm:p-12 flex flex-col gap-5 sm:gap-6">
-                    <div className="flex items-center gap-3">
-                      {companyLogo && (
-                        <img
-                          src={companyLogo}
-                          alt={job.company}
-                          className="w-12 h-12 rounded-xl object-contain bg-white dark:bg-[#0f1113] p-1 border border-gray-200 dark:border-white/15 flex-shrink-0"
-                        />
+          {/* The role on the left; on wide screens a sticky summary and related roles fill the right. */}
+          <div className="grid gap-5 pb-10 pt-1 sm:pt-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-16">
+            <div className="flex min-w-0 flex-col gap-5">
+              <article className={`${CARD} flex flex-col gap-5 p-5 sm:gap-6 sm:p-10`}>
+                <div className="flex items-center gap-3">
+                  <CompanyMark logo={companyLogo} company={job.company} />
+                  <div className="flex-1 min-w-0">
+                    <Link
+                      href={`/companies/${companySlug}`}
+                      className="text-base font-semibold text-gray-700 dark:text-zinc-300 hover:text-gray-500 dark:hover:text-zinc-400 transition-colors"
+                    >
+                      {job.company}
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-400 dark:text-zinc-500 mt-1">
+                      {job.location && (
+                        <span className="inline-flex items-start gap-1.5">
+                          <svg className="mt-[0.25em] shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                          </svg>
+                          {job.location}
+                        </span>
                       )}
-                      <div className="flex-1 min-w-0">
-                        <Link
-                          href={`/companies/${companySlug}`}
-                          className="text-base font-semibold text-gray-700 dark:text-zinc-300 hover:text-gray-500 dark:hover:text-zinc-400 transition-colors"
-                        >
-                          {job.company}
-                        </Link>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-400 dark:text-zinc-500 mt-1">
-                          {job.location && (
-                            <span className="inline-flex items-start gap-1.5">
-                              <svg className="mt-[0.25em] shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
-                                <circle cx="12" cy="10" r="3" />
-                              </svg>
-                              {job.location}
-                            </span>
-                          )}
-                          {job.createdAt && <PostedTime date={job.createdAt} />}
-                        </div>
-                      </div>
-                      <ShareButton title={job.title} company={job.company} slug={id} />
+                      {job.createdAt && <PostedTime date={job.createdAt} />}
                     </div>
-
-                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-100 leading-tight tracking-tight break-words">
-                      {job.title}
-                    </h1>
-
-                    {job.salary && (
-                      <span className="text-base text-gray-500 dark:text-zinc-400 font-medium">{formatSalary(job.salary)}</span>
-                    )}
-
-                    {(job.description || snippet) && (
-                      <JobDescription text={job.description || snippet} />
-                    )}
-
-                    {job.source === "company" && !job.applyUrl ? (
-                      <ApplyButton slug={job.slug} />
-                    ) : (
-                      <a
-                        href={job.applyUrl || job.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-apply-btn
-                        className="mt-2 flex items-center justify-center gap-3 w-full py-3 sm:py-4 rounded-full transition-all text-black text-base sm:text-lg font-semibold border-2 border-black bg-green-400 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px]"
-                      >
-                        Apply
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M7 17L17 7" /><path d="M7 7h10v10" />
-                        </svg>
-                      </a>
-                    )}
                   </div>
-                </AuthJobCard>
-                <SharePrompt title={job.title} company={job.company} slug={id} />
+                  <ShareButton title={job.title} company={job.company} slug={id} />
+                </div>
 
-                {/* Right arrow - hidden on mobile */}
-                {adjacent.next ? (
-                  <Link
-                    href={`/jobs/${adjacent.next.slug}`}
-                    className="hidden sm:flex shrink-0 w-10 h-10 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] items-center justify-center text-gray-400 dark:text-zinc-500 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
-                    title={adjacent.next.title}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 18l6-6-6-6" />
-                    </svg>
-                  </Link>
-                ) : (
-                  <div className="hidden sm:block shrink-0 w-10 h-10" />
-                )}
-              </div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-100 leading-tight tracking-tight break-words">
+                  {job.title}
+                </h1>
 
-              {/* Mobile nav arrows - below card */}
-              <div className="flex sm:hidden items-center justify-center gap-3">
-                {adjacent.prev ? (
-                  <Link
-                    href={`/jobs/${adjacent.prev.slug}`}
-                    className="press flex h-11 flex-1 items-center justify-center gap-2 px-5 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] text-sm font-medium text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M15 18l-6-6 6-6" />
-                    </svg>
-                    Prev
-                  </Link>
-                ) : (
-                  <div className="flex-1" />
+                {(job.salary || jobType || parsedLocation.remote) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {job.salary && <span className={CHIP}>{formatSalary(job.salary)}</span>}
+                    {jobType && <span className={CHIP}>{jobType}</span>}
+                    {parsedLocation.remote && <span className={`${CHIP} !bg-emerald-50 !text-emerald-700 dark:!bg-emerald-500/15 dark:!text-emerald-400`}>Remote</span>}
+                  </div>
                 )}
-                {adjacent.next ? (
-                  <Link
-                    href={`/jobs/${adjacent.next.slug}`}
-                    className="press flex h-11 flex-1 items-center justify-center gap-2 px-5 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0f1113] text-sm font-medium text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-zinc-200 hover:border-gray-400 transition-colors"
-                  >
-                    Next
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 18l6-6-6-6" />
-                    </svg>
-                  </Link>
-                ) : (
-                  <div className="flex-1" />
+
+                {(job.description || snippet) && (
+                  <JobDescription text={job.description || snippet} />
                 )}
-              </div>
+
+                {applyCta("lg")}
+              </article>
+              <SharePrompt title={job.title} company={job.company} slug={id} />
+
+              {/* Previous and next roles, with their titles */}
+              {(adjacent.prev || adjacent.next) && (
+                <div className="grid grid-cols-2 gap-3">
+                  {adjacent.prev ? (
+                    <Link href={`/jobs/${adjacent.prev.slug}`} className={`${CARD} press group flex flex-col gap-1 p-4 transition-colors hover:border-gray-300 dark:hover:border-white/25`}>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-400 dark:text-zinc-500">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+                        Previous
+                      </span>
+                      <span className="line-clamp-2 text-sm font-semibold leading-snug text-gray-800 group-hover:text-gray-950 dark:text-zinc-200 dark:group-hover:text-white">{adjacent.prev.title}</span>
+                    </Link>
+                  ) : (
+                    <div />
+                  )}
+                  {adjacent.next ? (
+                    <Link href={`/jobs/${adjacent.next.slug}`} className={`${CARD} press group flex flex-col items-end gap-1 p-4 text-right transition-colors hover:border-gray-300 dark:hover:border-white/25`}>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-400 dark:text-zinc-500">
+                        Next
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+                      </span>
+                      <span className="line-clamp-2 text-sm font-semibold leading-snug text-gray-800 group-hover:text-gray-950 dark:text-zinc-200 dark:group-hover:text-white">{adjacent.next.title}</span>
+                    </Link>
+                  ) : (
+                    <div />
+                  )}
+                </div>
+              )}
             </div>
+
+            <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-[calc(var(--header-h)+20px)] lg:self-start">
+              {/* At a glance (wide screens; phones already see all of this in the card above) */}
+              <section aria-label="At a glance" className={`${CARD} hidden flex-col gap-4 p-5 lg:flex`}>
+                <div className="flex items-center gap-3">
+                  <CompanyMark logo={companyLogo} company={job.company} size="sm" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-900 dark:text-zinc-100">{job.company}</p>
+                    <Link href={`/companies/${companySlug}`} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200">
+                      View company
+                    </Link>
+                  </div>
+                </div>
+                <dl className="flex flex-col divide-y divide-gray-100 text-sm dark:divide-white/10">
+                  {job.salary && <Fact label="Pay" value={formatSalary(job.salary)} />}
+                  {jobType && <Fact label="Type" value={jobType} />}
+                  {job.location && <Fact label="Location" value={job.location} />}
+                  {parsedLocation.remote && <Fact label="Work" value="Remote" />}
+                  {job.createdAt && <Fact label="Posted" value={<PostedTime date={job.createdAt} bare />} />}
+                </dl>
+                {applyCta("sm")}
+              </section>
+
+              {related.length > 0 && (
+                <section aria-labelledby="related-roles" className={`${CARD} p-5`}>
+                  <h2 id="related-roles" className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
+                    {related.some((r) => r.company === job.company) ? `More at ${job.company}` : "Similar roles"}
+                  </h2>
+                  <ul className="-mx-2 mt-2 flex flex-col">
+                    {related.map((r) => (
+                      <li key={r.slug}>
+                        <Link href={`/jobs/${r.slug}`} className="group flex items-start gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
+                          <CompanyMark logo={logos[r.company]} company={r.company} size="xs" />
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 text-sm font-medium leading-snug text-gray-800 group-hover:text-gray-950 dark:text-zinc-200 dark:group-hover:text-white">{r.title}</span>
+                            <span className="mt-0.5 block truncate text-xs text-gray-400 dark:text-zinc-500">
+                              {[r.company !== job.company ? r.company : null, r.location].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href="/jobs" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white">
+                    Browse all jobs
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                  </Link>
+                </section>
+              )}
+
+              <section aria-labelledby="share-role" className={`${CARD} p-5`}>
+                <h2 id="share-role" className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Know someone who&apos;d fit?</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">Send this role to a friend.</p>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(jobUrl)}`} target="_blank" rel="noopener noreferrer" className={SHARE}>LinkedIn</a>
+                  <a href={`https://wa.me/?text=${encodeURIComponent(`${job.title} at ${job.company} ${jobUrl}`)}`} target="_blank" rel="noopener noreferrer" className={SHARE}>WhatsApp</a>
+                  <a href={`https://x.com/intent/tweet?text=${encodeURIComponent(`${job.title} at ${job.company}`)}&url=${encodeURIComponent(jobUrl)}`} target="_blank" rel="noopener noreferrer" className={SHARE}>X</a>
+                </div>
+              </section>
+            </aside>
           </div>
         </div>
       </main>
     </>
+  );
+}
+
+const CARD = "rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f1113] dark:shadow-none";
+const CHIP = "inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700 dark:bg-white/10 dark:text-zinc-300";
+const SHARE =
+  "press flex h-10 items-center justify-center rounded-full border border-gray-200 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5";
+
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+      <dt className="shrink-0 text-gray-400 dark:text-zinc-500">{label}</dt>
+      <dd className="min-w-0 text-right font-medium text-gray-800 dark:text-zinc-200">{value}</dd>
+    </div>
+  );
+}
+
+// The company's logo, or its first letter on a soft tile when there's no logo.
+function CompanyMark({ logo, company, size = "md" }: { logo?: string; company: string; size?: "xs" | "sm" | "md" }) {
+  const box = size === "xs" ? "h-8 w-8 rounded-lg text-xs" : size === "sm" ? "h-10 w-10 rounded-xl text-sm" : "h-12 w-12 rounded-xl text-base";
+  return logo ? (
+    // eslint-disable-next-line @next/next/no-img-element -- company logos come from many hosts
+    <img src={logo} alt="" className={`${box} shrink-0 border border-gray-200 bg-white object-contain p-1 dark:border-white/15`} />
+  ) : (
+    <span aria-hidden="true" className={`${box} flex shrink-0 items-center justify-center bg-green-100 font-bold text-green-700 dark:bg-green-500/15 dark:text-green-400`}>
+      {company.charAt(0)}
+    </span>
   );
 }

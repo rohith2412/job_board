@@ -4,7 +4,6 @@ import { SavedJob } from "@/models/SavedJob";
 import { Company } from "@/models/Company";
 import { CompanyLogo } from "@/models/CompanyLogo";
 import { COMPANY_LOGOS_TAG } from "@/lib/company-logos";
-import { User } from "@/models/User";
 import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 
 export interface JobFilters {
@@ -145,19 +144,6 @@ export async function getJobFilterOptions() {
   }));
 }
 
-export async function getJobPosters(emails: string[]): Promise<Record<string, { name: string; image: string }>> {
-  "use cache";
-  cacheLife("minutes");
-  if (emails.length === 0) return {};
-  await connectDB();
-  const users = await User.find({ email: { $in: emails } }).select("email name image").lean();
-  const map: Record<string, { name: string; image: string }> = {};
-  for (const u of users) {
-    map[(u as any).email] = { name: (u as any).name, image: (u as any).image || "" };
-  }
-  return JSON.parse(JSON.stringify(map));
-}
-
 export async function getAdjacentJobs(slug: string) {
   "use cache";
   cacheLife("minutes");
@@ -171,4 +157,29 @@ export async function getAdjacentJobs(slug: string) {
   const prev = idx > 0 ? { slug: allSlugs[idx - 1].slug, title: allSlugs[idx - 1].title } : null;
   const next = idx < allSlugs.length - 1 ? { slug: allSlugs[idx + 1].slug, title: allSlugs[idx + 1].title } : null;
   return JSON.parse(JSON.stringify({ prev, next }));
+}
+
+export type RelatedJob = { slug: string; title: string; company: string; location: string; salary: string; createdAt: string };
+
+// Other roles to show beside a job: more from the same company first, then recent roles of the same kind.
+export async function getRelatedJobs(slug: string, company: string, experienceType?: string): Promise<RelatedJob[]> {
+  "use cache";
+  cacheLife("minutes");
+  await connectDB();
+  const fields = "slug title company location salary createdAt";
+  const sameCompany = await SavedJob.find({ featured: true, company, slug: { $ne: slug } })
+    .sort({ createdAt: -1 })
+    .limit(4)
+    .select(fields)
+    .lean();
+  const taken = [slug, ...sameCompany.map((j) => j.slug)];
+  const more =
+    sameCompany.length < 4
+      ? await SavedJob.find({ featured: true, slug: { $nin: taken }, ...(experienceType ? { experienceType } : {}) })
+          .sort({ createdAt: -1 })
+          .limit(4 - sameCompany.length)
+          .select(fields)
+          .lean()
+      : [];
+  return JSON.parse(JSON.stringify([...sameCompany, ...more]));
 }

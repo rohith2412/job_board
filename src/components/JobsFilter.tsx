@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
 import { formatSalary } from "@/lib/utils";
 
@@ -20,8 +19,6 @@ interface Job {
   description: string;
   applyUrl: string;
   logo: string;
-  postedByName?: string;
-  postedByImage?: string;
 }
 
 const DATE_OPTIONS = [
@@ -222,21 +219,9 @@ function timeAgo(dateStr: string, currentTime: number): string {
   return `${Math.floor(diffDays / 30)} months ago`;
 }
 
+// Opens the company's own application page. Anyone can apply; no account needed.
 function ApplyButton({ link }: { link: string }) {
   if (!link) return null;
-  const { data: session } = useSession();
-
-  if (!session) {
-    return (
-      <button
-        onClick={(e) => { e.stopPropagation(); signIn("google", { callbackUrl: window.location.href }); }}
-        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#0f1113] text-black dark:text-white text-xs font-semibold border border-gray-300 dark:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5 transition-all flex-shrink-0 cursor-pointer"
-      >
-        <svg width="14" height="14" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-        Sign in to apply
-      </button>
-    );
-  }
 
   return (
     <a
@@ -276,7 +261,6 @@ function JobsFilterInner({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = useSession();
 
   const selectedLocation = searchParams.get("location");
   const selectedCompany = searchParams.get("company");
@@ -542,9 +526,11 @@ function JobsFilterInner({
                 className="relative rounded-2xl border border-gray-100 bg-white dark:border-white/10 dark:bg-[#0f1113] overflow-hidden"
               >
                 <div
-                  onClick={() => session ? router.push(`/jobs/${job.slug}`) : undefined}
+                  onClick={() => router.push(`/jobs/${job.slug}`)}
+                  onKeyDown={(e) => e.key === "Enter" && router.push(`/jobs/${job.slug}`)}
+                  tabIndex={0}
                   role="link"
-                  className={`group block p-4 sm:p-5 h-full transition-all ${session ? "cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
+                  className={`group block p-4 sm:p-5 h-full transition-all cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50`}
                 >
                   <div className="flex flex-col gap-3 h-full">
                     <div className="flex items-center justify-between gap-2">
@@ -563,7 +549,7 @@ function JobsFilterInner({
                         <span className="text-sm text-gray-500 dark:text-zinc-400 font-medium truncate">{job.company}</span>
                       </span>
                       {job.source === "company" && (
-                        <span className="text-[10px] font-semibold text-green-700 dark:text-green-400 bg-green-200/60 dark:bg-green-500/20 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
+                        <span className="text-[10px] font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-white/10 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
                           Hiring
                         </span>
                       )}
@@ -586,39 +572,11 @@ function JobsFilterInner({
                         <p className="text-xs text-gray-400 dark:text-zinc-500">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
-                        {session ? (
-                          <ApplyButton link={job.link} />
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_3px_0_0_#000] flex-shrink-0">
-                            Apply
-                          </span>
-                        )}
+                        <ApplyButton link={job.link} />
                       </div>
-                      {job.postedByName && (
-                        <div className="flex items-center gap-1.5 pt-1.5">
-                          {job.postedByImage ? (
-                            <img src={job.postedByImage} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />
-                          ) : (
-                            <div className="w-4 h-4 rounded-full bg-gray-200 dark:bg-white/15 flex items-center justify-center text-[8px] font-semibold text-gray-500 dark:text-zinc-400">
-                              {job.postedByName[0]?.toUpperCase()}
-                            </div>
-                          )}
-                          <span className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">Shared by {job.postedByName}</span>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
-                {!session && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-2xl">
-                    <button
-                      onClick={() => signIn("google", { callbackUrl: window.location.href })}
-                      className="cursor-pointer hover:opacity-90 transition-opacity"
-                    >
-                      <img src="/google-signin-button.svg" alt="Sign in with Google" className="h-10" />
-                    </button>
-                  </div>
-                )}
               </div>
             ))}
           </div>
@@ -628,12 +586,14 @@ function JobsFilterInner({
               job.source === "company" ? (
                 <div
                   key={job.slug}
-                  className="relative rounded-2xl border border-green-200 dark:border-green-500/30 bg-green-50/40 dark:bg-green-500/[0.04] overflow-hidden"
+                  className="relative rounded-2xl border border-gray-100 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:border-white/10 dark:bg-[#0f1113] dark:shadow-none overflow-hidden"
                 >
                   <div
-                    onClick={() => session ? router.push(`/jobs/${job.slug}`) : undefined}
+                    onClick={() => router.push(`/jobs/${job.slug}`)}
+                    onKeyDown={(e) => e.key === "Enter" && router.push(`/jobs/${job.slug}`)}
+                    tabIndex={0}
                     role="link"
-                    className={`group block transition-all ${session ? "cursor-pointer hover:border-green-300 hover:shadow-md hover:shadow-green-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
+                    className={`group block transition-all cursor-pointer hover:border-gray-200 dark:hover:border-white/15`}
                   >
                     <div className="p-4 sm:p-5 flex flex-col gap-3">
                       <div className="flex items-center gap-3">
@@ -665,7 +625,7 @@ function JobsFilterInner({
                             )}
                           </div>
                         </div>
-                        <span className="text-[10px] font-semibold text-green-700 dark:text-green-400 bg-green-200/60 dark:bg-green-500/20 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
+                        <span className="text-[10px] font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-white/10 px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wider">
                           Hiring
                         </span>
                       </div>
@@ -684,61 +644,30 @@ function JobsFilterInner({
                         <p className="text-xs text-gray-400 dark:text-zinc-500">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
-                        {session ? (
-                          job.applyUrl ? (
-                            <a
-                              href={job.applyUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
-                            >
-                              Apply
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M7 17L17 7" /><path d="M7 7h10v10" />
-                              </svg>
-                            </a>
-                          ) : (
-                            <span
-                              onClick={(e) => { e.stopPropagation(); router.push(`/jobs/${job.slug}/apply`); }}
-                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0 cursor-pointer"
-                            >
-                              Apply on Reblet
-                            </span>
-                          )
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] flex-shrink-0">
+                        {job.applyUrl ? (
+                          <a
+                            href={job.applyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
+                          >
                             Apply
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M7 17L17 7" /><path d="M7 7h10v10" />
                             </svg>
+                          </a>
+                        ) : (
+                          <span
+                            onClick={(e) => { e.stopPropagation(); router.push(`/jobs/${job.slug}/apply`); }}
+                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0 cursor-pointer"
+                          >
+                            Apply on Reblet
                           </span>
                         )}
                       </div>
-                      {job.postedByName && (
-                        <div className="flex items-center gap-1.5 pt-1.5">
-                          {job.postedByImage ? (
-                            <img src={job.postedByImage} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />
-                          ) : (
-                            <div className="w-4 h-4 rounded-full bg-gray-200 dark:bg-white/15 flex items-center justify-center text-[8px] font-semibold text-gray-500 dark:text-zinc-400">
-                              {job.postedByName[0]?.toUpperCase()}
-                            </div>
-                          )}
-                          <span className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">Shared by {job.postedByName}</span>
-                        </div>
-                      )}
                     </div>
                   </div>
-                  {!session && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-2xl">
-                      <button
-                        onClick={() => signIn("google", { callbackUrl: window.location.href })}
-                        className="cursor-pointer hover:opacity-90 transition-opacity"
-                      >
-                        <img src="/google-signin-button.svg" alt="Sign in with Google" className="h-10" />
-                      </button>
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div
@@ -746,9 +675,11 @@ function JobsFilterInner({
                   className="relative rounded-2xl border border-gray-100 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:border-white/10 dark:bg-[#0f1113] dark:shadow-none overflow-hidden"
                 >
                   <div
-                    onClick={() => session ? router.push(`/jobs/${job.slug}`) : undefined}
+                    onClick={() => router.push(`/jobs/${job.slug}`)}
+                    onKeyDown={(e) => e.key === "Enter" && router.push(`/jobs/${job.slug}`)}
+                    tabIndex={0}
                     role="link"
-                    className={`group block p-4 sm:p-5 transition-all ${session ? "cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50" : "blur-[2px] opacity-60 select-none pointer-events-none"}`}
+                    className={`group block p-4 sm:p-5 transition-all cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50`}
                   >
                     {/* Phones stack the card and put the time and Apply in a row along the bottom, so the title and
                         location get the full width; wider screens keep Apply on the right. */}
@@ -798,41 +729,10 @@ function JobsFilterInner({
                         <p className="text-xs text-gray-400 dark:text-zinc-500 sm:hidden">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
-                        {session ? (
-                          <ApplyButton link={job.link} />
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] flex-shrink-0">
-                            Apply
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M5 12h14" /><path d="M12 5l7 7-7 7" />
-                            </svg>
-                          </span>
-                        )}
+                        <ApplyButton link={job.link} />
                       </div>
                     </div>
-                    {job.postedByName && (
-                      <div className="flex items-center gap-1.5 pt-2.5">
-                        {job.postedByImage ? (
-                          <img src={job.postedByImage} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />
-                        ) : (
-                          <div className="w-4 h-4 rounded-full bg-gray-200 dark:bg-white/15 flex items-center justify-center text-[8px] font-semibold text-gray-500 dark:text-zinc-400">
-                            {job.postedByName[0]?.toUpperCase()}
-                          </div>
-                        )}
-                        <span className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">Shared by {job.postedByName}</span>
-                      </div>
-                    )}
                   </div>
-                  {!session && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-[#0f1113]/40 backdrop-blur-[1px] rounded-2xl">
-                      <button
-                        onClick={() => signIn("google", { callbackUrl: window.location.href })}
-                        className="cursor-pointer hover:opacity-90 transition-opacity"
-                      >
-                        <img src="/google-signin-button.svg" alt="Sign in with Google" className="h-10" />
-                      </button>
-                    </div>
-                  )}
                 </div>
               )
             )}

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 
-export default function PostedTime({ date }: { date: string }) {
+// `bare` drops the "Posted" prefix and the grey styling, for places that label it themselves.
+export default function PostedTime({ date, bare = false }: { date: string; bare?: boolean }) {
   const [label, setLabel] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,5 +23,6 @@ export default function PostedTime({ date }: { date: string }) {
 
   if (!label) return null;
 
+  if (bare) return <span>{label}</span>;
   return <span className="text-sm text-gray-400 dark:text-zinc-500">Posted {label}</span>;
 }
