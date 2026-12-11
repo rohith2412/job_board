@@ -32,14 +32,14 @@ export default function WelcomePage() {
 
   if (status === "loading" || status === "unauthenticated") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
-        <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f1113]">
+        <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin dark:border-white/10" />
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-6">
+    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#0f1113]">
       <div className="w-full max-w-sm flex flex-col items-center">
         <img
           src="/favicon.png"
@@ -47,7 +47,7 @@ export default function WelcomePage() {
           className="w-14 h-14 rounded-2xl mb-6"
         />
 
-        <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mb-5">
+        <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mb-5 dark:bg-green-500/15">
           <svg
             width="24"
             height="24"
@@ -62,14 +62,14 @@ export default function WelcomePage() {
           </svg>
         </div>
 
-        <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
+        <h1 className="text-2xl font-bold text-gray-900 text-center mb-2 dark:text-zinc-100">
           You&apos;re in, {session?.user?.name?.split(" ")[0] || "there"}!
         </h1>
-        <p className="text-sm text-gray-500 text-center mb-8">
+        <p className="text-sm text-gray-500 text-center mb-8 dark:text-zinc-400">
           One last thing before you start browsing.
         </p>
 
-        <div className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-5 mb-6">
+        <div className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-5 mb-6 dark:border-white/10 dark:bg-white/[0.03]">
           <div className="flex items-start gap-3">
             <div className="relative mt-0.5 shrink-0">
               <div className="w-5 h-5 rounded bg-green-500 flex items-center justify-center">
@@ -89,10 +89,10 @@ export default function WelcomePage() {
               <div className="absolute inset-0 rounded bg-green-500/10 backdrop-blur-[1px] pointer-events-none" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-gray-800">
+              <p className="text-sm font-semibold text-gray-800 dark:text-zinc-200">
                 Email me about new job openings
               </p>
-              <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+              <p className="text-xs text-gray-500 mt-1 leading-relaxed dark:text-zinc-400">
                 We&apos;ll send you relevant SWE internship and new grad roles
                 as they get posted. You can unsubscribe anytime from your
                 profile settings.
@@ -109,7 +109,7 @@ export default function WelcomePage() {
           {loading ? "Setting up..." : "Agree & browse jobs"}
         </button>
 
-        <p className="text-xs text-gray-400 mt-4 text-center">
+        <p className="text-xs text-gray-400 mt-4 text-center dark:text-zinc-500">
           By continuing you agree to receive emails from Reblet about job
           openings relevant to your profile.
         </p>

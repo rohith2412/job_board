@@ -212,14 +212,14 @@ export default function FeaturedForm({
   }
 
   const inputClass =
-    "w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent";
+    "w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent dark:border-white/20 dark:text-zinc-100 dark:placeholder:text-zinc-500";
 
   return (
     <div ref={editorTop} className="scroll-mt-24">
     <div
       role="tablist"
       aria-label="Editor view"
-      className="mb-6 grid grid-cols-2 rounded-full border-2 border-black bg-white p-1 lg:hidden"
+      className="mb-6 grid grid-cols-2 rounded-full border-2 border-black bg-white p-1 lg:hidden dark:bg-[#0f1113]"
     >
       {(["edit", "preview"] as const).map((view) => (
         <button
@@ -229,7 +229,7 @@ export default function FeaturedForm({
           aria-selected={mobileView === view}
           onClick={() => showMobileView(view)}
           className={`rounded-full py-2 text-sm font-semibold transition-colors ${
-            mobileView === view ? "bg-green-300 text-black" : "text-gray-500"
+            mobileView === view ? "bg-green-300 text-black" : "text-gray-500 dark:text-zinc-400"
           }`}
         >
           {view === "edit" ? "Edit" : "Preview"}
@@ -242,28 +242,28 @@ export default function FeaturedForm({
       className={`${mobileView === "preview" ? "hidden" : "flex"} min-w-0 flex-col gap-4 lg:flex`}
     >
       <div>
-        <span className="block text-xs font-medium text-gray-700 mb-2">
+        <span className="block text-xs font-medium text-gray-700 mb-2 dark:text-zinc-300">
           Professional photo *
         </span>
         <div className="flex items-center gap-4">
-          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-gray-300 bg-gray-100">
+          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-gray-300 bg-gray-100 dark:border-white/20 dark:bg-white/10">
             {photoPreview ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoPreview} alt="Your profile photo" className="h-full w-full object-cover" />
             ) : (
-              <svg className="h-full w-full text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg className="h-full w-full text-gray-300 dark:text-zinc-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z" />
               </svg>
             )}
             {photoUploading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-[11px] font-medium text-gray-700">
+              <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-[11px] font-medium text-gray-700 dark:text-zinc-300">
                 Uploading…
               </div>
             )}
           </div>
           <div className="flex flex-col gap-1">
             <label
-              className={`self-start rounded-full border border-gray-300 px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-green-500 ${photoUploading ? "pointer-events-none opacity-50" : "cursor-pointer"}`}
+              className={`self-start rounded-full border border-gray-300 px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-green-500 dark:border-white/20 dark:text-zinc-200 dark:hover:bg-white/5 ${photoUploading ? "pointer-events-none opacity-50" : "cursor-pointer"}`}
             >
               {photoUrl ? "Change photo" : "Upload photo"}
               <input
@@ -275,7 +275,7 @@ export default function FeaturedForm({
                 className="sr-only"
               />
             </label>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-400 dark:text-zinc-500">
               Clear headshot. JPG, PNG, or WebP. You&apos;ll position it next.
             </span>
           </div>
@@ -288,7 +288,7 @@ export default function FeaturedForm({
           />
         )}
         {photoError && (
-          <p role="alert" className="mt-2 text-sm text-red-600">
+          <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
             {photoError}
           </p>
         )}
@@ -296,7 +296,7 @@ export default function FeaturedForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             Full name *
           </label>
           <input
@@ -310,7 +310,7 @@ export default function FeaturedForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             Email
           </label>
           <input
@@ -318,14 +318,14 @@ export default function FeaturedForm({
             readOnly
             value={email}
             title="Your profile is tied to the account you signed in with"
-            className={`${inputClass} bg-gray-50 text-gray-500 cursor-not-allowed`}
+            className={`${inputClass} bg-gray-50 text-gray-500 cursor-not-allowed dark:bg-white/[0.03] dark:text-zinc-400`}
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             School *
           </label>
           <input
@@ -339,7 +339,7 @@ export default function FeaturedForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             Graduation year *
           </label>
           <input
@@ -358,7 +358,7 @@ export default function FeaturedForm({
       </div>
 
       <div>
-        <label htmlFor="featured-country" className="block text-xs font-medium text-gray-700 mb-1">
+        <label htmlFor="featured-country" className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
           Country *
         </label>
         <div className="flex items-center gap-3">
@@ -389,11 +389,11 @@ export default function FeaturedForm({
             />
           )}
         </div>
-        <p className="mt-1 text-xs text-gray-400">Shown as a flag next to your name.</p>
+        <p className="mt-1 text-xs text-gray-400 dark:text-zinc-500">Shown as a flag next to your name.</p>
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-gray-700 mb-1">
+        <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
           Headline *
         </label>
         <input
@@ -408,8 +408,8 @@ export default function FeaturedForm({
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="block text-xs font-medium text-gray-700">Highlights *</legend>
-        <p className="-mt-1 mb-1 text-xs text-gray-400">
+        <legend className="block text-xs font-medium text-gray-700 dark:text-zinc-300">Highlights *</legend>
+        <p className="-mt-1 mb-1 text-xs text-gray-400 dark:text-zinc-500">
           Your top achievements, shown front and center to recruiters. Be specific: names, numbers, results.
         </p>
         {highlights.map((h, i) => {
@@ -444,7 +444,7 @@ export default function FeaturedForm({
                     type="button"
                     onClick={() => setHighlights((prev) => prev.filter((_, j) => j !== i))}
                     aria-label={`Remove highlight ${i + 1}`}
-                    className="px-2 text-sm text-gray-400 hover:text-red-500"
+                    className="px-2 text-sm text-gray-400 hover:text-red-500 dark:text-zinc-500"
                   >
                     Remove
                   </button>
@@ -457,7 +457,7 @@ export default function FeaturedForm({
           <button
             type="button"
             onClick={() => setHighlights((prev) => [...prev, { kind: "award", text: "" }])}
-            className="self-start text-sm font-medium text-green-600 hover:text-green-700"
+            className="self-start text-sm font-medium text-green-600 hover:text-green-700 dark:text-green-400"
           >
             + Add another highlight
           </button>
@@ -465,7 +465,7 @@ export default function FeaturedForm({
       </fieldset>
 
       <div>
-        <label className="block text-xs font-medium text-gray-700 mb-1">
+        <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
           Skills (comma separated)
         </label>
         <input
@@ -479,7 +479,7 @@ export default function FeaturedForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             LinkedIn URL
           </label>
           <input
@@ -491,7 +491,7 @@ export default function FeaturedForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             GitHub URL
           </label>
           <input
@@ -506,7 +506,7 @@ export default function FeaturedForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             Resume URL
           </label>
           <input
@@ -518,7 +518,7 @@ export default function FeaturedForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">
+          <label className="block text-xs font-medium text-gray-700 mb-1 dark:text-zinc-300">
             Portfolio / Website
           </label>
           <input
@@ -533,7 +533,7 @@ export default function FeaturedForm({
 
       {links.length > 0 && (
         <div className="flex flex-col gap-2">
-          <label className="block text-xs font-medium text-gray-700">
+          <label className="block text-xs font-medium text-gray-700 dark:text-zinc-300">
             Additional links
           </label>
           {links.map((link, i) => (
@@ -548,7 +548,7 @@ export default function FeaturedForm({
               <button
                 type="button"
                 onClick={() => removeLink(i)}
-                className="px-3 text-gray-400 hover:text-red-500 text-sm flex-shrink-0"
+                className="px-3 text-gray-400 hover:text-red-500 text-sm flex-shrink-0 dark:text-zinc-500"
               >
                 Remove
               </button>
@@ -561,19 +561,19 @@ export default function FeaturedForm({
         <button
           type="button"
           onClick={addLink}
-          className="self-start text-sm text-green-600 hover:text-green-700 font-medium"
+          className="self-start text-sm text-green-600 hover:text-green-700 font-medium dark:text-green-400"
         >
           + Add another link
         </button>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row">
         {mode === "edit" && (
           <a
             href={successHref}
-            className="flex-1 rounded-full border border-gray-300 py-3 text-center text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="flex-1 rounded-full border border-gray-300 py-3 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-white/20 dark:text-zinc-300 dark:hover:bg-white/5"
           >
             Cancel
           </a>
@@ -592,7 +592,7 @@ export default function FeaturedForm({
       className={`${mobileView === "edit" ? "hidden" : "block"} lg:sticky lg:top-24 lg:block`}
       aria-label="Live preview"
     >
-      <p className="mb-3 hidden text-center text-xs font-semibold uppercase tracking-wide text-gray-400 lg:block">
+      <p className="mb-3 hidden text-center text-xs font-semibold uppercase tracking-wide text-gray-400 lg:block dark:text-zinc-500">
         Live preview
       </p>
       <FeaturedCard profile={preview} />

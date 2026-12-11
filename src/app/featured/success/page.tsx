@@ -61,13 +61,13 @@ export default async function FeaturedSuccessPage({
 
   if (record.removedAt) {
     return (
-      <main className="min-h-screen bg-white">
+      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
         <div className="mx-auto max-w-xl px-6 py-16">
-          <h1 className="text-2xl font-bold text-gray-900">Your featured profile was removed</h1>
-          <p className="text-gray-500 mt-2">Recruiters no longer see it, and its details and photo were deleted.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">Your featured profile was removed</h1>
+          <p className="text-gray-500 mt-2 dark:text-zinc-400">Recruiters no longer see it, and its details and photo were deleted.</p>
           <Link
             href="/featured"
-            className="mt-6 inline-block text-sm font-semibold text-green-700 hover:text-green-800"
+            className="mt-6 inline-block text-sm font-semibold text-green-700 hover:text-green-800 dark:text-green-400"
           >
             Get featured again →
           </Link>
@@ -78,15 +78,15 @@ export default async function FeaturedSuccessPage({
 
   if (expired) {
     return (
-      <main className="min-h-screen bg-white">
+      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
         <div className="mx-auto max-w-xl px-6 py-16">
-          <h1 className="text-2xl font-bold text-gray-900">Your featured profile has expired</h1>
-          <p className="text-gray-500 mt-2">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">Your featured profile has expired</h1>
+          <p className="text-gray-500 mt-2 dark:text-zinc-400">
             Your 30-day featured period ended{expiresOn ? ` on ${expiresOn}` : ""}.
           </p>
           <Link
             href="/featured"
-            className="mt-6 inline-block text-sm font-semibold text-green-700 hover:text-green-800"
+            className="mt-6 inline-block text-sm font-semibold text-green-700 hover:text-green-800 dark:text-green-400"
           >
             Get featured again →
           </Link>
@@ -97,19 +97,19 @@ export default async function FeaturedSuccessPage({
 
   if (profile.headline && edit !== "1") {
     return (
-      <main className="min-h-screen bg-white">
+      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
         <div className="mx-auto flex max-w-xl flex-col items-center px-6 py-8 text-center">
           {record.hidden ? (
             <>
-              <h1 className="text-2xl font-bold text-gray-900">Your profile is hidden</h1>
-              <p className="mt-1 text-sm text-gray-500">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">Your profile is hidden</h1>
+              <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
                 Recruiters can&apos;t see it right now. Your paid period still runs until {expiresOn}.
               </p>
             </>
           ) : (
             <>
-              <h1 className="text-2xl font-bold text-gray-900">You&apos;re featured!</h1>
-              <p className="mt-1 text-sm text-gray-500">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">You&apos;re featured!</h1>
+              <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
                 This is how recruiters see your profile until {expiresOn}.
               </p>
             </>
@@ -124,7 +124,7 @@ export default async function FeaturedSuccessPage({
             >
               Edit profile
             </Link>
-            <Link href="/jobs" className="text-sm font-semibold text-green-700 hover:text-green-800">
+            <Link href="/jobs" className="text-sm font-semibold text-green-700 hover:text-green-800 dark:text-green-400">
               Back to jobs →
             </Link>
           </div>
@@ -136,12 +136,12 @@ export default async function FeaturedSuccessPage({
 
   const editing = Boolean(profile.headline);
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <h1 className="text-2xl font-bold text-gray-900">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">
           {editing ? "Edit your profile" : "Build your featured profile"}
         </h1>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
           {editing
             ? `Changes go live as soon as you save. You're featured until ${expiresOn}.`
             : `This is what recruiters will see on Reblet until ${expiresOn}. The preview updates as you type.`}

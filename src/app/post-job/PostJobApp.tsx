@@ -277,7 +277,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-2xl flex flex-col min-h-screen px-6">
         <nav className="flex items-center justify-between py-5">
           <Link
@@ -288,12 +288,12 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
                 loadDashboard();
               }
             }}
-            className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors"
+            className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors dark:text-zinc-400 dark:hover:text-zinc-100"
           >
             &larr; {step === "dashboard" || step === "company" ? "Back" : "Dashboard"}
           </Link>
           {(step === "job" || step === "edit") && (
-            <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+            <span className="text-xs font-medium text-gray-400 uppercase tracking-wider dark:text-zinc-500">
               {step === "edit" ? "Edit Job" : "New Job"}
             </span>
           )}
@@ -302,22 +302,22 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
         {step === "company" && (
           <form onSubmit={handleCompanySubmit} className="flex-1 flex flex-col gap-6 py-4 max-w-xl mx-auto w-full">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">{companyExists ? "Edit company profile" : "Set up your company"}</h1>
-              <p className="text-sm text-gray-500 mt-1">{companyExists ? "Update your company details visible to candidates." : "Tell candidates about your company before posting a job."}</p>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{companyExists ? "Edit company profile" : "Set up your company"}</h1>
+              <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">{companyExists ? "Update your company details visible to candidates." : "Tell candidates about your company before posting a job."}</p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Company Name <span className="text-red-400">*</span></label>
-              <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g. Acme Inc." className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" required />
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Company Name <span className="text-red-400">*</span></label>
+              <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g. Acme Inc." className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" required />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Company Logo</label>
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Company Logo</label>
               <div className="flex items-center gap-4">
                 {companyLogo ? (
-                  <img src={companyLogo} alt="Logo preview" className="w-14 h-14 rounded-xl object-cover border border-gray-200" />
+                  <img src={companyLogo} alt="Logo preview" className="w-14 h-14 rounded-xl object-cover border border-gray-200 dark:border-white/10" />
                 ) : (
-                  <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 border border-gray-200">
+                  <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 border border-gray-200 dark:bg-white/10 dark:text-zinc-500 dark:border-white/10">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
                       <circle cx="8.5" cy="8.5" r="1.5" />
@@ -325,7 +325,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
                     </svg>
                   </div>
                 )}
-                <button type="button" onClick={() => logoInputRef.current?.click()} disabled={uploading} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer disabled:opacity-50">
+                <button type="button" onClick={() => logoInputRef.current?.click()} disabled={uploading} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer disabled:opacity-50 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30">
                   {uploading ? "Uploading..." : companyLogo ? "Change" : "Upload"}
                 </button>
                 <input ref={logoInputRef} type="file" accept="image/*" onChange={handleLogoChange} className="hidden" />
@@ -333,18 +333,18 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Description</label>
-              <textarea value={companyDesc} onChange={(e) => setCompanyDesc(e.target.value)} placeholder="What does your company do?" rows={3} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors resize-none" />
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Description</label>
+              <textarea value={companyDesc} onChange={(e) => setCompanyDesc(e.target.value)} placeholder="What does your company do?" rows={3} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors resize-none dark:border-white/10 dark:focus:border-white/40" />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Location</label>
-              <input type="text" value={companyLocation} onChange={(e) => setCompanyLocation(e.target.value)} placeholder="e.g. San Francisco, CA" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" />
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Location</label>
+              <input type="text" value={companyLocation} onChange={(e) => setCompanyLocation(e.target.value)} placeholder="e.g. San Francisco, CA" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Website</label>
-              <input type="url" value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} placeholder="https://yourcompany.com" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" />
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Website</label>
+              <input type="url" value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} placeholder="https://yourcompany.com" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" />
             </div>
 
             <button type="submit" disabled={saving || !companyName.trim()} className="mt-4 w-full py-3.5 rounded-full text-black text-base font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer">
@@ -358,16 +358,16 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {companyLogo && (
-                  <img src={companyLogo} alt={companyName} className="w-12 h-12 rounded-xl object-cover border border-gray-200" />
+                  <img src={companyLogo} alt={companyName} className="w-12 h-12 rounded-xl object-cover border border-gray-200 dark:border-white/10" />
                 )}
                 <div>
-                  <h1 className="text-2xl font-bold text-gray-900">{companyName}</h1>
-                  <p className="text-sm text-gray-500 mt-0.5">Employer Dashboard</p>
+                  <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{companyName}</h1>
+                  <p className="text-sm text-gray-500 mt-0.5 dark:text-zinc-400">Employer Dashboard</p>
                 </div>
               </div>
               <button
                 onClick={() => setStep("company")}
-                className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
               >
                 Edit Profile
               </button>
@@ -381,56 +381,56 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
             </button>
 
             <div className="flex flex-col gap-3">
-              <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
+              <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
                 Your Jobs ({postedJobs.length})
               </h2>
               {dashLoading ? (
-                <p className="text-sm text-gray-400 py-4 text-center">Loading...</p>
+                <p className="text-sm text-gray-400 py-4 text-center dark:text-zinc-500">Loading...</p>
               ) : postedJobs.length === 0 ? (
-                <p className="text-sm text-gray-400 py-8 text-center">No jobs posted yet. Post your first job above.</p>
+                <p className="text-sm text-gray-400 py-8 text-center dark:text-zinc-500">No jobs posted yet. Post your first job above.</p>
               ) : (
                 postedJobs.map((job) => (
-                  <div key={job._id} className="border border-gray-200 rounded-xl p-4 flex flex-col gap-3">
+                  <div key={job._id} className="border border-gray-200 rounded-xl p-4 flex flex-col gap-3 dark:border-white/10">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <Link href={`/jobs/${job.slug}`} className="text-base font-semibold text-gray-900 hover:text-gray-600 transition-colors">
+                        <Link href={`/jobs/${job.slug}`} className="text-base font-semibold text-gray-900 hover:text-gray-600 transition-colors dark:text-zinc-100 dark:hover:text-zinc-300">
                           {job.title}
                         </Link>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mt-1">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mt-1 dark:text-zinc-500">
                           {job.location && <span>{job.location}</span>}
                           {job.salary && <span>{job.salary}</span>}
                           <span>{job.experienceType}</span>
                         </div>
                       </div>
-                      <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${job.featured ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                      <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${job.featured ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" : "bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-zinc-400"}`}>
                         {job.featured ? "Live" : "Hidden"}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">
+                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium dark:bg-blue-500/10 dark:text-blue-400">
                         {job.applicationCount} application{job.applicationCount !== 1 ? "s" : ""}
                       </span>
-                      <span className="text-gray-300">|</span>
-                      <span className="text-gray-400">
+                      <span className="text-gray-300 dark:text-zinc-600">|</span>
+                      <span className="text-gray-400 dark:text-zinc-500">
                         Posted {new Date(job.createdAt).toLocaleDateString()}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         onClick={() => startEdit(job)}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
                       >
                         Edit
                       </button>
                       <button
                         onClick={() => toggleJobVisibility(job)}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
                       >
                         {job.featured ? "Hide" : "Make Live"}
                       </button>
                       <Link
                         href={`/jobs/${job.slug}`}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors"
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:border-gray-400 transition-colors dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30"
                       >
                         View
                       </Link>
@@ -442,32 +442,32 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
 
             {applications.length > 0 && (
               <div className="flex flex-col gap-3">
-                <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
+                <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
                   Applications ({applications.length})
                 </h2>
                 {applications.map((app) => (
-                  <div key={app._id} className="border border-gray-200 rounded-xl p-4 flex flex-col gap-2">
+                  <div key={app._id} className="border border-gray-200 rounded-xl p-4 flex flex-col gap-2 dark:border-white/10">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-sm font-semibold text-gray-900">{app.applicantName}</p>
-                        <p className="text-xs text-gray-400">{app.applicantEmail}</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">{app.applicantName}</p>
+                        <p className="text-xs text-gray-400 dark:text-zinc-500">{app.applicantEmail}</p>
                       </div>
-                      <span className="text-xs text-gray-400 shrink-0">
+                      <span className="text-xs text-gray-400 shrink-0 dark:text-zinc-500">
                         {new Date(app.createdAt).toLocaleDateString()}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500">
-                      Applied for <span className="font-medium text-gray-700">{app.jobTitle}</span>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">
+                      Applied for <span className="font-medium text-gray-700 dark:text-zinc-300">{app.jobTitle}</span>
                     </p>
                     {app.note && (
-                      <p className="text-xs text-gray-500 bg-gray-50 rounded-lg p-3 mt-1">{app.note}</p>
+                      <p className="text-xs text-gray-500 bg-gray-50 rounded-lg p-3 mt-1 dark:text-zinc-400 dark:bg-white/[0.03]">{app.note}</p>
                     )}
                     {app.resumeUrl && (
                       <a
                         href={app.resumeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 mt-1 w-fit"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 mt-1 w-fit dark:text-blue-400"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
@@ -487,38 +487,38 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
         {(step === "job" || step === "edit") && (
           <form onSubmit={handleJobSubmit} className="flex-1 flex flex-col gap-6 py-4 max-w-xl mx-auto w-full">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">
                 {step === "edit" ? "Edit job" : "Post a job"}
               </h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Posting as <span className="font-medium text-gray-700">{companyName}</span>
+              <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">
+                Posting as <span className="font-medium text-gray-700 dark:text-zinc-300">{companyName}</span>
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Job Title <span className="text-red-400">*</span></label>
-              <input type="text" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Senior Frontend Engineer" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" required />
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Job Title <span className="text-red-400">*</span></label>
+              <input type="text" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Senior Frontend Engineer" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" required />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Description <span className="text-red-400">*</span></label>
-              <textarea value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Describe the role, responsibilities, and requirements..." rows={6} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors resize-none" required />
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Description <span className="text-red-400">*</span></label>
+              <textarea value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Describe the role, responsibilities, and requirements..." rows={6} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors resize-none dark:border-white/10 dark:focus:border-white/40" required />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Location</label>
-                <input type="text" value={jobLocation} onChange={(e) => setJobLocation(e.target.value)} placeholder="e.g. Remote, New York" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" />
+                <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Location</label>
+                <input type="text" value={jobLocation} onChange={(e) => setJobLocation(e.target.value)} placeholder="e.g. Remote, New York" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Salary</label>
-                <input type="text" value={jobSalary} onChange={(e) => setJobSalary(e.target.value)} placeholder="e.g. $120k - $180k" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" />
+                <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Salary</label>
+                <input type="text" value={jobSalary} onChange={(e) => setJobSalary(e.target.value)} placeholder="e.g. $120k - $180k" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" />
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Job Type</label>
-              <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors bg-white">
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Job Type</label>
+              <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors bg-white dark:border-white/10 dark:focus:border-white/40 dark:bg-[#0f1113]">
                 <option value="Full-time">Full-time</option>
                 <option value="Part-time">Part-time</option>
                 <option value="Contract">Contract</option>
@@ -527,11 +527,11 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">
-                External Apply URL <span className="text-gray-400 font-normal">(optional)</span>
+              <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">
+                External Apply URL <span className="text-gray-400 font-normal dark:text-zinc-500">(optional)</span>
               </label>
-              <input type="url" value={applyUrl} onChange={(e) => setApplyUrl(e.target.value)} placeholder="https://yourcompany.com/careers/apply" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors" />
-              <p className="text-xs text-gray-400">Redirect applicants to your website. Leave blank to collect applications on Reblet.</p>
+              <input type="url" value={applyUrl} onChange={(e) => setApplyUrl(e.target.value)} placeholder="https://yourcompany.com/careers/apply" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors dark:border-white/10 dark:focus:border-white/40" />
+              <p className="text-xs text-gray-400 dark:text-zinc-500">Redirect applicants to your website. Leave blank to collect applications on Reblet.</p>
             </div>
 
             <button type="submit" disabled={saving || !jobTitle?.trim() || !jobDesc?.trim()} className="mt-4 w-full py-3.5 rounded-full text-black text-base font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer">
@@ -542,14 +542,14 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
 
         {step === "success" && (
           <div className="flex-1 flex flex-col items-center justify-center text-center pb-20 gap-6">
-            <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center dark:bg-green-500/15">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Job posted!</h1>
-              <p className="text-sm text-gray-500 mt-2">Your job listing is now live on Reblet.</p>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">Job posted!</h1>
+              <p className="text-sm text-gray-500 mt-2 dark:text-zinc-400">Your job listing is now live on Reblet.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
               <Link href={`/jobs/${createdSlug}`} className="flex-1 py-3 rounded-full text-center text-black text-sm font-semibold border-2 border-black bg-green-300 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all">
@@ -557,7 +557,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
               </Link>
               <button
                 onClick={() => loadDashboard()}
-                className="flex-1 py-3 rounded-full text-center text-sm font-medium text-gray-600 border border-gray-200 hover:border-gray-400 transition-colors cursor-pointer"
+                className="flex-1 py-3 rounded-full text-center text-sm font-medium text-gray-600 border border-gray-200 hover:border-gray-400 transition-colors cursor-pointer dark:text-zinc-400 dark:border-white/10 dark:hover:border-white/30"
               >
                 Dashboard
               </button>

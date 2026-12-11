@@ -53,14 +53,14 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       {structuredData(post).map((data, i) => (
         <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />
       ))}
       <article className="mx-auto max-w-2xl px-6 py-16">
         <Link
           href="/blog"
-          className="inline-flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors mb-8"
+          className="inline-flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors mb-8 dark:text-zinc-500 dark:hover:text-zinc-300"
         >
           <svg
             width="14"
@@ -79,21 +79,21 @@ export default async function BlogPostPage({
         </Link>
 
         <header className="mb-10">
-          <time className="text-sm text-gray-400">
+          <time className="text-sm text-gray-400 dark:text-zinc-500">
             {new Date(post.date).toLocaleDateString("en-US", {
               year: "numeric",
               month: "long",
               day: "numeric",
             })}
           </time>
-          <span className="text-sm text-gray-300 mx-2">·</span>
-          <span className="text-sm text-gray-400">{post.readTime}</span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mt-3 leading-tight">
+          <span className="text-sm text-gray-300 mx-2 dark:text-zinc-600">·</span>
+          <span className="text-sm text-gray-400 dark:text-zinc-500">{post.readTime}</span>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mt-3 leading-tight dark:text-zinc-100">
             {post.title}
           </h1>
         </header>
 
-        <div className="prose prose-gray max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-h2:text-xl prose-h2:mt-10 prose-h2:mb-4 prose-h3:text-lg prose-h3:mt-8 prose-h3:mb-3 prose-p:text-gray-600 prose-p:leading-relaxed prose-li:text-gray-600 prose-a:text-green-600 prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 prose-table:text-sm">
+        <div className="prose prose-gray max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-h2:text-xl prose-h2:mt-10 prose-h2:mb-4 prose-h3:text-lg prose-h3:mt-8 prose-h3:mb-3 prose-p:text-gray-600 prose-p:leading-relaxed prose-li:text-gray-600 prose-a:text-green-600 prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 prose-table:text-sm dark:prose-invert dark:prose-p:text-zinc-400 dark:prose-li:text-zinc-400 dark:prose-strong:text-zinc-100 dark:prose-a:text-green-400">
           <BlogContent content={post.content} />
           {post.faqs?.length ? (
             <section aria-labelledby="faq">
@@ -108,10 +108,10 @@ export default async function BlogPostPage({
           ) : null}
         </div>
 
-        <div className="mt-16 pt-8 border-t border-gray-100">
-          <p className="text-gray-500 text-sm">
+        <div className="mt-16 pt-8 border-t border-gray-100 dark:border-white/10">
+          <p className="text-gray-500 text-sm dark:text-zinc-400">
             Currently looking?{" "}
-            <Link href="/jobs" className="text-green-600 font-medium hover:underline">
+            <Link href="/jobs" className="text-green-600 font-medium hover:underline dark:text-green-400">
               Check out what's posted on Reblet
             </Link>
           </p>

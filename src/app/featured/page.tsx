@@ -35,7 +35,7 @@ const features = [
 function CheckIcon() {
   return (
     <svg
-      className="mt-0.5 h-4 w-4 shrink-0 text-green-600"
+      className="mt-0.5 h-4 w-4 shrink-0 text-green-600 dark:text-green-400"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -79,7 +79,7 @@ export default async function FeaturedPage({
   const { error } = await searchParams;
 
   return (
-    <main className="min-h-screen bg-white animate-[fadeIn_0.4s_ease-out]">
+    <main className="min-h-screen bg-white animate-[fadeIn_0.4s_ease-out] dark:bg-[#0f1113]">
       <style>{`@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }`}</style>
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-6 pt-10 pb-20 text-center sm:pt-14">
         {/* Social proof, flanked by laurels */}
@@ -96,11 +96,11 @@ export default async function FeaturedPage({
             {stats.map((stat) => (
               <div key={stat.label} className="contents">
                 <span
-                  className={`${display.className} text-right text-lg font-bold text-gray-900 sm:text-xl`}
+                  className={`${display.className} text-right text-lg font-bold text-gray-900 sm:text-xl dark:text-zinc-100`}
                 >
                   {stat.value}
                 </span>
-                <span className="text-left text-sm text-gray-600">
+                <span className="text-left text-sm text-gray-600 dark:text-zinc-400">
                   {stat.label}
                 </span>
               </div>
@@ -118,11 +118,11 @@ export default async function FeaturedPage({
 
         {/* Headline */}
         <h1
-          className={`${display.className} mt-8 text-balance text-3xl font-bold leading-[1.1] tracking-tight text-gray-900 sm:text-5xl`}
+          className={`${display.className} mt-8 text-balance text-3xl font-bold leading-[1.1] tracking-tight text-gray-900 sm:text-5xl dark:text-zinc-100`}
         >
           Get featured for $3 only
         </h1>
-        <p className="mt-4 max-w-md text-balance text-base text-gray-600 sm:text-lg">
+        <p className="mt-4 max-w-md text-balance text-base text-gray-600 sm:text-lg dark:text-zinc-400">
           Your profile goes on Reblet&apos;s job board for 30 days, in front of
           recruiters and hiring managers.
         </p>
@@ -133,26 +133,26 @@ export default async function FeaturedPage({
         </div>
 
         {/* Pricing card */}
-        <div className="mt-12 w-full max-w-sm rounded-2xl border border-gray-200 bg-gray-50 p-6 sm:p-7">
+        <div className="mt-12 w-full max-w-sm rounded-2xl border border-gray-200 bg-gray-50 p-6 sm:p-7 dark:border-white/10 dark:bg-white/[0.03]">
           <div className="flex items-center justify-between text-left">
             <div>
-              <p className="text-sm font-semibold text-gray-900">
+              <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
                 Featured Profile
               </p>
-              <p className="mt-0.5 text-sm font-medium text-green-600">
+              <p className="mt-0.5 text-sm font-medium text-green-600 dark:text-green-400">
                 30 days
               </p>
             </div>
             <p
-              className={`${display.className} text-4xl font-bold leading-none tracking-tight text-gray-900`}
+              className={`${display.className} text-4xl font-bold leading-none tracking-tight text-gray-900 dark:text-zinc-100`}
             >
               $3
             </p>
           </div>
 
-          <div className="my-5 h-px bg-gray-200" />
+          <div className="my-5 h-px bg-gray-200 dark:bg-white/15" />
 
-          <ul className="flex flex-col gap-3 text-left text-sm text-gray-700">
+          <ul className="flex flex-col gap-3 text-left text-sm text-gray-700 dark:text-zinc-300">
             {features.map((feature) => (
               <li key={feature} className="flex items-start gap-2.5">
                 <CheckIcon />
@@ -168,13 +168,13 @@ export default async function FeaturedPage({
             Continue to payment
           </a>
           {error === "checkout" && (
-            <p role="alert" className="mt-3 text-sm text-red-600">
+            <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
               Couldn&apos;t start checkout. Please try again.
             </p>
           )}
         </div>
 
-        <p className="mt-5 flex items-center gap-1.5 text-xs text-gray-400">
+        <p className="mt-5 flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500">
           <LockIcon />
           Secure payment powered by Stripe
         </p>

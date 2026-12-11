@@ -6,26 +6,26 @@ export const metadata: Metadata = {
   description: "How Reblet collects, uses and protects your information across the job board, the community feed and creator tools.",
 };
 
-const h2 = "text-lg font-semibold text-gray-800 mb-3";
+const h2 = "text-lg font-semibold text-gray-800 mb-3 dark:text-zinc-200";
 const list = "list-disc pl-5 flex flex-col gap-2";
 const mail = (
-  <a href="mailto:rayandteamsupport@gmail.com" className="text-gray-800 underline hover:text-gray-600">
+  <a href="mailto:rayandteamsupport@gmail.com" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">
     rayandteamsupport@gmail.com
   </a>
 );
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-2xl px-6 py-16">
-        <Link href="/" className="text-sm font-medium text-gray-400 hover:text-gray-600 transition-colors">
+        <Link href="/" className="text-sm font-medium text-gray-400 hover:text-gray-600 transition-colors dark:text-zinc-500 dark:hover:text-zinc-300">
           &larr; Back to home
         </Link>
 
-        <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-2">Privacy Policy</h1>
-        <p className="text-sm text-gray-400 mb-10">Last updated: December 5, 2026</p>
+        <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-2 dark:text-zinc-100">Privacy Policy</h1>
+        <p className="text-sm text-gray-400 mb-10 dark:text-zinc-500">Last updated: December 5, 2026</p>
 
-        <div className="flex flex-col gap-8 text-sm text-gray-600 leading-relaxed">
+        <div className="flex flex-col gap-8 text-sm text-gray-600 leading-relaxed dark:text-zinc-400">
           <section>
             <h2 className={h2}>1. Introduction</h2>
             <p>
@@ -112,7 +112,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Advertising partners:</strong> Google AdSense may use cookies to show ads based on your browsing. You can opt out at{" "}
-                <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer" className="text-gray-800 underline hover:text-gray-600">
+                <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">
                   Google Ads Settings
                 </a>
                 .

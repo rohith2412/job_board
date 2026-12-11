@@ -62,7 +62,7 @@ function ScoreRing({ score, grade }: { score: number; grade: string }) {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-4xl font-extrabold text-gray-900 tracking-tight">{score}</span>
+          <span className="text-4xl font-extrabold text-gray-900 tracking-tight dark:text-zinc-100">{score}</span>
           <span className="text-xs font-bold tracking-wider uppercase mt-0.5" style={{ color }}>
             {grade}
           </span>
@@ -161,20 +161,20 @@ export default function RankPage() {
 
   if (status === "loading" || loadingSaved) {
     return (
-      <main className="min-h-screen bg-white flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin" />
+      <main className="min-h-screen bg-white flex items-center justify-center dark:bg-[#0f1113]">
+        <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin dark:border-white/10" />
       </main>
     );
   }
 
   if (status !== "authenticated") {
     return (
-      <main className="min-h-screen bg-white flex items-center justify-center px-6">
+      <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#0f1113]">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">
+          <h1 className="text-2xl font-bold text-gray-900 mb-3 dark:text-zinc-100">
             Rate your profile
           </h1>
-          <p className="text-gray-500 mb-6">
+          <p className="text-gray-500 mb-6 dark:text-zinc-400">
             Sign in to get your AI-powered profile rating.
           </p>
           <Link
@@ -189,11 +189,11 @@ export default function RankPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-2xl px-6 py-12">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors mb-8"
+          className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors mb-8 dark:text-zinc-500 dark:hover:text-zinc-300"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5" />
@@ -202,17 +202,17 @@ export default function RankPage() {
           Back to jobs
         </Link>
 
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight mb-2">
+        <h1 className="text-3xl font-bold text-gray-900 tracking-tight mb-2 dark:text-zinc-100">
           Rate your profile
         </h1>
-        <p className="text-gray-500 mb-10">
+        <p className="text-gray-500 mb-10 dark:text-zinc-400">
           Drop your links below and our AI will rate your online presence as a
           software engineer.
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 mb-1.5 dark:text-zinc-300">
               GitHub
             </label>
             <input
@@ -221,12 +221,12 @@ export default function RankPage() {
               onChange={(e) => setGithub(e.target.value)}
               placeholder="https://github.com/username"
               disabled={!canRate}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all disabled:bg-gray-50 disabled:text-gray-500 dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 mb-1.5 dark:text-zinc-300">
               LinkedIn
             </label>
             <input
@@ -235,14 +235,14 @@ export default function RankPage() {
               onChange={(e) => setLinkedin(e.target.value)}
               placeholder="https://linkedin.com/in/username"
               disabled={!canRate}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all disabled:bg-gray-50 disabled:text-gray-500 dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 mb-1.5 dark:text-zinc-300">
               Other links
-              <span className="text-gray-400 font-normal"> - portfolio, resume, Devpost, Behance, blog, etc.</span>
+              <span className="text-gray-400 font-normal dark:text-zinc-500"> - portfolio, resume, Devpost, Behance, blog, etc.</span>
             </label>
             <div className="flex flex-col gap-2">
               {otherLinks.map((link, i) => (
@@ -257,7 +257,7 @@ export default function RankPage() {
                     }}
                     placeholder="https://..."
                     disabled={!canRate}
-                    className="flex-1 px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all disabled:bg-gray-50 disabled:text-gray-500"
+                    className="flex-1 px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all disabled:bg-gray-50 disabled:text-gray-500 dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40"
                   />
                   {otherLinks.length > 1 && canRate && (
                     <button
@@ -265,7 +265,7 @@ export default function RankPage() {
                       onClick={() =>
                         setOtherLinks(otherLinks.filter((_, j) => j !== i))
                       }
-                      className="px-3 text-gray-400 hover:text-red-500 transition-colors cursor-pointer"
+                      className="px-3 text-gray-400 hover:text-red-500 transition-colors cursor-pointer dark:text-zinc-500"
                     >
                       &times;
                     </button>
@@ -276,7 +276,7 @@ export default function RankPage() {
                 <button
                   type="button"
                   onClick={() => setOtherLinks([...otherLinks, ""])}
-                  className="text-sm text-gray-400 hover:text-gray-600 transition-colors cursor-pointer self-start mt-1"
+                  className="text-sm text-gray-400 hover:text-gray-600 transition-colors cursor-pointer self-start mt-1 dark:text-zinc-500 dark:hover:text-zinc-300"
                 >
                   + Add another link
                 </button>
@@ -285,9 +285,9 @@ export default function RankPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 mb-1.5 dark:text-zinc-300">
               About you{" "}
-              <span className="text-gray-400 font-normal">(optional)</span>
+              <span className="text-gray-400 font-normal dark:text-zinc-500">(optional)</span>
             </label>
             <textarea
               value={bio}
@@ -295,12 +295,12 @@ export default function RankPage() {
               placeholder="Brief intro - what you're working on, what roles you're targeting..."
               rows={3}
               disabled={!canRate}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all resize-none disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 transition-all resize-none disabled:bg-gray-50 disabled:text-gray-500 dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40"
             />
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-xl">
+            <p className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-xl dark:text-red-400 dark:bg-red-500/10">
               {error}
             </p>
           )}
@@ -314,7 +314,7 @@ export default function RankPage() {
               {loading ? "AI is rating your profile..." : "Rate my profile"}
             </button>
           ) : (
-            <div className="w-full py-3.5 rounded-full text-sm font-semibold text-center border-2 border-gray-200 bg-gray-50 text-gray-400">
+            <div className="w-full py-3.5 rounded-full text-sm font-semibold text-center border-2 border-gray-200 bg-gray-50 text-gray-400 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-500">
               Next rating available in {nextRateDate ? daysUntil(nextRateDate) : 7} days
             </div>
           )}
@@ -322,46 +322,46 @@ export default function RankPage() {
 
         {rating && (
           <div className="mt-12 flex flex-col items-center gap-6">
-            <div className="w-full h-px bg-gray-100" />
+            <div className="w-full h-px bg-gray-100 dark:bg-white/10" />
 
             <ScoreRing score={rating.score} grade={rating.grade} />
 
-            <div className="w-full rounded-2xl border border-gray-100 bg-gray-50/50 p-5">
-              <p className="text-center text-gray-600 text-sm leading-relaxed">
+            <div className="w-full rounded-2xl border border-gray-100 bg-gray-50/50 p-5 dark:border-white/10 dark:bg-white/[0.02]">
+              <p className="text-center text-gray-600 text-sm leading-relaxed dark:text-zinc-400">
                 {rating.summary}
               </p>
             </div>
 
             <div className="w-full flex flex-col gap-3">
-              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
                 Strengths
               </h3>
               <div className="flex flex-col gap-2">
                 {rating.strengths.map((s, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-3 bg-green-50 border border-green-100 rounded-xl px-4 py-3"
+                    className="flex items-start gap-3 bg-green-50 border border-green-100 rounded-xl px-4 py-3 dark:bg-green-500/10"
                   >
                     <div className="w-5 h-5 rounded-full bg-green-200 flex items-center justify-center shrink-0 mt-0.5">
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     </div>
-                    <span className="text-sm text-green-800">{s}</span>
+                    <span className="text-sm text-green-800 dark:text-green-300">{s}</span>
                   </div>
                 ))}
               </div>
             </div>
 
             <div className="w-full flex flex-col gap-3">
-              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
                 Improvements
               </h3>
               <div className="flex flex-col gap-2">
                 {rating.improvements.map((s, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3"
+                    className="flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 dark:bg-amber-500/10"
                   >
                     <div className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center shrink-0 mt-0.5">
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -375,10 +375,10 @@ export default function RankPage() {
             </div>
 
             <div className="w-full flex flex-col gap-3">
-              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider dark:text-zinc-500">
                 Pro tip
               </h3>
-              <div className="flex items-start gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+              <div className="flex items-start gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 dark:bg-blue-500/10">
                 <div className="w-5 h-5 rounded-full bg-blue-200 flex items-center justify-center shrink-0 mt-0.5">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 16v-4M12 8h.01" />

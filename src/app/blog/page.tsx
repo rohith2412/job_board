@@ -23,12 +23,12 @@ export default function BlogPage() {
   const posts = getAllPosts();
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-2xl px-6 py-16">
-        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">
           Blog
         </h1>
-        <p className="text-gray-500 mt-3 text-base">
+        <p className="text-gray-500 mt-3 text-base dark:text-zinc-400">
           Internship guides, salary breakdowns, and job search stuff we
           wish someone told us earlier.
         </p>
@@ -40,20 +40,20 @@ export default function BlogPage() {
                 href={`/blog/${post.slug}`}
                 className="group block"
               >
-                <time className="text-sm text-gray-400">
+                <time className="text-sm text-gray-400 dark:text-zinc-500">
                   {new Date(post.date).toLocaleDateString("en-US", {
                     year: "numeric",
                     month: "long",
                     day: "numeric",
                   })}
                 </time>
-                <h2 className="text-xl font-semibold text-gray-900 mt-1 group-hover:text-green-600 transition-colors">
+                <h2 className="text-xl font-semibold text-gray-900 mt-1 group-hover:text-green-600 transition-colors dark:text-zinc-100">
                   {post.title}
                 </h2>
-                <p className="text-gray-500 mt-2 text-sm leading-relaxed">
+                <p className="text-gray-500 mt-2 text-sm leading-relaxed dark:text-zinc-400">
                   {post.description}
                 </p>
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-green-600 mt-3">
+                <span className="inline-flex items-center gap-1 text-sm font-medium text-green-600 mt-3 dark:text-green-400">
                   Read more
                   <svg
                     width="14"

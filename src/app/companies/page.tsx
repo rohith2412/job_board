@@ -48,13 +48,13 @@ export default async function CompaniesPage() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
-        <div className="px-6 py-8 border-b border-gray-100">
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+        <div className="px-6 py-8 border-b border-gray-100 dark:border-white/10">
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">
             Companies
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">
             {companies.length} companies hiring right now
           </p>
         </div>
@@ -64,18 +64,18 @@ export default async function CompaniesPage() {
             <Link
               key={company.slug}
               href={`/companies/${company.slug}`}
-              className="flex items-center justify-between p-5 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+              className="flex items-center justify-between p-5 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all dark:border-white/10"
             >
               <div>
-                <h2 className="text-base font-semibold text-gray-900">
+                <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">
                   {company.name}
                 </h2>
-                <p className="text-sm text-gray-500 mt-0.5">
+                <p className="text-sm text-gray-500 mt-0.5 dark:text-zinc-400">
                   {company.locations.join(" · ")}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-gray-400">
+                <span className="text-sm font-medium text-gray-400 dark:text-zinc-500">
                   {company.count} {company.count === 1 ? "role" : "roles"}
                 </span>
                 <svg

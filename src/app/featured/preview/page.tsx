@@ -38,7 +38,7 @@ export default function FeaturedCardPreviewPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <main className="flex min-h-[calc(100svh-4rem)] items-center justify-center bg-gray-50 px-4 py-8">
+    <main className="flex min-h-[calc(100svh-4rem)] items-center justify-center bg-gray-50 px-4 py-8 dark:bg-white/[0.03]">
       <FeaturedCard profile={sample} />
     </main>
   );

@@ -6,31 +6,31 @@ export const metadata: Metadata = {
   description: "The terms for using Reblet: the job board, the community feed and the creator monetization program.",
 };
 
-const h2 = "text-lg font-semibold text-gray-800 mb-3";
+const h2 = "text-lg font-semibold text-gray-800 mb-3 dark:text-zinc-200";
 const list = "list-disc pl-5 flex flex-col gap-2";
 const mail = (
-  <a href="mailto:rayandteamsupport@gmail.com" className="text-gray-800 underline hover:text-gray-600">
+  <a href="mailto:rayandteamsupport@gmail.com" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">
     rayandteamsupport@gmail.com
   </a>
 );
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
       <div className="mx-auto max-w-2xl px-6 py-16">
-        <Link href="/" className="text-sm font-medium text-gray-400 hover:text-gray-600 transition-colors">
+        <Link href="/" className="text-sm font-medium text-gray-400 hover:text-gray-600 transition-colors dark:text-zinc-500 dark:hover:text-zinc-300">
           &larr; Back to home
         </Link>
 
-        <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-2">Terms of Service</h1>
-        <p className="text-sm text-gray-400 mb-10">Last updated: December 5, 2026</p>
+        <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-2 dark:text-zinc-100">Terms of Service</h1>
+        <p className="text-sm text-gray-400 mb-10 dark:text-zinc-500">Last updated: December 5, 2026</p>
 
-        <div className="flex flex-col gap-8 text-sm text-gray-600 leading-relaxed">
+        <div className="flex flex-col gap-8 text-sm text-gray-600 leading-relaxed dark:text-zinc-400">
           <section>
             <h2 className={h2}>1. Acceptance of Terms</h2>
             <p>
               By accessing or using Reblet (reblet.com), you agree to these Terms of Service and to our{" "}
-              <Link href="/privacy" className="text-gray-800 underline hover:text-gray-600">
+              <Link href="/privacy" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">
                 Privacy Policy
               </Link>
               . If you do not agree with any part of these terms, you may not use the service.

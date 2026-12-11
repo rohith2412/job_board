@@ -143,7 +143,7 @@ export default function CardShowcase() {
               onClick={() => setActive(i)}
               aria-label={`Show example ${i + 1} of ${total}`}
               aria-current={i === active}
-              className={`h-2 rounded-full transition-all ${i === active ? "w-6 bg-black" : "w-2 bg-gray-300 hover:bg-gray-400"}`}
+              className={`h-2 rounded-full transition-all ${i === active ? "w-6 bg-black dark:bg-white" : "w-2 bg-gray-300 hover:bg-gray-400"}`}
             />
           ))}
         </div>
