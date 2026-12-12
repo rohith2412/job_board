@@ -11,6 +11,9 @@ export interface ICommunity {
   slug: string;
   about: string;
   rules: string;
+  // Set by the owner: a wide cover photo and a square picture (both on R2). Empty means the plain colour.
+  banner: string;
+  image: string;
   owner: Types.ObjectId;
   memberCount: number;
   postCount: number;
@@ -23,6 +26,8 @@ const CommunitySchema = new Schema<ICommunity>(
     slug: { type: String, required: true, unique: true },
     about: { type: String, default: "", maxlength: COMMUNITY_ABOUT_MAX },
     rules: { type: String, default: "", maxlength: COMMUNITY_RULES_MAX },
+    banner: { type: String, default: "" },
+    image: { type: String, default: "" },
     owner: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     memberCount: { type: Number, default: 0 },
     postCount: { type: Number, default: 0 },

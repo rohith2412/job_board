@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- community banners and pictures are pre-sized WebP files on R2 */
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -102,12 +103,18 @@ export default function CommunitiesView() {
               const tone = communityTone(c.name);
               return (
                 <li key={c.id} className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white transition-shadow hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:shadow-none dark:hover:border-zinc-700">
-                  <div className={`h-14 ${tone.cover}`} />
+                  <div className={`h-14 ${c.banner ? "bg-gray-100 dark:bg-zinc-800" : tone.cover}`}>
+                    {c.banner && <img src={c.banner} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                  </div>
                   <div className="px-4 pb-4">
                     <div className="-mt-6 flex items-end justify-between gap-3">
-                      <span className={`flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold ring-4 ring-white dark:ring-zinc-900 ${tone.tile}`}>
-                        {communityInitial(c.name)}
-                      </span>
+                      {c.image ? (
+                        <img src={c.image} alt="" loading="lazy" className="h-12 w-12 rounded-xl object-cover ring-4 ring-white dark:ring-zinc-900" />
+                      ) : (
+                        <span className={`flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold ring-4 ring-white dark:ring-zinc-900 ${tone.tile}`}>
+                          {communityInitial(c.name)}
+                        </span>
+                      )}
                       {c.joined ? (
                         <span className="relative z-10 rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
                           {c.isOwner ? "Yours" : "Joined"}

@@ -1,9 +1,10 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- community banners and pictures are pre-sized WebP files on R2 */
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PublicPost } from "@/lib/social";
 import type { PublicCommunity } from "@/lib/communities";
 import { COMMUNITY_ABOUT_MAX, COMMUNITY_RULES_MAX } from "@/lib/community-limits";
@@ -30,6 +31,33 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState<PublicPost[]>([]);
   const tone = communityTone(community.name);
+  const [uploading, setUploading] = useState<"banner" | "image" | null>(null);
+  const bannerInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+
+  // The admin changes the banner or picture: upload, then show it.
+  async function upload(kind: "banner" | "image", e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploading(kind);
+    setError("");
+    const body = new FormData();
+    body.set("kind", kind);
+    body.set("file", file);
+    const res = await fetch(`/api/communities/${community.slug}/media`, { method: "POST", body });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) setCommunity((c) => ({ ...c, [kind]: d[kind] }));
+    else setError(d.error || "Upload failed. Try again.");
+    setUploading(null);
+  }
+
+  async function removeMedia(kind: "banner" | "image") {
+    setUploading(kind);
+    const res = await fetch(`/api/communities/${community.slug}/media?kind=${kind}`, { method: "DELETE" });
+    if (res.ok) setCommunity((c) => ({ ...c, [kind]: "" }));
+    setUploading(null);
+  }
 
   async function toggleJoin() {
     if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent(`/feed/c/${community.slug}`)}`);
@@ -65,11 +93,46 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
 
       <section className="px-3 pt-3 sm:px-4 sm:pt-4">
         <div className="overflow-hidden rounded-3xl border border-gray-200 dark:border-zinc-800">
-          <div className={`h-24 ${tone.cover}`} />
+          <div className={`relative aspect-[3/1] max-h-44 w-full ${community.banner ? "bg-gray-100 dark:bg-zinc-800" : tone.cover}`}>
+            {community.banner && <img src={community.banner} alt="" className="h-full w-full object-cover" />}
+            {community.isOwner && (
+              <>
+                <input ref={bannerInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden onChange={(e) => upload("banner", e)} />
+                <button
+                  onClick={() => bannerInput.current?.click()}
+                  disabled={uploading !== null}
+                  className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-black/70 cursor-pointer disabled:opacity-60"
+                >
+                  <CameraIcon />
+                  {uploading === "banner" ? "Uploading…" : community.banner ? "Change banner" : "Add banner"}
+                </button>
+              </>
+            )}
+          </div>
           <div className="px-5 pb-5">
           <div className="-mt-8 flex items-end justify-between gap-3">
-            <span aria-hidden="true" className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-3xl font-extrabold ring-4 ring-white dark:ring-[#0f1113] ${tone.tile}`}>
-              {communityInitial(community.name)}
+            <span className="relative shrink-0">
+              {community.image ? (
+                <img src={community.image} alt="" className="h-16 w-16 rounded-2xl object-cover ring-4 ring-white dark:ring-[#0f1113]" />
+              ) : (
+                <span aria-hidden="true" className={`flex h-16 w-16 items-center justify-center rounded-2xl text-3xl font-extrabold ring-4 ring-white dark:ring-[#0f1113] ${tone.tile}`}>
+                  {communityInitial(community.name)}
+                </span>
+              )}
+              {community.isOwner && (
+                <>
+                  <input ref={imageInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden onChange={(e) => upload("image", e)} />
+                  <button
+                    onClick={() => imageInput.current?.click()}
+                    disabled={uploading !== null}
+                    aria-label={community.image ? "Change picture" : "Add picture"}
+                    title={community.image ? "Change picture" : "Add picture"}
+                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-gray-900 text-white ring-2 ring-white transition-colors hover:bg-black cursor-pointer disabled:opacity-60 dark:bg-white dark:text-black dark:ring-[#0f1113]"
+                  >
+                    {uploading === "image" ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <CameraIcon />}
+                  </button>
+                </>
+              )}
             </span>
             {community.isOwner ? (
               <button
@@ -94,7 +157,9 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
           </div>
           <h1 className="mt-3 text-2xl font-extrabold leading-tight">{community.name}</h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
-            <span className="font-semibold text-gray-900 dark:text-white">{community.memberCount.toLocaleString("en-US")}</span> {community.memberCount === 1 ? "member" : "members"}
+            <Link href={`/feed/c/${community.slug}/members`} className="hover:underline">
+              <span className="font-semibold text-gray-900 dark:text-white">{community.memberCount.toLocaleString("en-US")}</span> {community.memberCount === 1 ? "member" : "members"}
+            </Link>
             <span className="mx-1.5" aria-hidden="true">·</span>
             {plural(community.postCount, "post")}
             <span className="mx-1.5" aria-hidden="true">·</span>
@@ -111,6 +176,20 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
                 <span className="mb-1 block text-sm font-medium">Rules for posting</span>
                 <textarea value={rules} onChange={(e) => setRules(e.target.value)} maxLength={COMMUNITY_RULES_MAX} rows={6} className={`${field} resize-y`} />
               </label>
+              {(community.banner || community.image) && (
+                <div className="flex flex-wrap gap-2 text-sm">
+                  {community.banner && (
+                    <button type="button" onClick={() => removeMedia("banner")} disabled={uploading !== null} className="rounded-full border border-gray-300 px-3 py-1 font-medium hover:border-red-300 hover:text-red-600 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:text-red-400">
+                      Remove banner
+                    </button>
+                  )}
+                  {community.image && (
+                    <button type="button" onClick={() => removeMedia("image")} disabled={uploading !== null} className="rounded-full border border-gray-300 px-3 py-1 font-medium hover:border-red-300 hover:text-red-600 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:text-red-400">
+                      Remove picture
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="flex justify-end">
                 <button
                   type="submit"
@@ -175,5 +254,14 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
         />
       </div>
     </main>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
   );
 }

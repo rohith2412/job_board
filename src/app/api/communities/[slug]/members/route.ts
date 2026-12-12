@@ -1,9 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
-import { getViewer } from "@/lib/social";
+import type { Types } from "mongoose";
+import { getViewer, toPublicUser } from "@/lib/social";
+import { User } from "@/models/User";
 import { findCommunityBySlug } from "@/lib/communities";
 import { Community } from "@/models/Community";
 import { CommunityMember } from "@/models/CommunityMember";
+
+const PAGE = 50;
+
+// The members, admin first, then newest: { people: [{ ...user, role, isMe }], nextCursor }. ?cursor= for more.
+export async function GET(req: NextRequest, ctx: RouteContext<"/api/communities/[slug]/members">) {
+  await connection();
+  const { slug } = await ctx.params;
+  const [community, viewer] = await Promise.all([findCommunityBySlug(slug), getViewer()]);
+  if (!community) return NextResponse.json({ error: "Community not found" }, { status: 404 });
+  const page = Math.max(0, Number(req.nextUrl.searchParams.get("cursor")) || 0);
+  const rows = (await CommunityMember.find({ community: community._id })
+    .sort({ role: -1, createdAt: -1, _id: -1 }) // "owner" sorts after "member", so -1 puts the admin first
+    .skip(page * PAGE)
+    .limit(PAGE + 1)
+    .select("user role")
+    .lean()) as unknown as { user: Types.ObjectId; role: "owner" | "member" }[];
+  const users = (await User.find({ _id: { $in: rows.slice(0, PAGE).map((r) => r.user) } }).select("name image bio email").lean()) as unknown as {
+    _id: Types.ObjectId;
+    name: string;
+    image?: string;
+    bio?: string;
+    email: string;
+  }[];
+  const byId = new Map(users.map((u) => [String(u._id), toPublicUser(u)]));
+  const people = rows
+    .slice(0, PAGE)
+    .filter((r) => byId.has(String(r.user)))
+    .map((r) => ({ ...byId.get(String(r.user))!, role: r.role, isMe: viewer?.id === String(r.user) }));
+  return NextResponse.json({ people, nextCursor: rows.length > PAGE ? String(page + 1) : null }, { headers: { "Cache-Control": "no-store" } });
+}
 
 // Join a community. Every community is public, so anyone signed in can join.
 export async function POST(_req: NextRequest, ctx: RouteContext<"/api/communities/[slug]/members">) {

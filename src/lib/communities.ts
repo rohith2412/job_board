@@ -9,6 +9,8 @@ export type PublicCommunity = {
   slug: string;
   about: string;
   rules: string;
+  banner: string;
+  image: string;
   memberCount: number;
   postCount: number;
   createdAt: string;
@@ -22,6 +24,8 @@ export type CommunityDoc = {
   slug: string;
   about?: string;
   rules?: string;
+  banner?: string;
+  image?: string;
   owner: Types.ObjectId;
   memberCount?: number;
   postCount?: number;
@@ -45,6 +49,8 @@ export function toPublicCommunity(c: CommunityDoc, viewerId: string | null, join
     slug: c.slug,
     about: c.about ?? "",
     rules: c.rules ?? "",
+    banner: c.banner ?? "",
+    image: c.image ?? "",
     memberCount: c.memberCount ?? 0,
     postCount: c.postCount ?? 0,
     createdAt: c.createdAt.toISOString(),

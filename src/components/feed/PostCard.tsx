@@ -180,6 +180,11 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
               {post.author.name}
             </Link>
             <AuthorBadge user={post.author} />
+            {post.community?.byAdmin && (
+              <span title={`Admin of ${post.community.name}`} className="rounded-full bg-gray-900 px-1.5 py-px text-[10px] font-bold text-white dark:bg-white dark:text-black">
+                Admin
+              </span>
+            )}
           </div>
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-gray-500 dark:text-zinc-400">
             <time dateTime={post.createdAt}>{now ? timeAgo(post.createdAt, now) : ""}</time>

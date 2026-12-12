@@ -78,8 +78,8 @@ export type PublicPost = {
   editedAt: string | null;
   canDelete: boolean;
   mine: boolean;
-  // The community the post was made in, if any.
-  community: { name: string; slug: string } | null;
+  // The community the post was made in, if any; byAdmin when its author runs that community.
+  community: { name: string; slug: string; byAdmin: boolean } | null;
   job: { slug: string; title: string; company: string; location: string; salary: string; logo: string } | null;
 };
 
@@ -105,11 +105,13 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
   const communityIds = [...new Set(posts.map((p) => p.community).filter(Boolean).map(String))];
   const [communities, owned] = await Promise.all([
     communityIds.length
-      ? (Community.find({ _id: { $in: communityIds } }).select("name slug").lean() as unknown as Promise<{ _id: Types.ObjectId; name: string; slug: string }[]>)
+      ? (Community.find({ _id: { $in: communityIds } }).select("name slug owner").lean() as unknown as Promise<
+          { _id: Types.ObjectId; name: string; slug: string; owner: Types.ObjectId }[]
+        >)
       : Promise.resolve([]),
     ownedCommunityIds(viewer?.id ?? null, communityIds),
   ]);
-  const communityOf = new Map(communities.map((c) => [String(c._id), { name: c.name, slug: c.slug }]));
+  const communityOf = new Map(communities.map((c) => [String(c._id), c]));
   const [authors, liked, jobs, saved] = await Promise.all([
     User.find({ _id: { $in: authorIds } }).select("name image bio email").lean() as unknown as Promise<
       { _id: Types.ObjectId; name: string; image?: string; bio?: string; email: string }[]
@@ -156,7 +158,10 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
       // The author, the admin, and the creator of the post's community can remove it.
       canDelete: Boolean(viewer && (viewer.isAdmin || viewer.id === String(p.author) || (p.community && owned.has(String(p.community))))),
       mine: Boolean(viewer && viewer.id === String(p.author)),
-      community: p.community ? communityOf.get(String(p.community)) ?? null : null,
+      community: (() => {
+        const c = p.community ? communityOf.get(String(p.community)) : undefined;
+        return c ? { name: c.name, slug: c.slug, byAdmin: String(c.owner) === String(p.author) } : null;
+      })(),
       job: p.jobSlug ? jobOf.get(p.jobSlug) ?? null : null,
     }));
 }
