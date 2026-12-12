@@ -50,7 +50,9 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/communities
     return NextResponse.json({ error: "Photos must be JPG, PNG, WebP or HEIC images" }, { status: 415 });
   }
   const url = await uploadToR2(`communities/${community._id}/${kind}-${Date.now()}.webp`, data, "image/webp");
-  await Community.updateOne({ _id: community._id }, { $set: { [kind]: url } });
+  // Written straight to the collection: a dev server still holding the model from before these fields existed would
+  // otherwise drop them without an error.
+  await Community.collection.updateOne({ _id: community._id }, { $set: { [kind]: url, updatedAt: new Date() } });
   await removeOld(community[kind]);
   return NextResponse.json({ [kind]: url });
 }
@@ -62,7 +64,7 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/communiti
   if (error) return error;
   const kind = req.nextUrl.searchParams.get("kind");
   if (!isKind(kind)) return NextResponse.json({ error: "Pick a banner or a picture" }, { status: 400 });
-  await Community.updateOne({ _id: community._id }, { $set: { [kind]: "" } });
+  await Community.collection.updateOne({ _id: community._id }, { $set: { [kind]: "", updatedAt: new Date() } });
   await removeOld(community[kind]);
   return NextResponse.json({ [kind]: "" });
 }
