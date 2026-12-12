@@ -324,8 +324,16 @@ export default function Composer({
             {photos.length > 0 && (
               <div className={`mt-2 grid gap-2 ${photos.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
                 {photos.map((p, i) => (
-                  <div key={p.preview} className="relative overflow-hidden rounded-xl border border-gray-200 dark:border-zinc-800">
-                    <img src={p.preview} alt="" className={`w-full object-cover ${photos.length === 1 ? "max-h-80" : "aspect-square"}`} />
+                  <div
+                    key={p.preview}
+                    className={`relative overflow-hidden rounded-xl border border-gray-200 dark:border-zinc-800 ${photos.length === 1 ? "w-fit max-w-full justify-self-start" : ""}`}
+                  >
+                    {/* One photo shows whole, at its own shape; several show as square tiles. */}
+                    <img
+                      src={p.preview}
+                      alt=""
+                      className={photos.length === 1 ? "block h-auto max-h-[32rem] w-auto max-w-full" : "aspect-square w-full object-cover"}
+                    />
                     <button
                       onClick={() => removePhoto(i)}
                       aria-label="Remove photo"
