@@ -126,7 +126,7 @@ export default function TermsPage() {
             <p className="mb-3">Creators can earn money from the reach of their posts once they qualify.</p>
             <ul className={list}>
               <li>
-                <strong>Requirements:</strong> to qualify you need at least 5,000 impressions (times your posts were shown in someone&apos;s feed) within the last 90 days.
+                <strong>Requirements:</strong> to qualify you need at least 5000 impressions (times your posts were shown in someone&apos;s feed) within the last 90 days.
               </li>
               <li>
                 <strong>What counts:</strong> only activity from real people counts. Bots, automated traffic, Reblet&apos;s own and AI accounts, and your own views are not counted.

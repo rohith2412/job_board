@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { dayLabel } from "@/components/feed/analytics";
 import { MONETIZATION, type MonetizationRequirement, type MonetizationStatus } from "@/lib/monetization";
 
-const whole = new Intl.NumberFormat("en");
+// Plain numbers, like 5000, without thousands separators.
+const whole = new Intl.NumberFormat("en", { useGrouping: false });
 
 const GOALS: { key: MonetizationRequirement; label: string; icon: string }[] = [
   { key: "impressions", label: "Times people saw your posts", icon: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z" },
