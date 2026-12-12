@@ -2,44 +2,34 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/social";
 import Avatar from "./Avatar";
 import AuthorBadge from "./AuthorBadge";
+import FeedHeader from "./FeedHeader";
 
 type Person = PublicUser & { followedByMe: boolean; isMe: boolean };
 export type FollowTab = "followers" | "following";
 
-// A sheet listing a profile's followers or the people it follows, with a Follow button on each.
-export default function FollowList({
+// The page at /feed/u/<id>/followers and /following: who follows a profile, or who it follows, with a
+// Follow button on each person. The two tabs are links, so each list has its own address.
+export default function FollowPage({
   userId,
   name,
   tab,
-  counts,
-  onTab,
-  onClose,
-  onFollowChange,
+  counts: initialCounts,
 }: {
   userId: string;
   name: string;
   tab: FollowTab;
   counts: { followers: number; following: number };
-  onTab: (tab: FollowTab) => void;
-  onClose: () => void;
-  onFollowChange?: () => void;
 }) {
   const router = useRouter();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [loadedTab, setLoadedTab] = useState<FollowTab | null>(null);
-  const panel = useRef<HTMLDivElement>(null);
-
-  if (loadedTab !== tab && people !== null) {
-    setPeople(null);
-    setCursor(null);
-  }
+  const [counts, setCounts] = useState(initialCounts);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,29 +39,12 @@ export default function FollowList({
         if (cancelled) return;
         setPeople(d.people);
         setCursor(d.nextCursor);
-        setLoadedTab(tab);
       })
-      .catch(() => {
-        if (cancelled) return;
-        setPeople([]);
-        setLoadedTab(tab);
-      });
+      .catch(() => !cancelled && setPeople([]));
     return () => {
       cancelled = true;
     };
   }, [userId, tab]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    panel.current?.focus();
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
 
   async function more() {
     if (!cursor || loadingMore) return;
@@ -91,49 +64,41 @@ export default function FollowList({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId: person.id }),
     });
-    if (res.status === 401) router.push(`/login?callbackUrl=/feed/u/${userId}`);
+    if (res.status === 401) router.push(`/login?callbackUrl=${encodeURIComponent(`/feed/u/${userId}/${tab}`)}`);
     else if (res.ok) {
       const d = await res.json();
       setPeople((list) => list?.map((p) => (p.id === person.id ? { ...p, followedByMe: d.following } : p)) ?? null);
-      onFollowChange?.();
+      // Following someone from your own lists changes your own "following" count.
+      fetch(`/api/feed/users/${userId}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((u) => u && setCounts({ followers: u.counts.followers, following: u.counts.following }))
+        .catch(() => {});
     }
     setBusy(null);
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${name}'s ${tab}`}
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl outline-none sm:max-w-md sm:rounded-3xl dark:bg-zinc-900"
-      >
-        <div className="flex items-center justify-between gap-3 px-4 pt-4">
-          <h2 className="truncate text-lg font-bold">{name}</h2>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-2 text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div role="tablist" className="mt-2 grid grid-cols-2 border-b border-gray-100 dark:border-zinc-800">
+    <main className="min-h-screen w-full">
+      <FeedHeader title={name} back backHref={`/feed/u/${userId}`}>
+        <nav aria-label={`${name}'s connections`} className="grid grid-cols-2">
           {(["followers", "following"] as const).map((t) => (
-            <button
+            <Link
               key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => onTab(t)}
-              className="relative py-3 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:hover:bg-white/5"
+              href={`/feed/u/${userId}/${t}`}
+              replace
+              scroll={false}
+              aria-current={tab === t ? "page" : undefined}
+              className="relative py-3 text-center text-sm font-semibold transition-colors hover:bg-gray-50 dark:hover:bg-white/5"
             >
               <span className={tab === t ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>
-                {counts[t]} {t === "following" ? "Following" : counts[t] === 1 ? "Follower" : "Followers"}
+                {counts[t].toLocaleString("en-US")} {t === "following" ? "Following" : counts[t] === 1 ? "Follower" : "Followers"}
               </span>
               {tab === t && <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white" />}
-            </button>
+            </Link>
           ))}
-        </div>
-        <div className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+        </nav>
+      </FeedHeader>
+        <div className="pb-[env(safe-area-inset-bottom)]">
           {people === null ? (
             <ul aria-hidden="true" className="animate-pulse">
               {Array.from({ length: 5 }, (_, i) => (
@@ -154,7 +119,7 @@ export default function FollowList({
             <ul>
               {people.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
-                  <Link href={`/feed/u/${p.id}`} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Link href={`/feed/u/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={p.name} image={p.image} official={p.official} size={44} />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5">
@@ -189,7 +154,6 @@ export default function FollowList({
             </ul>
           )}
         </div>
-      </div>
-    </div>
+    </main>
   );
 }

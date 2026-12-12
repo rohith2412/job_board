@@ -10,7 +10,6 @@ import Avatar from "@/components/feed/Avatar";
 import AuthorBadge from "@/components/feed/AuthorBadge";
 import FeedHeader from "@/components/feed/FeedHeader";
 import FeedList from "@/components/feed/FeedList";
-import FollowList, { type FollowTab } from "@/components/feed/FollowList";
 import EditProfileSheet from "@/components/feed/EditProfileSheet";
 import { displayLink } from "@/lib/profile-link";
 import { trackProfileView } from "@/components/feed/track";
@@ -37,7 +36,7 @@ function Icon({ d, size = 16, className = "" }: { d: string; size?: number; clas
   );
 }
 
-function Stat({ value, label, onClick }: { value: number; label: string; onClick?: () => void }) {
+function Stat({ value, label, href }: { value: number; label: string; href?: string }) {
   const body = (
     <>
       <span className="block text-xl font-extrabold tabular-nums text-gray-900 dark:text-white">{value.toLocaleString("en-US")}</span>
@@ -45,10 +44,10 @@ function Stat({ value, label, onClick }: { value: number; label: string; onClick
     </>
   );
   const cls = "rounded-2xl border border-gray-200 bg-white px-3 py-3 text-center dark:border-zinc-800 dark:bg-white/[0.03]";
-  return onClick ? (
-    <button onClick={onClick} className={`${cls} transition-all hover:border-gray-300 hover:shadow-sm cursor-pointer dark:hover:border-zinc-700 dark:hover:bg-white/[0.06]`}>
+  return href ? (
+    <Link href={href} className={`${cls} transition-all hover:border-gray-300 hover:shadow-sm dark:hover:border-zinc-700 dark:hover:bg-white/[0.06]`}>
       {body}
-    </button>
+    </Link>
   ) : (
     <div className={cls}>{body}</div>
   );
@@ -61,7 +60,6 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
   const [profile, setProfile] = useState<Profile | null>(initial ?? null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [list, setList] = useState<FollowTab | null>(null);
   // /profile and "Edit profile" links land here with ?edit=1, which opens the editor on your own profile.
   const params = useSearchParams();
   const [editing, setEditing] = useState(params.get("edit") === "1");
@@ -87,19 +85,10 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
     };
   }, [id, initial]);
 
-  const closeList = useCallback(() => setList(null), []);
   const closeEditor = useCallback(() => {
     setEditing(false);
     if (params.get("edit")) router.replace(`/feed/u/${id}`, { scroll: false });
   }, [params, router, id]);
-
-  // Following someone from the list changes this profile's "following" count when it's your own profile.
-  const refreshCounts = useCallback(() => {
-    fetch(`/api/feed/users/${id}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setProfile((p) => (p ? { ...p, counts: d.counts } : p)))
-      .catch(() => {});
-  }, [id]);
 
   async function toggleFollow() {
     if (!profile) return;
@@ -244,7 +233,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                 </div>
 
                 {profile.mutuals.count > 0 && (
-                  <button onClick={() => setList("followers")} className="mt-3 flex items-center gap-2 text-left text-[13px] text-gray-500 hover:underline cursor-pointer dark:text-zinc-400">
+                  <Link href={`/feed/u/${id}/followers`} className="mt-3 flex items-center gap-2 text-left text-[13px] text-gray-500 hover:underline dark:text-zinc-400">
                     <span className="flex -space-x-2">
                       {profile.mutuals.people.map((m) => (
                         <span key={m.id} className="rounded-full ring-2 ring-white dark:ring-zinc-900">
@@ -256,13 +245,13 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                       Followed by {profile.mutuals.people.slice(0, 2).map((m) => m.name).join(", ")}
                       {profile.mutuals.count > 2 ? ` and ${profile.mutuals.count - 2} other${profile.mutuals.count - 2 === 1 ? "" : "s"} you follow` : ""}
                     </span>
-                  </button>
+                  </Link>
                 )}
 
                 <div className="mt-4 grid grid-cols-3 gap-2">
                   <Stat value={profile.counts.posts} label={profile.counts.posts === 1 ? "Post" : "Posts"} />
-                  <Stat value={profile.counts.followers} label={profile.counts.followers === 1 ? "Follower" : "Followers"} onClick={() => setList("followers")} />
-                  <Stat value={profile.counts.following} label="Following" onClick={() => setList("following")} />
+                  <Stat value={profile.counts.followers} label={profile.counts.followers === 1 ? "Follower" : "Followers"} href={`/feed/u/${id}/followers`} />
+                  <Stat value={profile.counts.following} label="Following" href={`/feed/u/${id}/following`} />
                 </div>
               </div>
             </div>
@@ -339,17 +328,6 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                 setProfile((p) => (p ? { ...p, user: { ...p.user, ...next } } : p));
                 closeEditor();
               }}
-            />
-          )}
-          {list && (
-            <FollowList
-              userId={id}
-              name={profile.user.name}
-              tab={list}
-              counts={profile.counts}
-              onTab={setList}
-              onClose={closeList}
-              onFollowChange={refreshCounts}
             />
           )}
           <FeedList
