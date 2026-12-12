@@ -8,6 +8,7 @@ import type { PublicPost } from "@/lib/social";
 import { topicOf } from "@/lib/topics";
 import Composer from "@/components/feed/Composer";
 import FeedList from "@/components/feed/FeedList";
+import PhotoNudge from "@/components/feed/PhotoNudge";
 
 const TABS = [
   { key: "hot", label: "For you" },
@@ -137,6 +138,8 @@ export default function FeedPage() {
           </>
         )}
       </div>
+
+      {!saved && !q && signedIn && <PhotoNudge />}
 
       {!saved && !q && (status === "loading" ? null : signedIn ? (
         <Composer

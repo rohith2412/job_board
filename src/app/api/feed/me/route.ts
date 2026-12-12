@@ -7,8 +7,10 @@ export async function GET() {
   await connection();
   const viewer = await getViewer();
   if (!viewer) return NextResponse.json({ user: null }, { headers: { "Cache-Control": "no-store" } });
+  // realPhoto drives the feed's "add a photo" nudge (and the For you ranking boost).
+  const flags = (await User.findById(viewer.id).select("realPhoto").lean()) as { realPhoto?: boolean } | null;
   return NextResponse.json(
-    { user: { id: viewer.id, name: viewer.name, image: viewer.image, isAdmin: viewer.isAdmin } },
+    { user: { id: viewer.id, name: viewer.name, image: viewer.image, isAdmin: viewer.isAdmin, realPhoto: Boolean(flags?.realPhoto) } },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
