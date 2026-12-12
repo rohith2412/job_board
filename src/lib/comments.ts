@@ -19,7 +19,8 @@ export type PublicComment = {
 
 export type CommentDoc = { _id: Types.ObjectId; author: Types.ObjectId; parent?: Types.ObjectId; text: string; likeCount?: number; createdAt: Date };
 
-export async function serializeComments(comments: CommentDoc[], viewerId: string | null, isAdmin: boolean): Promise<PublicComment[]> {
+// `moderator` is true when the viewer runs the community the post is in, so they can remove any comment.
+export async function serializeComments(comments: CommentDoc[], viewerId: string | null, isAdmin: boolean, moderator = false): Promise<PublicComment[]> {
   if (!comments.length) return [];
   const [authors, showAi, likes] = await Promise.all([
     User.find({ _id: { $in: comments.map((c) => c.author) } }).select("name image bio email").lean() as unknown as Promise<
@@ -43,7 +44,7 @@ export async function serializeComments(comments: CommentDoc[], viewerId: string
       likeCount: c.likeCount ?? 0,
       likedByMe: liked.has(String(c._id)),
       createdAt: c.createdAt.toISOString(),
-      canDelete: isAdmin || viewerId === String(c.author),
+      canDelete: isAdmin || moderator || viewerId === String(c.author),
       mine: viewerId === String(c.author),
     }));
 }

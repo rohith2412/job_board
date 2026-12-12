@@ -13,6 +13,8 @@ import { resolveImage } from "@/lib/avatars";
 import { FEED_ENABLED } from "@/lib/features";
 import { Company } from "@/models/Company";
 import { Bookmark } from "@/models/Bookmark";
+import { Community } from "@/models/Community";
+import { ownedCommunityIds } from "@/lib/communities";
 
 export const ADMIN_EMAIL = "rohithra75@gmail.com";
 export const REBLET_ACCOUNT_EMAIL = "team@reblet.com";
@@ -76,6 +78,8 @@ export type PublicPost = {
   editedAt: string | null;
   canDelete: boolean;
   mine: boolean;
+  // The community the post was made in, if any.
+  community: { name: string; slug: string } | null;
   job: { slug: string; title: string; company: string; location: string; salary: string; logo: string } | null;
 };
 
@@ -86,6 +90,7 @@ type PostDoc = {
   images: PostImage[];
   jobSlug?: string;
   topic?: string;
+  community?: Types.ObjectId;
   likeCount: number;
   commentCount: number;
   editedAt?: Date;
@@ -97,6 +102,14 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
   if (!posts.length) return [];
   const authorIds = [...new Set(posts.map((p) => String(p.author)))];
   const slugs = [...new Set(posts.map((p) => p.jobSlug).filter((s): s is string => Boolean(s)))];
+  const communityIds = [...new Set(posts.map((p) => p.community).filter(Boolean).map(String))];
+  const [communities, owned] = await Promise.all([
+    communityIds.length
+      ? (Community.find({ _id: { $in: communityIds } }).select("name slug").lean() as unknown as Promise<{ _id: Types.ObjectId; name: string; slug: string }[]>)
+      : Promise.resolve([]),
+    ownedCommunityIds(viewer?.id ?? null, communityIds),
+  ]);
+  const communityOf = new Map(communities.map((c) => [String(c._id), { name: c.name, slug: c.slug }]));
   const [authors, liked, jobs, saved] = await Promise.all([
     User.find({ _id: { $in: authorIds } }).select("name image bio email").lean() as unknown as Promise<
       { _id: Types.ObjectId; name: string; image?: string; bio?: string; email: string }[]
@@ -140,8 +153,10 @@ export async function serializePosts(posts: PostDoc[], viewer: Viewer | null): P
       topic: p.topic ?? null,
       createdAt: p.createdAt.toISOString(),
       editedAt: p.editedAt ? p.editedAt.toISOString() : null,
-      canDelete: Boolean(viewer && (viewer.isAdmin || viewer.id === String(p.author))),
+      // The author, the admin, and the creator of the post's community can remove it.
+      canDelete: Boolean(viewer && (viewer.isAdmin || viewer.id === String(p.author) || (p.community && owned.has(String(p.community))))),
       mine: Boolean(viewer && viewer.id === String(p.author)),
+      community: p.community ? communityOf.get(String(p.community)) ?? null : null,
       job: p.jobSlug ? jobOf.get(p.jobSlug) ?? null : null,
     }));
 }

@@ -7,6 +7,7 @@ import { Post } from "@/models/Post";
 import { PostComment, COMMENT_TEXT_MAX } from "@/models/PostComment";
 import { notify } from "@/lib/notify";
 import { serializeComments, type CommentDoc } from "@/lib/comments";
+import { canModerate } from "@/lib/communities";
 
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/posts/[id]/comments">) {
   await connection();
@@ -15,8 +16,9 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/posts/
   if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
   const viewer = await getViewer();
   const comments = (await PostComment.find({ post: post._id }).sort({ createdAt: 1 }).limit(300).lean()) as unknown as CommentDoc[];
+  const moderator = await canModerate(viewer?.id ?? null, post.community);
   return NextResponse.json(
-    { comments: await serializeComments(comments, viewer?.id ?? null, Boolean(viewer?.isAdmin)) },
+    { comments: await serializeComments(comments, viewer?.id ?? null, Boolean(viewer?.isAdmin), moderator) },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
@@ -59,6 +61,6 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/feed/posts/
     const thread = parent ?? comment._id;
     after(() => replyToMention(post._id, clean, post.text, thread, viewer.id).catch((err) => console.error("Assistant reply failed:", err)));
   }
-  const [serialized] = await serializeComments([comment.toObject()], viewer.id, viewer.isAdmin);
+  const [serialized] = await serializeComments([comment.toObject()], viewer.id, viewer.isAdmin, await canModerate(viewer.id, post.community));
   return NextResponse.json({ comment: serialized });
 }

@@ -22,6 +22,7 @@ const ICONS: Record<string, string> = {
   money: "M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
   plus: "M12 5v14M5 12h14",
   notes: "M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4",
+  community: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75",
 };
 
 function Icon({ name, size = 24, filled = false }: { name: string; size?: number; filled?: boolean }) {
@@ -147,6 +148,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
     { href: "/jobs", label: "Jobs", icon: "jobs", match: (p) => p.startsWith("/jobs") },
     { href: "/notifications", label: "Notifications", icon: "bell", match: (p) => p === "/notifications" },
     { href: "/feed/messages", label: "Messages", icon: "messages", match: (p) => p.startsWith("/feed/messages"), badge: unreadChats },
+    { href: "/feed/communities", label: "Communities", icon: "community", match: (p) => p.startsWith("/feed/communities") || p.startsWith("/feed/c/") },
     // Notes is its own full-screen app, opened in a new tab.
     { href: "/notes", label: "Notes", icon: "notes", match: () => false, newTab: true },
     { href: "/feed?tab=saved", label: "Saved", icon: "saved", match: (p, t) => p === "/feed" && t === "saved" },

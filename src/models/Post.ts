@@ -13,6 +13,8 @@ export interface IPost {
   images: PostImage[];
   jobSlug?: string;
   topic?: string;
+  // Set for a post made inside a community; those show in the community, not on the home feed.
+  community?: Types.ObjectId;
   likeCount: number;
   commentCount: number;
   // Set when the author changes the text after posting; shown as "(edited)".
@@ -34,6 +36,7 @@ const PostSchema = new Schema<IPost>(
     ],
     jobSlug: { type: String },
     topic: { type: String, enum: TOPICS.map((t) => t.value) },
+    community: { type: Schema.Types.ObjectId, ref: "Community" },
     likeCount: { type: Number, default: 0 },
     commentCount: { type: Number, default: 0 },
     editedAt: { type: Date },
@@ -43,5 +46,6 @@ const PostSchema = new Schema<IPost>(
 
 PostSchema.index({ createdAt: -1, _id: -1 });
 PostSchema.index({ author: 1, createdAt: -1 });
+PostSchema.index({ community: 1, createdAt: -1 }, { sparse: true });
 
 export const Post = models.Post || mongoose.model<IPost>("Post", PostSchema);

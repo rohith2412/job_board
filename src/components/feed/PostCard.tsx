@@ -183,6 +183,14 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
           </div>
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-gray-500 dark:text-zinc-400">
             <time dateTime={post.createdAt}>{now ? timeAgo(post.createdAt, now) : ""}</time>
+            {post.community && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link href={`/feed/c/${post.community.slug}`} onClick={(e) => e.stopPropagation()} className="truncate font-medium text-gray-700 hover:underline dark:text-zinc-300">
+                  {post.community.name}
+                </Link>
+              </>
+            )}
             {editedAt && (
               <span title={`Edited ${new Date(editedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}>
                 (edited)

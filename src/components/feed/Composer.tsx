@@ -38,11 +38,14 @@ export default function Composer({
   image,
   onPosted,
   defaultTopic,
+  communityId,
 }: {
   name: string;
   image: string;
   onPosted: (post: PublicPost) => void;
   defaultTopic?: string;
+  // Posting inside a community: the post goes there, and only text and photos are allowed (no video).
+  communityId?: string;
 }) {
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<Draft[]>([]);
@@ -173,6 +176,7 @@ export default function Composer({
       const form = new FormData();
       form.set("text", fullText);
       if (topic) form.set("topic", topic);
+      if (communityId) form.set("community", communityId);
       let total = 0;
       for (const p of photos) {
         const small = await shrink(p.file);
@@ -292,7 +296,7 @@ export default function Composer({
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
               }}
               rows={open ? 3 : 2}
-              placeholder="Share study material, a resource or a question"
+              placeholder={communityId ? "Share something with the community" : "Share study material, a resource or a question"}
               aria-label="Write a post"
               className="block w-full resize-none bg-transparent py-1.5 text-[17px] leading-relaxed text-gray-900 placeholder-gray-500 focus:outline-none dark:text-zinc-100 dark:placeholder-zinc-500"
             />
@@ -346,7 +350,7 @@ export default function Composer({
               </div>
             )}
             {draftVideo && <YouTubeEmbed key={draftVideo.id} video={draftVideo} onRemove={removeVideo} />}
-            {videoOpen && (
+            {videoOpen && !communityId && (
               <div className="mt-2">
                 <div className="flex items-center gap-2">
                   <input
@@ -421,6 +425,7 @@ export default function Composer({
                     <path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" />
                   </svg>
                 </button>
+                {!communityId && (
                 <button
                   type="button"
                   onClick={() => {
@@ -437,6 +442,7 @@ export default function Composer({
                     <rect x="2.5" y="5" width="19" height="14" rx="4" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
                   </svg>
                 </button>
+                )}
                 {photos.length > 0 && <span className="ml-1 text-xs font-medium text-gray-500 dark:text-zinc-400">{photos.length}/{MAX_PHOTOS} photos</span>}
               </div>
               <div className="flex items-center gap-3">

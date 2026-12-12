@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { isValidObjectId, type Types } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { BOT_EMAIL, findPost, getViewer, serializePosts, type PublicPost } from "@/lib/social";
+import { canModerate } from "@/lib/communities";
 import { serializeComments, type CommentDoc, type PublicComment } from "@/lib/comments";
 import { hiddenAiAuthors } from "@/lib/ai-content";
 import { HASHTAG, extractHashtags } from "@/lib/hashtags";
@@ -166,7 +167,7 @@ export const getPostPage = cache(async (id: string) => {
   const [[post], author, comments] = await Promise.all([
     serializePosts([doc], viewer),
     User.findById(doc.author).select("email").lean() as Promise<{ email?: string } | null>,
-    serializeComments(commentDocs, viewer?.id ?? null, Boolean(viewer?.isAdmin)),
+    canModerate(viewer?.id ?? null, doc.community).then((moderator) => serializeComments(commentDocs, viewer?.id ?? null, Boolean(viewer?.isAdmin), moderator)),
   ]);
   if (!post) return null;
   return {

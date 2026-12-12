@@ -18,6 +18,7 @@ const REAL_PHOTO_BOOST = 2;
 //   sort:   hot (likes and comments, cooling with age, boosted for authors with a real photo), new,
 //           top (most engagement this week)
 //   tab:    following | saved   author: one user's posts   topic: a post topic   q: text search
+//   community: one community's posts (community posts stay off the home lists)
 //   media:  1 = only posts with photos
 //   cursor: the page number to load (from nextCursor)
 export async function GET(req: NextRequest) {
@@ -28,6 +29,7 @@ export async function GET(req: NextRequest) {
   const author = params.get("author");
   const topic = params.get("topic");
   const q = params.get("q")?.trim().slice(0, 80);
+  const community = params.get("community");
   const page = Math.max(0, Number(params.get("cursor")) || 0);
   await connectDB();
   // Who's asking is looked up alongside the posts query; only the Following and Saved tabs need it first.
@@ -51,6 +53,13 @@ export async function GET(req: NextRequest) {
       const saved = (await Bookmark.find({ user: viewer.id }).sort({ createdAt: -1 }).limit(500).select("post").lean()) as unknown as { post: Types.ObjectId }[];
       match._id = { $in: saved.map((s) => s.post) };
     }
+  }
+  if (community) {
+    if (!isValidObjectId(community)) return NextResponse.json({ posts: [], nextCursor: null });
+    match.community = new Types.ObjectId(community);
+  } else if (!author && tab !== "saved") {
+    // Home, Following, topics and search show the public feed; community posts live in their community.
+    match.community = { $exists: false };
   }
   if (isTopic(topic)) match.topic = topic;
   if (params.get("media") === "1") match["images.0"] = { $exists: true };

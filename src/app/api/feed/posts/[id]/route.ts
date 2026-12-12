@@ -9,6 +9,9 @@ import { PostComment } from "@/models/PostComment";
 import { CommentLike } from "@/models/CommentLike";
 import { Notification } from "@/models/Notification";
 import { hiddenAiAuthors } from "@/lib/ai-content";
+import { canModerate } from "@/lib/communities";
+import { firstYouTubeVideo } from "@/lib/youtube";
+import { Community } from "@/models/Community";
 
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/posts/[id]">) {
   await connection();
@@ -36,6 +39,9 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/feed/posts
   const text = String(body?.text ?? "").replace(/\r\n/g, "\n").trim();
   if (!text && !post.images.length) return NextResponse.json({ error: "A post needs text or a photo" }, { status: 400 });
   if (text.length > POST_TEXT_MAX) return NextResponse.json({ error: `Posts can be up to ${POST_TEXT_MAX} characters` }, { status: 400 });
+  if (post.community && firstYouTubeVideo(text)) {
+    return NextResponse.json({ error: "Communities take text and photos only, no videos" }, { status: 415 });
+  }
 
   if (text !== post.text) {
     const topic = post.jobSlug ? post.topic : classifyTopic(text);
@@ -57,7 +63,10 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/feed/pos
   if (!viewer) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   const post = await findPost(id);
   if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
-  if (!viewer.isAdmin && String(post.author) !== viewer.id) return NextResponse.json({ error: "Not your post" }, { status: 403 });
+  // The author, the admin, or the creator of the community the post is in.
+  if (!viewer.isAdmin && String(post.author) !== viewer.id && !(await canModerate(viewer.id, post.community))) {
+    return NextResponse.json({ error: "Not your post" }, { status: 403 });
+  }
 
   const commentIds = await PostComment.distinct("_id", { post: post._id });
   await Promise.all([
@@ -66,6 +75,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/feed/pos
     PostComment.deleteMany({ post: post._id }),
     CommentLike.deleteMany({ comment: { $in: commentIds } }),
     Notification.deleteMany({ post: post._id }),
+    post.community ? Community.updateOne({ _id: post.community, postCount: { $gt: 0 } }, { $inc: { postCount: -1 } }) : null,
   ]);
   for (const image of post.images) {
     const key = r2KeyFromUrl(image.url);
