@@ -193,7 +193,7 @@ export async function getRebletAccount() {
         email: REBLET_ACCOUNT_EMAIL,
         name: "Reblet",
         image: "https://www.reblet.com/favicon.png",
-        bio: "New SWE internships and new grad roles, every day.",
+        bio: "Official page of Reblet.",
       },
     },
     { upsert: true, returnDocument: "after", projection: { _id: 1 } }
