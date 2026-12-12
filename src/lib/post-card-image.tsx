@@ -130,11 +130,11 @@ export async function postCardImage(post: { text: string; author: { name: string
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <AuthorName name={post.author.name} />
-            
-            {post.author.team }
-
-
-            
+            {post.author.team && (
+              <span style={{ fontSize: 18, fontWeight: 600, color: MUTED, background: "rgba(255,255,255,0.08)", borderRadius: 999, padding: "4px 12px" }}>
+                Team
+              </span>
+            )}
           </div>
         </div>
 
