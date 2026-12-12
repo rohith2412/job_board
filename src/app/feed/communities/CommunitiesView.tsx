@@ -47,11 +47,15 @@ export default function CommunitiesView() {
       body: JSON.stringify({ name, about, rules }),
     });
     const d = await res.json().catch(() => ({}));
-    if (res.ok) router.push(`/feed/c/${d.community.slug}`);
-    else {
-      setError(d.error || "Couldn't create the community. Try again.");
-      setBusy(false);
-    }
+    setBusy(false);
+    if (!res.ok) return setError(d.error || "Couldn't create the community. Try again.");
+    // Done: close the form and list the new community at the top, then open it.
+    setCreating(false);
+    setName("");
+    setAbout("");
+    setRules("");
+    setList((l) => [d.community, ...(l ?? []).filter((c) => c.id !== d.community.id)]);
+    router.push(`/feed/c/${d.community.slug}`);
   }
 
   async function join(c: PublicCommunity) {
@@ -67,7 +71,18 @@ export default function CommunitiesView() {
       <FeedHeader title="Communities" />
 
       <section className="px-3 pt-3 sm:px-4 sm:pt-4">
-        {!creating ? (
+        {!creating && list?.length ? (
+          // Once there are communities, starting one is a small bar so the list comes first.
+          <button
+            onClick={() => (signedIn ? setCreating(true) : router.push(`/login?callbackUrl=${encodeURIComponent("/feed/communities")}`))}
+            className="flex w-full items-center gap-2.5 rounded-2xl border border-dashed border-gray-300 px-4 py-2.5 text-left text-sm font-semibold text-gray-600 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900 cursor-pointer dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:bg-white/5 dark:hover:text-white"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-white dark:bg-white dark:text-black">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </span>
+            Create a community
+          </button>
+        ) : !creating ? (
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
             <div>
               <p className="font-semibold">Start your own community</p>
