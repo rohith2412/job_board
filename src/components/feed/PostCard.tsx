@@ -10,6 +10,8 @@ import AuthorBadge from "./AuthorBadge";
 import PhotoGrid from "./PhotoGrid";
 import RichText from "./RichText";
 import YouTubeEmbed from "./YouTubeEmbed";
+import LinkPreview from "./LinkPreview";
+import { firstPreviewLink } from "@/lib/links";
 import { firstYouTubeVideo, withoutVideoLink } from "@/lib/youtube";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
@@ -42,6 +44,8 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   const video = firstYouTubeVideo(text);
   // The video's link is hidden from the text; the player under it stands for the link.
   const shownText = video ? withoutVideoLink(text, video.raw) : text;
+  // A link preview only when the post has no photos, video or job of its own.
+  const previewLink = !video && !post.images.length && !post.job ? firstPreviewLink(text) : null;
   const card = useRef<HTMLElement>(null);
 
   // An impression: at least half the post was on screen for a moment. Your own posts don't count.
@@ -286,6 +290,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
       )}
       <PhotoGrid images={post.images} />
       {!editing && video && <YouTubeEmbed video={video} />}
+      {!editing && previewLink && <LinkPreview key={previewLink} postId={post.id} href={previewLink} />}
 
       {post.job && (
         <Link

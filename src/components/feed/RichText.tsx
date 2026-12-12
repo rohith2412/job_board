@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { HASHTAG, hashtagHref } from "@/lib/hashtags";
+import { splitLinks } from "@/lib/links";
 
 // Plain text with #hashtags turned into links to every post using them.
 function withHashtags(text: string, keyPrefix: string) {
@@ -29,26 +30,25 @@ function withHashtags(text: string, keyPrefix: string) {
 
 // Post text with line breaks kept, links and #hashtags made clickable. Text is rendered as React text, never as HTML.
 export default function RichText({ text, className = "" }: { text: string; className?: string }) {
-  const parts = String(text ?? "").split(/(https?:\/\/[^\s]+)/g);
+  const parts = splitLinks(String(text ?? ""));
   return (
     <p className={`whitespace-pre-wrap break-words ${className}`}>
-      {parts.map((part, i) =>
-        /^https?:\/\//.test(part) ? (
+      {parts.map((part, i) => {
+        if (!("href" in part)) return withHashtags(part.text, String(i));
+        const shown = part.link.replace(/^https?:\/\/(www\.)?/i, "");
+        return (
           <a
             key={i}
-            href={part}
+            href={part.href}
             target="_blank"
             rel="noopener noreferrer nofollow ugc"
             onClick={(e) => e.stopPropagation()}
             className="font-medium text-[#1d9bf0] underline-offset-2 hover:underline"
           >
-            {part.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)}
-            {part.replace(/^https?:\/\/(www\.)?/, "").length > 60 ? "…" : ""}
+            {shown.length > 60 ? `${shown.slice(0, 60)}…` : shown}
           </a>
-        ) : (
-          withHashtags(part, String(i))
-        )
-      )}
+        );
+      })}
     </p>
   );
 }
