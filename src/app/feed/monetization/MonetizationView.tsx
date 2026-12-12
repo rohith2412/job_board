@@ -4,13 +4,12 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { dayLabel } from "@/components/feed/analytics";
-import { type MonetizationRequirement, type MonetizationStatus } from "@/lib/monetization";
+import { MONETIZATION, type MonetizationRequirement, type MonetizationStatus } from "@/lib/monetization";
 
 const whole = new Intl.NumberFormat("en");
 
 const GOALS: { key: MonetizationRequirement; label: string; icon: string }[] = [
   { key: "impressions", label: "Times people saw your posts", icon: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z" },
-  { key: "views", label: "Times people opened your posts", icon: "M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" },
 ];
 
 const LOCK = "M7 11V7a5 5 0 0110 0v4M5 11h14v10H5z";
@@ -55,14 +54,12 @@ export default function MonetizationView() {
     );
   }
 
-  const met = data ? GOALS.filter((g) => data.requirements[g.key].value >= data.requirements[g.key].target).length : 0;
-
   return (
     <main className="min-h-screen w-full px-4 pt-6 pb-12 sm:px-6">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-400 dark:text-zinc-500">Monetization</p>
       <h1 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight text-balance">Get paid for your posts</h1>
       <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-gray-500 dark:text-zinc-400">
-        Reach both goals within 3 months and we&apos;ll pay you on the 1st of every month.
+        Get your posts seen {whole.format(MONETIZATION.requirements.impressions)} times within 3 months and we&apos;ll pay you on the 1st of every month.
       </p>
 
       {error && !data && <p className="mt-8 text-sm text-gray-500 dark:text-zinc-400">Couldn&apos;t load your progress. Refresh to try again.</p>}
@@ -70,10 +67,7 @@ export default function MonetizationView() {
       {!data && !error && (
         <div className="mt-8 flex flex-col gap-3" aria-hidden="true">
           <div className="h-28 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="h-44 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
-            <div className="h-44 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
-          </div>
+          <div className="h-44 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
         </div>
       )}
 
@@ -91,16 +85,13 @@ export default function MonetizationView() {
             <div className="min-w-0 flex-1">
               <p className="text-lg font-bold leading-snug">{data.eligible ? "You're eligible" : "You're not eligible yet"}</p>
               <p className="text-sm text-gray-500 dark:text-zinc-400">
-                {data.eligible ? "You've reached both goals. You'll get paid on the 1st of every month." : "Reach both goals below to start getting paid."}
+                {data.eligible ? "You've reached the goal. You'll get paid on the 1st of every month." : "Reach the goal below to start getting paid."}
               </p>
             </div>
-            <span className="hidden shrink-0 rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold tabular-nums text-gray-600 sm:block dark:border-zinc-700 dark:text-zinc-300">
-              {met} of {GOALS.length} goals
-            </span>
           </section>
 
           {/* Goals */}
-          <section aria-label="Goals" className="grid gap-3 sm:grid-cols-2">
+          <section aria-label="Goal" className="grid gap-3">
             {GOALS.map((g) => {
               const goal = data.requirements[g.key];
               const done = goal.value >= goal.target;

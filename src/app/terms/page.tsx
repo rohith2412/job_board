@@ -23,7 +23,7 @@ export default function TermsPage() {
         </Link>
 
         <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-2 dark:text-zinc-100">Terms of Service</h1>
-        <p className="text-sm text-gray-400 mb-10 dark:text-zinc-500">Last updated: December 5, 2026</p>
+        <p className="text-sm text-gray-400 mb-10 dark:text-zinc-500">Last updated: December 12, 2026</p>
 
         <div className="flex flex-col gap-8 text-sm text-gray-600 leading-relaxed dark:text-zinc-400">
           <section>
@@ -126,8 +126,7 @@ export default function TermsPage() {
             <p className="mb-3">Creators can earn money from the reach of their posts once they qualify.</p>
             <ul className={list}>
               <li>
-                <strong>Requirements:</strong> to qualify you need at least 1,000,000 impressions (times your posts were shown in someone&apos;s feed) and at least 500,000 post views
-                (times someone opened one of your posts), both within the last 90 days.
+                <strong>Requirements:</strong> to qualify you need at least 5,000 impressions (times your posts were shown in someone&apos;s feed) within the last 90 days.
               </li>
               <li>
                 <strong>What counts:</strong> only activity from real people counts. Bots, automated traffic, Reblet&apos;s own and AI accounts, and your own views are not counted.

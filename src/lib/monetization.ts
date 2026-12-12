@@ -4,9 +4,9 @@
 export const MONETIZATION = {
   // "Three months", counted as a rolling window that ends today.
   windowDays: 90,
+  // One goal: times a creator's posts were shown in someone's feed.
   requirements: {
-    impressions: 1_000_000,
-    views: 500_000,
+    impressions: 5_000,
   },
 } as const;
 
