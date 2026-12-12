@@ -4,8 +4,9 @@
 import { useEffect, useState } from "react";
 import type { PostImage } from "@/models/Post";
 
-// Every photo shows whole, never cropped, so nobody has to open the post to see it: 1 photo at its own shape and
-// full width; 2 or more side by side in two columns, each at its own shape. Tap opens full screen.
+// Every photo shows whole, never cropped, so nobody has to open the post to see it: 1 photo at its own shape, at
+// most half the post wide and never taller than 60% of the window, so it fits on screen; 2 or more side by side in
+// two columns, each at its own shape. Tap opens full screen.
 export default function PhotoGrid({ images }: { images: PostImage[] }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!images.length) return null;
@@ -20,6 +21,7 @@ export default function PhotoGrid({ images }: { images: PostImage[] }) {
             onClick={() => setOpen(i)}
             aria-label={`Open photo ${i + 1} of ${images.length}`}
             className="relative block overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 cursor-zoom-in dark:border-zinc-800 dark:bg-[#0f1113]"
+            style={one ? { width: `min(50%, calc(60vh * ${img.width / img.height}))` } : undefined}
           >
             <img
               src={img.url}
