@@ -17,9 +17,7 @@ export default function AuthorBadge({ user }: { user: Pick<PublicUser, "official
       // <span title="Run by the Reblet team" className="rounded-full bg-gray-100 px-1.5 py-px text-[10px] font-semibold text-gray-600 dark:bg-white/10 dark:text-zinc-300">
       //   Team
       // </span>
-      <span>
-
-      </span>
+      <span></span>
     );
   }
   return null;
