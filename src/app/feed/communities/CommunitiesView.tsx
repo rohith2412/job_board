@@ -107,7 +107,7 @@ export default function CommunitiesView() {
                     {c.banner && <img src={c.banner} alt="" loading="lazy" className="h-full w-full object-cover" />}
                   </div>
                   <div className="px-4 pb-4">
-                    <div className="-mt-6 flex items-end justify-between gap-3">
+                    <div className="-mt-6 flex items-start justify-between gap-3">
                       {c.image ? (
                         <img src={c.image} alt="" loading="lazy" className="h-12 w-12 rounded-xl object-cover ring-4 ring-white dark:ring-zinc-900" />
                       ) : (
@@ -115,6 +115,7 @@ export default function CommunitiesView() {
                           {communityInitial(c.name)}
                         </span>
                       )}
+                      <div className="mt-9 shrink-0">
                       {c.joined ? (
                         <span className="relative z-10 rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
                           {c.isOwner ? "Yours" : "Joined"}
@@ -127,6 +128,7 @@ export default function CommunitiesView() {
                           Join
                         </button>
                       )}
+                      </div>
                     </div>
                     <Link href={`/feed/c/${c.slug}`} className="mt-2.5 block font-bold leading-snug after:absolute after:inset-0 group-hover:underline">
                       {c.name}

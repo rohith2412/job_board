@@ -110,7 +110,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
             )}
           </div>
           <div className="px-5 pb-5">
-          <div className="-mt-8 flex items-end justify-between gap-3">
+          <div className="-mt-8 flex items-start justify-between gap-3">
             <span className="relative shrink-0">
               {community.image ? (
                 <img src={community.image} alt="" className="h-16 w-16 rounded-2xl object-cover ring-4 ring-white dark:ring-[#0f1113]" />
@@ -134,6 +134,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
                 </>
               )}
             </span>
+            <div className="mt-11 shrink-0">
             {community.isOwner ? (
               <button
                 onClick={() => setEditing((v) => !v)}
@@ -154,6 +155,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
                 {community.joined ? "Leave" : "Join"}
               </button>
             )}
+            </div>
           </div>
           <h1 className="mt-3 text-2xl font-extrabold leading-tight">{community.name}</h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
