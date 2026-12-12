@@ -6,6 +6,8 @@ import { connectDB } from "./mongodb";
 import { User } from "@/models/User";
 import { resolveImage } from "@/lib/avatars";
 import { cookies } from "next/headers";
+import { after } from "next/server";
+import { hasRealPhoto } from "@/lib/photo-check";
 import { signupSourceOf } from "@/lib/signup-source";
 
 // How often a signed-in session re-reads the user's name and photo from the database.
@@ -73,6 +75,15 @@ export const authOptions: NextAuthOptions = {
           },
           { upsert: true, new: true }
         );
+        // Whether the Google photo is a real one is checked after sign-in finishes, so it adds no wait.
+        // (Reblet's own accounts never sign in with Google, so they stay unflagged.)
+        if (!keepPhoto && user.email) {
+          const email = user.email;
+          after(async () => {
+            const real = await hasRealPhoto(user.image);
+            if (real !== null) await User.updateOne({ email }, { $set: { realPhoto: real } });
+          });
+        }
       }
       return true;
     },

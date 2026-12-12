@@ -4,6 +4,7 @@ export interface IUser {
   email: string;
   name: string;
   image: string;
+  realPhoto: boolean;
   bio?: string;
   link?: string;
   location?: string;
@@ -24,6 +25,10 @@ const UserSchema = new Schema<IUser>(
     email: { type: String, required: true, unique: true },
     name: { type: String, required: true },
     image: { type: String, default: "" },
+    // True when the profile picture is a real photo or picture of their own: an upload, or a Google photo
+    // that isn't Google's generated letter avatar. The For you feed ranks these people's posts higher.
+    // Kept up to date at sign-in and when they change their photo; Reblet's own accounts are always false.
+    realPhoto: { type: Boolean, default: false },
     // Short public line shown on the user's feed profile.
     bio: { type: String, default: "", maxlength: 160 },
     // A website or portfolio link and a free-text location, shown on the feed profile.

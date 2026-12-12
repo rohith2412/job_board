@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
   const current = (await User.findOne({ email: session.user.email }).select("image").lean()) as { image?: string } | null;
 
-  const update: Record<string, string> = {};
+  const update: Record<string, string | boolean> = {};
   if (typeof name === "string" && name.trim()) {
     update.name = name.trim().slice(0, 100);
   }
@@ -47,6 +47,8 @@ export async function PATCH(req: NextRequest) {
     const uploaded = image.startsWith(`${process.env.CLOUDFLARE_R2_PUBLIC_URL}/avatars/`);
     if (image && !uploaded) return NextResponse.json({ error: "Upload a photo" }, { status: 400 });
     update.image = image;
+    // Only uploads (or nothing) get here, so an image means a photo of their own.
+    update.realPhoto = Boolean(image);
   }
   if (typeof bio === "string") {
     const clean = bio.replace(/\s+/g, " ").trim();

@@ -11,8 +11,12 @@ import { hiddenAiAuthors } from "@/lib/ai-content";
 
 type Sort = "hot" | "new" | "top";
 
+// For you ranks posts from people with a real profile picture (see User.realPhoto) this many times higher.
+const REAL_PHOTO_BOOST = 2;
+
 // A page of posts.
-//   sort:   hot (likes and comments, cooling with age), new, top (most engagement this week)
+//   sort:   hot (likes and comments, cooling with age, boosted for authors with a real photo), new,
+//           top (most engagement this week)
 //   tab:    following | saved   author: one user's posts   topic: a post topic   q: text search
 //   media:  1 = only posts with photos
 //   cursor: the page number to load (from nextCursor)
@@ -63,17 +67,24 @@ export async function GET(req: NextRequest) {
   const pipeline: PipelineStage[] = [{ $match: match }];
   if (sort === "hot") {
     pipeline.push(
+      { $lookup: { from: "users", localField: "author", foreignField: "_id", pipeline: [{ $project: { realPhoto: 1 } }], as: "_author" } },
       {
         $addFields: {
           _score: {
-            $divide: [
-              { $add: [1, "$likeCount", { $multiply: [2, "$commentCount"] }] },
-              { $pow: [{ $add: [2, { $divide: [{ $subtract: [new Date(now), "$createdAt"] }, 3_600_000] }] }, 1.4] },
+            $multiply: [
+              {
+                $divide: [
+                  { $add: [1, "$likeCount", { $multiply: [2, "$commentCount"] }] },
+                  { $pow: [{ $add: [2, { $divide: [{ $subtract: [new Date(now), "$createdAt"] }, 3_600_000] }] }, 1.4] },
+                ],
+              },
+              { $cond: [{ $eq: [{ $first: "$_author.realPhoto" }, true] }, REAL_PHOTO_BOOST, 1] },
             ],
           },
         },
       },
-      { $sort: { _score: -1, _id: -1 } }
+      { $sort: { _score: -1, _id: -1 } },
+      { $project: { _author: 0 } }
     );
   } else if (sort === "top") {
     pipeline.push({ $addFields: { _score: { $add: ["$likeCount", { $multiply: [2, "$commentCount"] }] } } }, { $sort: { _score: -1, _id: -1 } });
