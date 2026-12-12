@@ -7,23 +7,24 @@ import { useEffect, useState } from "react";
 import FeedHeader from "@/components/feed/FeedHeader";
 import type { PublicCommunity } from "@/lib/communities";
 import { COMMUNITY_ABOUT_MAX, COMMUNITY_NAME_MAX, COMMUNITY_RULES_MAX } from "@/lib/community-limits";
+import { communityInitial, communityTone } from "@/lib/community-style";
 
-const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+type Tab = "discover" | "joined";
+
+const IDEAS = ["Summer 2027 Interns", "LeetCode Daily", "Data Science", "New Grads 2026", "Resume Reviews", "Startups & Founders"];
+
+const count = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 const field =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-[15px] outline-none transition-colors focus:border-gray-400 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-500";
+  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[15px] outline-none transition-colors placeholder:text-gray-400 focus:border-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300";
 
-// Every community, biggest first, and a form to start one.
+// Discover every community (biggest first) or the ones you're in, and start your own.
 export default function CommunitiesView() {
   const router = useRouter();
   const { data: session } = useSession();
   const signedIn = Boolean(session?.user);
+  const [tab, setTab] = useState<Tab>("discover");
   const [list, setList] = useState<PublicCommunity[] | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [about, setAbout] = useState("");
-  const [rules, setRules] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [draftName, setDraftName] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +37,163 @@ export default function CommunitiesView() {
     };
   }, []);
 
-  async function create(e: React.FormEvent) {
+  const toLogin = () => router.push(`/login?callbackUrl=${encodeURIComponent("/feed/communities")}`);
+  const startNew = (name = "") => (signedIn ? setDraftName(name) : toLogin());
+
+  async function join(c: PublicCommunity) {
+    if (!signedIn) return toLogin();
+    setList((l) => l?.map((x) => (x.id === c.id ? { ...x, joined: true, memberCount: x.memberCount + 1 } : x)) ?? null);
+    const res = await fetch(`/api/communities/${c.slug}/members`, { method: "POST" });
+    const d = await res.json().catch(() => null);
+    setList((l) => l?.map((x) => (x.id === c.id ? (res.ok && d ? { ...x, joined: true, memberCount: d.memberCount } : c) : x)) ?? null);
+  }
+
+  const shown = list?.filter((c) => tab === "discover" || c.joined) ?? null;
+  const taken = new Set(list?.map((c) => c.name.toLowerCase()));
+  const ideas = IDEAS.filter((i) => !taken.has(i.toLowerCase()));
+
+  return (
+    <main className="min-h-screen w-full">
+      <FeedHeader
+        title="Communities"
+        action={
+          <button
+            onClick={() => startNew()}
+            className="flex h-9 items-center gap-1.5 rounded-full bg-gray-900 pl-3 pr-4 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            New
+          </button>
+        }
+      >
+        <div role="tablist" className="grid grid-cols-2">
+          {(["discover", "joined"] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => (t === "joined" && !signedIn ? toLogin() : setTab(t))}
+              className="relative py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:hover:bg-white/5"
+            >
+              <span className={tab === t ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>{t === "discover" ? "Discover" : "Joined"}</span>
+              {tab === t && <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white" />}
+            </button>
+          ))}
+        </div>
+      </FeedHeader>
+
+      <div className="px-3 py-4 sm:px-4">
+        {shown === null ? (
+          <div aria-hidden="true" className="grid animate-pulse gap-3 sm:grid-cols-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="h-44 rounded-2xl bg-gray-100 dark:bg-zinc-800/60" />
+            ))}
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <p className="font-semibold">{tab === "joined" ? "You haven't joined a community yet" : "No communities yet"}</p>
+            <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
+              {tab === "joined" ? "Find one on Discover, or start your own." : "Be the first to start one."}
+            </p>
+          </div>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {shown.map((c) => {
+              const tone = communityTone(c.name);
+              return (
+                <li key={c.id} className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white transition-shadow hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:shadow-none dark:hover:border-zinc-700">
+                  <div className={`h-14 ${tone.cover}`} />
+                  <div className="px-4 pb-4">
+                    <div className="-mt-6 flex items-end justify-between gap-3">
+                      <span className={`flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold ring-4 ring-white dark:ring-zinc-900 ${tone.tile}`}>
+                        {communityInitial(c.name)}
+                      </span>
+                      {c.joined ? (
+                        <span className="relative z-10 rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
+                          {c.isOwner ? "Yours" : "Joined"}
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => join(c)}
+                          className="relative z-10 rounded-full bg-gray-900 px-4 py-1.5 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                        >
+                          Join
+                        </button>
+                      )}
+                    </div>
+                    <Link href={`/feed/c/${c.slug}`} className="mt-2.5 block font-bold leading-snug after:absolute after:inset-0 group-hover:underline">
+                      {c.name}
+                    </Link>
+                    <p className={`mt-1 line-clamp-2 min-h-[2.5rem] text-sm ${c.about ? "text-gray-600 dark:text-zinc-300" : "text-gray-400 dark:text-zinc-500"}`}>
+                      {c.about || "No description yet."}
+                    </p>
+                    <p className="mt-3 text-[13px] text-gray-500 dark:text-zinc-400">
+                      <span className="font-semibold text-gray-900 dark:text-white">{c.memberCount.toLocaleString("en-US")}</span> {c.memberCount === 1 ? "member" : "members"}
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      {count(c.postCount, "post")}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {tab === "discover" && list !== null && list.length < 6 && ideas.length > 0 && (
+          <section className="mt-8">
+            <h2 className="font-bold">Start one</h2>
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-zinc-400">A few ideas. You name it, set the rules, and decide what stays up.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {ideas.map((idea) => (
+                <button
+                  key={idea}
+                  onClick={() => startNew(idea)}
+                  className="flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-1.5 text-sm font-medium transition-colors hover:border-gray-900 cursor-pointer dark:border-zinc-700 dark:hover:border-zinc-300"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" aria-hidden="true" className="text-gray-400"><path d="M12 5v14M5 12h14" /></svg>
+                  {idea}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {draftName !== null && (
+        <CreateSheet
+          initialName={draftName}
+          onClose={() => setDraftName(null)}
+          onCreated={(c) => {
+            setDraftName(null);
+            setList((l) => [c, ...(l ?? [])]);
+            router.push(`/feed/c/${c.slug}`);
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+// The "new community" form, over the page.
+function CreateSheet({ initialName, onClose, onCreated }: { initialName: string; onClose: () => void; onCreated: (c: PublicCommunity) => void }) {
+  const [name, setName] = useState(initialName);
+  const [about, setAbout] = useState("");
+  const [rules, setRules] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
@@ -48,66 +205,52 @@ export default function CommunitiesView() {
     });
     const d = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(d.error || "Couldn't create the community. Try again.");
-    // Done: close the form and list the new community at the top, then open it.
-    setCreating(false);
-    setName("");
-    setAbout("");
-    setRules("");
-    setList((l) => [d.community, ...(l ?? []).filter((c) => c.id !== d.community.id)]);
-    router.push(`/feed/c/${d.community.slug}`);
+    if (res.ok) onCreated(d.community);
+    else setError(d.error || "Couldn't create the community. Try again.");
   }
 
-  async function join(c: PublicCommunity) {
-    if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent("/feed/communities")}`);
-    const res = await fetch(`/api/communities/${c.slug}/members`, { method: "POST" });
-    if (!res.ok) return;
-    const d = await res.json();
-    setList((l) => l?.map((x) => (x.id === c.id ? { ...x, joined: true, memberCount: d.memberCount } : x)) ?? null);
-  }
+  const tone = communityTone(name || "community");
 
   return (
-    <main className="min-h-screen w-full">
-      <FeedHeader title="Communities" />
-
-      <section className="px-3 pt-3 sm:px-4 sm:pt-4">
-        {!creating && list?.length ? (
-          // Once there are communities, starting one is a small bar so the list comes first.
-          <button
-            onClick={() => (signedIn ? setCreating(true) : router.push(`/login?callbackUrl=${encodeURIComponent("/feed/communities")}`))}
-            className="flex w-full items-center gap-2.5 rounded-2xl border border-dashed border-gray-300 px-4 py-2.5 text-left text-sm font-semibold text-gray-600 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900 cursor-pointer dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:bg-white/5 dark:hover:text-white"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-white dark:bg-white dark:text-black">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="New community"
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-zinc-900"
+      >
+        <div className={`h-16 ${tone.cover} transition-colors`} />
+        <div className="px-5 pb-5">
+          <div className="-mt-7 flex items-end justify-between">
+            <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-2xl font-extrabold ring-4 ring-white transition-colors dark:ring-zinc-900 ${tone.tile}`}>
+              {communityInitial(name || "?")}
             </span>
-            Create a community
-          </button>
-        ) : !creating ? (
-          <div className="flex flex-col items-start gap-3 rounded-2xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-            <div>
-              <p className="font-semibold">Start your own community</p>
-              <p className="text-sm text-gray-500 dark:text-zinc-400">Name it, write its rules, and decide what stays up. Anyone can join.</p>
-            </div>
-            <button
-              onClick={() => (signedIn ? setCreating(true) : router.push(`/login?callbackUrl=${encodeURIComponent("/feed/communities")}`))}
-              className="shrink-0 rounded-full bg-gray-900 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-            >
-              Create community
+            <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2 text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
           </div>
-        ) : (
-          <form onSubmit={create} className="space-y-3 rounded-2xl border border-gray-200 p-4 dark:border-zinc-800">
-            <p className="font-semibold">New community</p>
+          <h2 className="mt-3 text-lg font-extrabold">New community</h2>
+          <p className="text-sm text-gray-500 dark:text-zinc-400">Public, no member limit. Text and photos only.</p>
+
+          <div className="mt-4 space-y-4">
             <label className="block">
-              <span className="mb-1 block text-sm font-medium">Name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={COMMUNITY_NAME_MAX} required placeholder="e.g. Summer 2027 Interns" className={field} />
+              <span className="mb-1.5 flex justify-between text-sm font-semibold">
+                Name <span className="font-normal tabular-nums text-gray-400">{name.length}/{COMMUNITY_NAME_MAX}</span>
+              </span>
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={COMMUNITY_NAME_MAX} required placeholder="e.g. Summer 2027 Interns" className={field} />
             </label>
             <label className="block">
-              <span className="mb-1 block text-sm font-medium">What it&apos;s about <span className="font-normal text-gray-400">(optional)</span></span>
+              <span className="mb-1.5 block text-sm font-semibold">
+                About <span className="font-normal text-gray-400">· optional</span>
+              </span>
               <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={COMMUNITY_ABOUT_MAX} placeholder="One line people see before they join" className={field} />
             </label>
             <label className="block">
-              <span className="mb-1 block text-sm font-medium">Rules for posting <span className="font-normal text-gray-400">(optional, you can change them later)</span></span>
+              <span className="mb-1.5 block text-sm font-semibold">
+                Rules <span className="font-normal text-gray-400">· optional, editable later</span>
+              </span>
               <textarea
                 value={rules}
                 onChange={(e) => setRules(e.target.value)}
@@ -117,62 +260,21 @@ export default function CommunitiesView() {
                 className={`${field} resize-y`}
               />
             </label>
-            <p className="text-xs text-gray-500 dark:text-zinc-400">Communities are public and have no member limit. Posts can have text and photos, no videos. As the creator you can remove any post or comment.</p>
-            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setCreating(false)} className="rounded-full px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/10">
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy || name.trim().length < 3}
-                className="rounded-full bg-gray-900 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-              >
-                {busy ? "Creating…" : "Create"}
-              </button>
-            </div>
-          </form>
-        )}
-      </section>
+          </div>
 
-      <section className="px-3 py-3 sm:px-4">
-        {list === null ? (
-          <ul aria-hidden="true" className="animate-pulse space-y-2">
-            {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="h-20 rounded-2xl bg-gray-100 dark:bg-zinc-800/60" />
-            ))}
-          </ul>
-        ) : list.length === 0 ? (
-          <p className="px-4 py-14 text-center text-sm text-gray-500 dark:text-zinc-400">No communities yet. Start the first one.</p>
-        ) : (
-          <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {list.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
-                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-900 text-lg font-bold text-white dark:bg-white dark:text-black">
-                  {c.name.slice(0, 1).toUpperCase()}
-                </span>
-                <Link href={`/feed/c/${c.slug}`} className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold hover:underline">{c.name}</span>
-                  <span className="block truncate text-sm text-gray-500 dark:text-zinc-400">
-                    {plural(c.memberCount, "member")} · {plural(c.postCount, "post")}
-                    {c.about ? ` · ${c.about}` : ""}
-                  </span>
-                </Link>
-                {c.joined ? (
-                  <span className="shrink-0 text-sm font-medium text-gray-500 dark:text-zinc-400">{c.isOwner ? "Yours" : "Joined"}</span>
-                ) : (
-                  <button
-                    onClick={() => join(c)}
-                    className="shrink-0 rounded-full bg-gray-900 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-                  >
-                    Join
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+          <p className="mt-4 rounded-xl bg-gray-50 px-3 py-2.5 text-[13px] text-gray-600 dark:bg-white/[0.04] dark:text-zinc-300">
+            As the creator, you can remove any post or comment in your community.
+          </p>
+          {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+          <button
+            type="submit"
+            disabled={busy || name.trim().length < 3}
+            className="mt-4 w-full rounded-full bg-gray-900 py-2.5 text-[15px] font-bold text-white transition-colors hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          >
+            {busy ? "Creating…" : "Create community"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

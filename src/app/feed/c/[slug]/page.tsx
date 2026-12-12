@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { getViewer } from "@/lib/social";
 import { findCommunityBySlug, isCommunityMember, toPublicCommunity } from "@/lib/communities";
 import CommunityView from "./CommunityView";
@@ -8,6 +9,7 @@ import CommunityView from "./CommunityView";
 export const instant = false;
 
 export async function generateMetadata({ params }: PageProps<"/feed/c/[slug]">): Promise<Metadata> {
+  await connection();
   const community = await findCommunityBySlug((await params).slug);
   if (!community) return { title: "Community not found | Reblet", robots: { index: false } };
   return {
@@ -18,6 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/feed/c/[slug]">):
 }
 
 export default async function CommunityPage({ params }: PageProps<"/feed/c/[slug]">) {
+  await connection();
   const [community, viewer] = await Promise.all([findCommunityBySlug((await params).slug), getViewer()]);
   if (!community) notFound();
   const joined = viewer ? await isCommunityMember(community._id, viewer.id) : false;

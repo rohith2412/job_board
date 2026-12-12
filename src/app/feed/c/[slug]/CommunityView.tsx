@@ -10,6 +10,7 @@ import { COMMUNITY_ABOUT_MAX, COMMUNITY_RULES_MAX } from "@/lib/community-limits
 import FeedHeader from "@/components/feed/FeedHeader";
 import Composer from "@/components/feed/Composer";
 import FeedList from "@/components/feed/FeedList";
+import { communityInitial, communityTone } from "@/lib/community-style";
 
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 const field =
@@ -28,6 +29,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
   const [rules, setRules] = useState(initial.rules);
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState<PublicPost[]>([]);
+  const tone = communityTone(community.name);
 
   async function toggleJoin() {
     if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent(`/feed/c/${community.slug}`)}`);
@@ -62,19 +64,13 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
       <FeedHeader title={community.name} back backHref="/feed/communities" />
 
       <section className="px-3 pt-3 sm:px-4 sm:pt-4">
-        <div className="rounded-3xl border border-gray-200 p-5 dark:border-zinc-800">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gray-900 text-2xl font-bold text-white dark:bg-white dark:text-black">
-                {community.name.slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <h1 className="truncate text-xl font-extrabold">{community.name}</h1>
-                <p className="text-sm text-gray-500 dark:text-zinc-400">
-                  {plural(community.memberCount, "member")} · {plural(community.postCount, "post")} · Public
-                </p>
-              </div>
-            </div>
+        <div className="overflow-hidden rounded-3xl border border-gray-200 dark:border-zinc-800">
+          <div className={`h-24 ${tone.cover}`} />
+          <div className="px-5 pb-5">
+          <div className="-mt-8 flex items-end justify-between gap-3">
+            <span aria-hidden="true" className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-3xl font-extrabold ring-4 ring-white dark:ring-[#0f1113] ${tone.tile}`}>
+              {communityInitial(community.name)}
+            </span>
             {community.isOwner ? (
               <button
                 onClick={() => setEditing((v) => !v)}
@@ -96,6 +92,14 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
               </button>
             )}
           </div>
+          <h1 className="mt-3 text-2xl font-extrabold leading-tight">{community.name}</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
+            <span className="font-semibold text-gray-900 dark:text-white">{community.memberCount.toLocaleString("en-US")}</span> {community.memberCount === 1 ? "member" : "members"}
+            <span className="mx-1.5" aria-hidden="true">·</span>
+            {plural(community.postCount, "post")}
+            <span className="mx-1.5" aria-hidden="true">·</span>
+            Public
+          </p>
 
           {editing ? (
             <form onSubmit={save} className="mt-4 space-y-3">
@@ -132,6 +136,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
             </>
           )}
           {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+          </div>
         </div>
       </section>
 

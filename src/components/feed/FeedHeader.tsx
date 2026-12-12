@@ -8,12 +8,15 @@ export default function FeedHeader({
   titleAs: Title = "h1",
   back,
   backHref = "/feed",
+  action,
   children,
 }: {
   title: string;
   titleAs?: "h1" | "p";
   back?: boolean;
   backHref?: string;
+  // A button or link on the right of the title row.
+  action?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -27,6 +30,7 @@ export default function FeedHeader({
           )}
           <Title className="truncate text-lg font-bold">{title}</Title>
         </div>
+        {action}
       </div>
       {children}
     </div>
