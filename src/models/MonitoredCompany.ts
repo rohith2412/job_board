@@ -30,6 +30,27 @@ export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
 export const PRIORITIES = ["high", "medium", "standard"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
+// What the last check of a career page came to. "ok" and "not_modified" are successes; the rest are failures,
+// each retried on its own schedule (see lib/career-pages/policy.ts).
+export const FETCH_OUTCOMES = [
+  "ok",
+  "not_modified",
+  "blocked",
+  "rate_limited",
+  "robots_disallowed",
+  "robots_unavailable",
+  "not_found",
+  "client_error",
+  "server_error",
+  "timeout",
+  "network_error",
+  "unsafe_target",
+  "too_large",
+  "not_html",
+  "too_many_redirects",
+] as const;
+export type FetchOutcome = (typeof FETCH_OUTCOMES)[number];
+
 // A company whose official career page is checked for new roles. The registry is the only place career page
 // addresses live; the checker reads them from here.
 export interface IMonitoredCompany {
@@ -52,6 +73,14 @@ export interface IMonitoredCompany {
   consecutiveFailures: number;
   source: "manual" | "csv";
   notes: string;
+  // The last check's result, and what the next check sends so an unchanged page isn't downloaded again.
+  lastOutcome?: FetchOutcome;
+  lastStatusCode?: number;
+  lastError: string;
+  etag: string;
+  lastModified: string;
+  // A fingerprint of the page's content (never the content itself).
+  contentHash: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -74,6 +103,12 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     consecutiveFailures: { type: Number, default: 0 },
     source: { type: String, enum: ["manual", "csv"], default: "manual" },
     notes: { type: String, default: "" },
+    lastOutcome: { type: String, enum: FETCH_OUTCOMES },
+    lastStatusCode: { type: Number },
+    lastError: { type: String, default: "" },
+    etag: { type: String, default: "" },
+    lastModified: { type: String, default: "" },
+    contentHash: { type: String, default: "" },
   },
   { timestamps: true, collection: "monitored_companies" }
 );

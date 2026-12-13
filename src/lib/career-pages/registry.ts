@@ -97,6 +97,9 @@ export type PublicCompany = {
   nextCheckAt: string | null;
   source: string;
   notes: string;
+  lastOutcome: string | null;
+  lastStatusCode: number | null;
+  lastError: string;
   createdAt: string;
 };
 
@@ -121,6 +124,9 @@ export function toPublicCompany(c: CompanyDoc): PublicCompany {
     nextCheckAt: iso(c.nextCheckAt),
     source: c.source,
     notes: c.notes ?? "",
+    lastOutcome: c.lastOutcome ?? null,
+    lastStatusCode: c.lastStatusCode ?? null,
+    lastError: c.lastError ?? "",
     createdAt: iso(c.createdAt) ?? "",
   };
 }
@@ -297,7 +303,16 @@ export async function updateCompany(id: string, patch: CompanyPatch): Promise<{ 
     if (inDailyFeeds(value.careerPageType, value.atsToken)) return { error: "That job board is already read by the daily job feeds.", status: 409 };
     const clash = await findClash(value, id);
     if (clash) return { error: clash, status: 409 };
-    Object.assign(set, { scrapingMethod: "auto", consecutiveFailures: 0, nextCheckAt: new Date(), ...(current.status === "failed" ? { status: "active" } : {}) });
+    // A different page: forget what was learned about the old one.
+    Object.assign(set, {
+      scrapingMethod: "auto",
+      consecutiveFailures: 0,
+      nextCheckAt: new Date(),
+      etag: "",
+      lastModified: "",
+      contentHash: "",
+      ...(current.status === "failed" ? { status: "active" } : {}),
+    });
   } else {
     // Keep what a check learned about the page (it may know more than the address says).
     delete set.careerPageType;

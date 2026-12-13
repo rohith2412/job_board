@@ -15,8 +15,27 @@ type Company = {
   consecutiveFailures: number;
   lastCheckedAt: string | null;
   lastSuccessfulCheckAt: string | null;
+  nextCheckAt: string | null;
   source: string;
+  lastOutcome: string | null;
+  lastStatusCode: number | null;
+  lastError: string;
 };
+
+type Log = {
+  id: string;
+  at: string;
+  outcome: string;
+  statusCode: number | null;
+  durationMs: number;
+  bytes: number;
+  changed: boolean;
+  attempts: number;
+  error: string;
+  trigger: string;
+};
+
+type CheckResult = { outcome: string; statusCode?: number; durationMs: number; bytes: number; changed: boolean; attempts: number; error: string; redirects: string[] };
 
 type ListData = {
   companies: Company[];
@@ -58,6 +77,39 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 const PRIORITY_LABEL: Record<Company["priority"], string> = { high: "Every 6 hours", medium: "Every 12 hours", standard: "Daily" };
+
+const OUTCOME_LABEL: Record<string, string> = {
+  ok: "Fetched",
+  not_modified: "Unchanged",
+  blocked: "Blocked",
+  rate_limited: "Rate limited",
+  robots_disallowed: "Not allowed by robots.txt",
+  robots_unavailable: "robots.txt unavailable",
+  not_found: "Page not found",
+  client_error: "Request refused",
+  server_error: "Site error",
+  timeout: "Timed out",
+  network_error: "Couldn't connect",
+  unsafe_target: "Unsafe address",
+  too_large: "Page too large",
+  not_html: "Not a web page",
+  too_many_redirects: "Too many redirects",
+};
+const good = (o: string | null) => o === "ok" || o === "not_modified";
+
+function size(bytes: number) {
+  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+}
+
+function describe(r: { outcome: string; statusCode?: number | null; durationMs: number; bytes: number; changed: boolean; attempts: number }) {
+  const parts = [OUTCOME_LABEL[r.outcome] ?? r.outcome];
+  if (r.statusCode) parts.push(String(r.statusCode));
+  if (r.bytes) parts.push(size(r.bytes));
+  parts.push(`${(r.durationMs / 1000).toFixed(1)} s`);
+  if (r.outcome === "ok") parts.push(r.changed ? "changed" : "same as last time");
+  if (r.attempts > 1) parts.push(`${r.attempts} tries`);
+  return parts.join(" · ");
+}
 
 const input =
   "w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 px-3 py-2 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-gray-400 dark:focus:border-zinc-600";
@@ -103,6 +155,8 @@ export default function CareerPages() {
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY);
   const [csv, setCsv] = useState<{ name: string; text: string } | null>(null);
   const [preview, setPreview] = useState<ImportResult | null>(null);
+  const [logsFor, setLogsFor] = useState<string | null>(null);
+  const [logs, setLogs] = useState<Log[] | null>(null);
 
   const load = useCallback(async () => {
     const qs = new URLSearchParams({ q: query, status, page: String(page) });
@@ -162,6 +216,32 @@ export default function CareerPages() {
     load();
   }
 
+  async function loadLogs(id: string) {
+    setLogs(null);
+    const res = await fetch(`/api/admin/career-pages/${id}/logs`, { cache: "no-store" });
+    setLogs(res.ok ? (await res.json()).logs : []);
+  }
+
+  async function check(c: Company) {
+    setBusy(`check:${c.id}`);
+    const { ok, json } = await send(`/api/admin/career-pages/${c.id}/check`, "POST");
+    setBusy("");
+    if (!ok) return setMessage(json.error ?? "Couldn't check that page.");
+    const r = json.result as CheckResult;
+    setMessage(`${c.name}: ${describe(r)}${r.error ? `. ${r.error}` : ""}`);
+    if (logsFor === c.id) loadLogs(c.id);
+    load();
+  }
+
+  function toggleLogs(id: string) {
+    if (logsFor === id) {
+      setLogsFor(null);
+      return;
+    }
+    setLogsFor(id);
+    loadLogs(id);
+  }
+
   async function runImport(dryRun: boolean) {
     if (!csv) return;
     setBusy(dryRun ? "preview" : "import");
@@ -196,7 +276,7 @@ export default function CareerPages() {
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">Career pages</h2>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
-              Companies whose official career pages are checked for new roles. Checking starts in a later phase; for now this is the list.
+              Companies whose official career pages are checked for new roles. “Check now” fetches a page and logs how it went; reading jobs from the pages comes next.
             </p>
           </div>
           <button className={button} onClick={() => setAdding((v) => !v)}>
@@ -358,10 +438,24 @@ export default function CareerPages() {
                     </a>
                     <p className="mt-1 text-[11px] text-gray-500 dark:text-zinc-400">
                       {PRIORITY_LABEL[c.priority]} · {when(c.lastCheckedAt)}
+                      {c.lastOutcome && (
+                        <span className={good(c.lastOutcome) ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
+                          {" "}
+                          · {OUTCOME_LABEL[c.lastOutcome] ?? c.lastOutcome}
+                          {c.lastStatusCode ? ` (${c.lastStatusCode})` : ""}
+                        </span>
+                      )}
                       {c.source === "csv" ? " · from CSV" : ""}
                     </p>
+                    {c.lastError && !good(c.lastOutcome) && <p className="mt-1 text-[11px] text-red-700 dark:text-red-400">{c.lastError}</p>}
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                    <button className={primary} disabled={busy === `check:${c.id}`} onClick={() => check(c)}>
+                      {busy === `check:${c.id}` ? "Checking…" : "Check now"}
+                    </button>
+                    <button className={button} onClick={() => toggleLogs(c.id)} aria-expanded={logsFor === c.id}>
+                      {logsFor === c.id ? "Hide log" : "Log"}
+                    </button>
                     <button
                       className={button}
                       onClick={() => {
@@ -378,6 +472,26 @@ export default function CareerPages() {
                       Remove
                     </button>
                   </div>
+                </div>
+              )}
+              {logsFor === c.id && (
+                <div className="mt-3 border-t border-gray-100 dark:border-zinc-800 pt-3">
+                  {logs === null ? (
+                    <p className="text-[11px] text-gray-400">Loading…</p>
+                  ) : logs.length === 0 ? (
+                    <p className="text-[11px] text-gray-500 dark:text-zinc-400">Not checked yet.</p>
+                  ) : (
+                    <ul className="space-y-1.5 text-[11px] text-gray-600 dark:text-zinc-300">
+                      {logs.map((l) => (
+                        <li key={l.id} className="flex flex-wrap gap-x-2">
+                          <span className="tabular-nums text-gray-400">{new Date(l.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                          <span className={good(l.outcome) ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>{describe(l)}</span>
+                          <span className="text-gray-400">{l.trigger === "manual" ? "by hand" : "scheduled"}</span>
+                          {l.error && <span className="basis-full text-gray-500 dark:text-zinc-400">{l.error}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </li>

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import mongoose from "mongoose";
+import { clearRobotsCache } from "../robots";
+import { fakeDeps, html } from "./fakes";
 
 // Reads and writes the registry in the demo database (npm run test:demo). Skipped otherwise, and it refuses to
 // run against any database whose name doesn't end in "_demo".
@@ -18,7 +20,10 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
 
   afterAll(async () => {
     const { MonitoredCompany } = await import("@/models/MonitoredCompany");
-    await MonitoredCompany.deleteMany({ careerPageUrl: { $regex: `careers-${RUN}-` } });
+    const { ScrapeLog } = await import("@/models/ScrapeLog");
+    const ids = (await MonitoredCompany.find({ careerPageUrl: { $regex: `careers-${RUN}-` } }).select("_id").lean()).map((c) => c._id);
+    await ScrapeLog.deleteMany({ company: { $in: ids } });
+    await MonitoredCompany.deleteMany({ _id: { $in: ids } });
     await mongoose.disconnect();
   });
 
@@ -69,5 +74,33 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
     expect(await reg.updateCompany(beta.id, { status: "failed" })).toEqual({ error: "Status can be set to active or paused.", status: 400 });
     expect(await reg.removeCompany(beta.id)).toBe(true);
     expect(await reg.removeCompany(beta.id)).toBe(false);
+  });
+
+  it("checks a page, logs it, and backs off after a failure", async () => {
+    const { checkCompany, recentLogs } = await import("../check");
+    const added = await reg.addCompany({ name: `Delta ${RUN}`, careerPageUrl: page(5) });
+    if (!("company" in added)) throw new Error(added.error);
+    const id = added.company.id;
+    clearRobotsCache();
+    const up = fakeDeps({ [page(5)]: () => html("<h1>Jobs</h1>", { headers: { etag: '"a"' } }) });
+    const ok = await checkCompany(id, { trigger: "manual" }, up.deps);
+    if (!("company" in ok)) throw new Error(ok.error);
+    expect(ok.result.outcome).toBe("ok");
+    expect(ok.result).not.toHaveProperty("body");
+    expect(ok.company.lastOutcome).toBe("ok");
+    expect(ok.company.lastCheckedAt).not.toBeNull();
+
+    const down = fakeDeps({ [page(5)]: () => new Response("no", { status: 403 }) });
+    const bad = await checkCompany(id, { trigger: "scheduled" }, down.deps);
+    if (!("company" in bad)) throw new Error(bad.error);
+    expect(bad.company.lastOutcome).toBe("blocked");
+    expect(bad.company.consecutiveFailures).toBe(1);
+    expect(new Date(bad.company.nextCheckAt!).getTime() - Date.now()).toBeGreaterThan(23 * 3_600_000);
+
+    const logs = await recentLogs(id);
+    expect(logs?.map((l) => [l.outcome, l.trigger])).toEqual([
+      ["blocked", "scheduled"],
+      ["ok", "manual"],
+    ]);
   });
 });
