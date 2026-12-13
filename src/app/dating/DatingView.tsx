@@ -79,6 +79,8 @@ export default function DatingView() {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  // Set when Start is tapped before picking who you're looking for or confirming your age, to point at what's missing.
+  const [nudge, setNudge] = useState(false);
 
   const phaseRef = useRef<Phase>("loading");
   const lastId = useRef<string | null>(null);
@@ -163,7 +165,11 @@ export default function DatingView() {
 
   async function start() {
     const fromSetup = phaseRef.current === "setup";
-    if (busy || (fromSetup && (!gender || !adult))) return;
+    if (busy) return;
+    if (fromSetup && (!gender || !adult)) {
+      setNudge(true);
+      return;
+    }
     setError("");
     setBusy(true);
     setReporting(false);
@@ -233,13 +239,14 @@ export default function DatingView() {
   }
 
   if (phase === "setup") {
+    const missing = !gender ? "Pick who you're looking for first" : !adult ? "Confirm you're 18 or older first" : "";
     return (
-      <div className="relative flex min-h-[calc(100dvh-var(--header-h))] w-full flex-col items-center justify-center overflow-hidden px-5 py-8 text-center sm:py-14">
-        <HelloTags />
-        <div className="relative z-10 flex w-full max-w-3xl flex-col items-center">
+      <div className="flex w-full flex-col items-center overflow-hidden px-5 pb-16">
+        <div className="relative flex w-full max-w-6xl flex-col items-center pt-8 text-center sm:pt-16 lg:pt-20">
+          <HelloTags />
           <HelloRow />
           {online > 0 && <OnlinePill online={online} />}
-          <h1 className="mt-5 font-dating-serif sm:mt-7 text-[56px] font-normal leading-[0.95] tracking-[-0.02em] text-white sm:text-[96px] lg:text-[116px]">
+          <h1 className="mt-5 font-dating-serif text-[56px] font-normal leading-[0.95] tracking-[-0.02em] text-white sm:mt-7 sm:text-[96px] lg:text-[116px]">
             Talk to <br className="sm:hidden" />
             someone <em className="text-rose-400">new</em>
           </h1>
@@ -248,7 +255,11 @@ export default function DatingView() {
           </p>
 
           {/* Matching pairs opposite sexes, so who you're looking for tells us who you are: Women means male. */}
-          <div className="mt-10 inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] p-1.5">
+          <div
+            className={`mt-10 inline-flex items-center rounded-full border bg-white/[0.04] p-1.5 transition-colors ${
+              nudge && !gender ? "border-rose-400/70" : "border-white/10"
+            }`}
+          >
             <span className="pr-2 pl-4 text-[15px] text-zinc-500">Looking for</span>
             {(["male", "female"] as const).map((g) => (
               <button
@@ -269,7 +280,9 @@ export default function DatingView() {
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="peer sr-only" />
             <span
               aria-hidden="true"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-zinc-600 transition-colors peer-checked:border-white peer-checked:bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-white/40"
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors peer-checked:border-white peer-checked:bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-white/40 ${
+                nudge && gender && !adult ? "border-rose-400" : "border-zinc-600"
+              }`}
             >
               {adult && (
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
@@ -285,24 +298,29 @@ export default function DatingView() {
           <button
             type="button"
             onClick={start}
-            disabled={!gender || !adult || busy}
-            className="mt-8 flex h-14 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-white px-8 text-[17px] font-semibold text-gray-950 transition-[background-color,transform] hover:bg-zinc-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-zinc-500"
+            disabled={busy}
+            className="mt-8 flex h-14 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-white px-8 text-[17px] font-semibold text-gray-950 shadow-[0_0_0_6px_rgba(255,255,255,0.06)] transition-[background-color,transform] hover:bg-zinc-200 active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
           >
             Start dating
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </button>
-          <p className="mt-4 text-[14px] text-zinc-500">{!gender ? "Pick who you're looking for to start" : !adult ? "Confirm you're 18 or older to start" : "Free · No sign up · Report anyone, anytime"}</p>
-
-          <p className="mt-14 max-w-md text-[12px] leading-relaxed text-zinc-600">
-            Your country comes from your internet connection. We save chats, your approximate location and, if you&apos;re signed in, your
-            account, to keep everyone safe.{" "}
-            <a href="/privacy" className="underline underline-offset-2 hover:text-zinc-400">
-              Privacy policy
-            </a>
+          <p aria-live="polite" className={`mt-4 text-[14px] ${nudge && missing ? "font-medium text-rose-400" : "text-zinc-500"}`}>
+            {nudge && missing ? missing : "Free · No sign up · Report anyone, anytime"}
           </p>
         </div>
+
+        <FlagStrip />
+        <ChatPreview />
+
+        <p className="mt-12 max-w-md text-center text-[12px] leading-relaxed text-zinc-600">
+          Your country comes from your internet connection. We save chats, your approximate location and, if you&apos;re signed in, your
+          account, to keep everyone safe.{" "}
+          <a href="/privacy" className="underline underline-offset-2 hover:text-zinc-400">
+            Privacy policy
+          </a>
+        </p>
       </div>
     );
   }
@@ -502,10 +520,12 @@ export default function DatingView() {
 // Hellos in other languages float around the start screen like people's cursors, each with its flag: the
 // flag is what you see of whoever you meet. They're decoration, not people who are online.
 const HELLOS = [
-  { flag: "🇧🇷", text: "Oi!", color: "#7c3aed", pos: "left-[13%] top-[13%]", dx: "6px", dy: "-10px", delay: "0s" },
-  { flag: "🇨🇦", text: "Hey there", color: "#059669", pos: "right-[12%] top-[16%]", dx: "-8px", dy: "8px", delay: "-2s" },
-  { flag: "🇮🇳", text: "Namaste", color: "#ea580c", pos: "bottom-[24%] left-[10%]", dx: "8px", dy: "6px", delay: "-4s" },
-  { flag: "🇫🇷", text: "Salut", color: "#2563eb", pos: "bottom-[28%] right-[11%]", dx: "-6px", dy: "-8px", delay: "-1s" },
+  { flag: "🇧🇷", text: "Oi!", color: "#7c3aed", pos: "left-[2%] top-[10%]", dx: "6px", dy: "-10px", delay: "0s" },
+  { flag: "🇨🇦", text: "Hey there", color: "#059669", pos: "right-[1%] top-[18%]", dx: "-8px", dy: "8px", delay: "-2s" },
+  { flag: "🇮🇳", text: "Namaste", color: "#ea580c", pos: "bottom-[30%] left-[5%]", dx: "8px", dy: "6px", delay: "-4s" },
+  { flag: "🇫🇷", text: "Salut", color: "#2563eb", pos: "bottom-[38%] right-[6%]", dx: "-6px", dy: "-8px", delay: "-1s" },
+  { flag: "🇯🇵", text: "Konnichiwa", color: "#db2777", pos: "bottom-[6%] left-[12%]", dx: "10px", dy: "-6px", delay: "-3s" },
+  { flag: "🇲🇽", text: "¡Hola!", color: "#ca8a04", pos: "bottom-[12%] right-[13%]", dx: "-10px", dy: "6px", delay: "-5s" },
 ];
 
 function HelloTags() {
@@ -514,7 +534,7 @@ function HelloTags() {
       {HELLOS.map((h, i) => (
         <div
           key={h.flag}
-          className={`animate-drift absolute flex flex-col ${i % 2 ? "items-end" : "items-start"} ${h.pos} max-sm:hidden`}
+          className={`animate-drift absolute flex flex-col ${i % 2 ? "items-end" : "items-start"} ${h.pos} max-lg:hidden`}
           style={{ ["--dx" as string]: h.dx, ["--dy" as string]: h.dy, animationDelay: h.delay }}
         >
           <HelloTag flag={h.flag} text={h.text} color={h.color} flip={i % 2 === 1} />
@@ -541,10 +561,10 @@ function HelloTag({ flag, text, color, flip }: { flag: string; text: string; col
   );
 }
 
-// Phones have no room around the headline, so two of the tags sit in a row above it instead.
+// Below laptop widths there's no room around the headline, so two of the tags sit in a row above it instead.
 function HelloRow() {
   return (
-    <div aria-hidden="true" className="pointer-events-none mb-2 flex w-full select-none items-start justify-between sm:hidden">
+    <div aria-hidden="true" className="pointer-events-none mb-2 flex w-full max-w-xl select-none items-start justify-between lg:hidden">
       {HELLOS.slice(0, 2).map((h, i) => (
         <div
           key={h.flag}
@@ -554,6 +574,107 @@ function HelloRow() {
           <HelloTag flag={h.flag} text={h.text} color={h.color} flip={i % 2 === 1} />
         </div>
       ))}
+    </div>
+  );
+}
+
+// A slow, endless strip of flags: the countries people can meet each other from.
+const STRIP = ["🇺🇸", "🇮🇳", "🇧🇷", "🇬🇧", "🇨🇦", "🇩🇪", "🇫🇷", "🇯🇵", "🇲🇽", "🇳🇬", "🇵🇭", "🇦🇺", "🇪🇸", "🇮🇹", "🇰🇷", "🇹🇷", "🇿🇦", "🇸🇪", "🇦🇷", "🇮🇩"];
+
+function FlagStrip() {
+  return (
+    <div aria-hidden="true" className="mt-16 w-screen select-none overflow-hidden border-y border-white/[0.06] py-4 sm:mt-24">
+      <div className="animate-marquee flex w-max gap-3 [animation-duration:45s]">
+        {[...STRIP, ...STRIP].map((f, i) => (
+          <span key={i} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.05] text-[24px] leading-none">
+            {f}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// What a chat looks like: a made-up conversation that types itself out, again and again, under the start button.
+const PREVIEW: { me: boolean; text: string }[] = [
+  { me: false, text: "hiii 👋 where are you from?" },
+  { me: true, text: "Toronto! you're in Japan?" },
+  { me: false, text: "yes, Osaka 🇯🇵 it's 3am here lol" },
+  { me: true, text: "night owl. what keeps you up?" },
+  { me: false, text: "honestly? talking to strangers on Reblet 😅" },
+];
+
+function ChatPreview() {
+  const [shown, setShown] = useState(0);
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    // With reduced motion the whole conversation shows at once, without looping.
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let step = 0;
+    let timer: number;
+    const next = () => {
+      if (step >= PREVIEW.length) {
+        timer = window.setTimeout(() => {
+          step = 0;
+          setShown(0);
+          next();
+        }, 4000);
+        return;
+      }
+      setTyping(true);
+      timer = window.setTimeout(() => {
+        setTyping(false);
+        step += 1;
+        setShown(step);
+        timer = window.setTimeout(next, 900);
+      }, 1300);
+    };
+    timer = window.setTimeout(still ? () => setShown(PREVIEW.length) : next, still ? 0 : 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const nextIsMine = PREVIEW[shown]?.me;
+
+  return (
+    <div aria-hidden="true" className="mt-14 w-full max-w-3xl select-none sm:mt-20">
+      <p className="mb-4 text-center text-[13px] font-semibold uppercase tracking-[0.14em] text-zinc-500">What a chat looks like</p>
+      <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#16181b] shadow-2xl shadow-black/50">
+        <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.06] text-[22px] leading-none">🇯🇵</span>
+          <div className="text-left">
+            <p className="text-[15px] font-semibold text-white">
+              Woman <span className="font-normal text-zinc-500">· Japan</span>
+            </p>
+            <p className="flex items-center gap-1.5 text-[13px] text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Online
+            </p>
+          </div>
+          <span className="ml-auto rounded-full border border-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-zinc-300">End</span>
+        </div>
+        <div className="flex h-[320px] flex-col justify-end gap-2 px-5 py-5 sm:h-[300px]">
+          {PREVIEW.slice(0, shown).map((m, i) => (
+            <p
+              key={i}
+              className={`animate-pop-in max-w-[78%] rounded-[20px] px-4 py-2.5 text-left text-[15px] leading-snug ${
+                m.me ? "self-end rounded-br-md bg-rose-500 text-white" : "self-start rounded-bl-md bg-white/[0.08] text-zinc-100"
+              }`}
+            >
+              {m.text}
+            </p>
+          ))}
+          {typing && (
+            <span className={`flex gap-1 rounded-[20px] px-4 py-3.5 ${nextIsMine ? "self-end bg-rose-500/80" : "self-start bg-white/[0.08]"}`}>
+              {[0, 1, 2].map((d) => (
+                <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/70" style={{ animationDelay: `${d * 0.15}s` }} />
+              ))}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 border-t border-white/[0.07] px-4 py-3">
+          <span className="rounded-full border border-white/10 px-4 py-2.5 text-[14px] font-semibold text-zinc-300">Next</span>
+          <span className="flex-1 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-left text-[14px] text-zinc-500">Message</span>
+        </div>
+      </div>
     </div>
   );
 }
