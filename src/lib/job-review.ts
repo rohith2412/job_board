@@ -105,7 +105,8 @@ export async function syncFeeds(opts: { fantasticBackfill?: number } = {}) {
                 firstSeenAt: now,
               },
               // Publish dates are refreshed every run so a corrected feed date replaces an old one.
-              $set: { lastSeenAt: now, closed: false, ...(m.postedAt ? { postedAt: new Date(m.postedAt) } : {}) },
+              // Logo links from the source can expire, so the newest one is kept.
+              $set: { lastSeenAt: now, closed: false, ...(m.postedAt ? { postedAt: new Date(m.postedAt) } : {}), ...(m.logo ? { logo: m.logo } : {}) },
               ...(m.postedAt ? {} : { $unset: { postedAt: "" } }),
             },
             upsert: true,
@@ -250,7 +251,7 @@ export async function approveCandidates(ids: string[]) {
       });
       await JobCandidate.updateOne({ _id: c._id }, { $set: { status: "approved", jobSlug: slug } });
       const domain = c.ats === "fantastic" ? c.token : FEED_SOURCES.find((s) => s.token === c.token && s.ats === c.ats)?.domain;
-      if (domain) await ensureCompanyLogo(c.company, domain).catch(() => "");
+      if (domain) await ensureCompanyLogo(c.company, domain, { hint: c.logo ?? "" }).catch(() => "");
       // Imported roles stay on the jobs board; they aren't posted to the feed.
       revalidatePath(`/jobs/${slug}`);
       approved.push({ id, slug });

@@ -22,9 +22,9 @@ function imageWidth(buf: Buffer, type: string) {
   return 0;
 }
 
-async function tryImage(url: string, minSize = MIN_SIZE) {
+async function tryImage(url: string, minSize = MIN_SIZE, userAgent = BROWSER_UA) {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": BROWSER_UA }, redirect: "follow", signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { headers: { "User-Agent": userAgent }, redirect: "follow", signal: AbortSignal.timeout(8000) });
     const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
     if (!res.ok || !/^image\/(png|jpe?g|webp|svg\+xml)$/.test(type)) return null;
     const buf = Buffer.from(await res.arrayBuffer());
@@ -71,8 +71,54 @@ async function declaredIcons(domain: string) {
   }
 }
 
-// The company's own app icon first (sharp, square), then icons its homepage declares, then Google's favicon service.
-async function fetchLogo(domain: string) {
+// Wikimedia asks automated clients to name themselves.
+const WIKI_UA = "RebletLogoBot/1.0 (https://www.reblet.com)";
+const wikiValues = (claims: Record<string, { mainsnak?: { datavalue?: { value?: unknown } } }[]>, prop: string) =>
+  (claims[prop] ?? []).map((c) => c.mainsnak?.datavalue?.value).filter((v): v is string => typeof v === "string");
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
+// The logo Wikidata keeps for the company: well-known companies and universities whose sites only have tiny icons
+// usually have one. A search result only counts when its official website is the company's domain, so a company
+// with a common name never gets someone else's logo. Its small icon is preferred over the full wordmark.
+async function wikidataLogo(name: string, domain: string) {
+  try {
+    const get = (params: string) =>
+      fetch(`https://www.wikidata.org/w/api.php?format=json&${params}`, { headers: { "User-Agent": WIKI_UA }, signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+    const found = await get(`action=wbsearchentities&language=en&type=item&limit=20&search=${encodeURIComponent(name)}`);
+    const ids: string[] = (found.search ?? []).map((s: { id: string }) => s.id);
+    if (!ids.length) return null;
+    const { entities = {} } = await get(`action=wbgetentities&props=claims&ids=${ids.join("|")}`);
+    // The domain the company's site redirects to counts too (schneider-electric.com is se.com on Wikidata).
+    const moved = await fetch(`https://${domain}`, { method: "HEAD", headers: { "User-Agent": BROWSER_UA }, redirect: "follow", signal: AbortSignal.timeout(8000) })
+      .then((r) => hostOf(r.url))
+      .catch(() => "");
+    const roots = [domain.toLowerCase(), moved].filter(Boolean);
+    const ours = (h: string) => roots.some((root) => h === root || h.endsWith(`.${root}`) || root.endsWith(`.${h}`));
+    for (const id of ids) {
+      const claims = entities[id]?.claims ?? {};
+      if (!wikiValues(claims, "P856").map(hostOf).some(ours)) continue;
+      const file = [...wikiValues(claims, "P8972"), ...wikiValues(claims, "P154")][0];
+      if (!file) continue;
+      // Wikimedia renders the file (often SVG) as a 512px-wide PNG.
+      return await tryImage(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=512`, MIN_SIZE, WIKI_UA);
+    }
+  } catch {}
+  return null;
+}
+
+// A logo the job source already gave us first (fantastic.jobs sends one), then the company's own app icon (sharp,
+// square), then icons its homepage declares, then Google's favicon service, then Wikidata.
+async function fetchLogo(domain: string, name: string, hint = "") {
+  if (/^https:\/\//.test(hint)) {
+    const given = await tryImage(hint);
+    if (given) return given;
+  }
   const direct = (await tryImage(`https://${domain}/apple-touch-icon.png`)) ?? (await tryImage(`https://www.${domain}/apple-touch-icon.png`));
   if (direct) return direct;
   for (const icon of (await declaredIcons(domain)).slice(0, 4)) {
@@ -81,16 +127,18 @@ async function fetchLogo(domain: string) {
   }
   return (
     (await tryImage(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`)) ??
-    (await tryImage(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`, 48))
+    (await tryImage(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`, 48)) ??
+    (await wikidataLogo(name, domain))
   );
 }
 
-// Returns the stored logo URL for a company, fetching and saving one to R2 the first time.
-export async function ensureCompanyLogo(name: string, domain: string, { revalidate = true } = {}) {
+// Returns the stored logo URL for a company, fetching and saving one to R2 the first time. hint is a logo URL the job
+// source gave, tried first.
+export async function ensureCompanyLogo(name: string, domain: string, { revalidate = true, hint = "" } = {}) {
   await connectDB();
   const existing = (await CompanyLogo.findOne({ name }).select("logo").lean()) as { logo?: string } | null;
   if (existing?.logo) return existing.logo;
-  const image = await fetchLogo(domain);
+  const image = await fetchLogo(domain, name, hint);
   if (!image) return "";
   const ext = { "image/png": "png", "image/webp": "webp", "image/svg+xml": "svg" }[image.type] ?? "jpg";
   const url = await uploadToR2(`company-logos/${domain.replace(/[^a-z0-9.-]/gi, "")}.${ext}`, image.buf, image.type);

@@ -21,6 +21,7 @@ type FantasticJob = {
   description_text?: string;
   domain_derived?: string | null;
   org_linkedin_website?: string | null;
+  organization_logo?: string | null;
   ai_salary_currency?: string | null;
   ai_salary_value?: number | null;
   ai_salary_min_value?: number | null;
@@ -115,6 +116,7 @@ export async function fetchFantasticJobs(opts: { backfill?: number } = {}): Prom
         description: j.description_text ?? "",
         salary: salary(j),
         postedAt: j.date_posted ?? null,
+        logo: j.organization_logo ?? "",
       };
     });
   return { ran: true, jobs, ...quota };

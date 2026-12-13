@@ -18,6 +18,7 @@ export type FeedJob = {
   description: string;
   salary: string;
   postedAt: string | null;
+  logo?: string; // the company logo the source gives, if any (fantastic.jobs does)
 };
 
 const TIMEOUT_MS = 15_000;

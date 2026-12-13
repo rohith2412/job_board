@@ -12,6 +12,7 @@ export interface IJobCandidate {
   description: string;
   salary: string;
   postedAt?: Date;
+  logo?: string;
   status: "pending" | "approved" | "rejected";
   jobSlug?: string;
   closed: boolean;
@@ -31,6 +32,8 @@ const JobCandidateSchema = new Schema<IJobCandidate>(
     description: { type: String, default: "" },
     salary: { type: String, default: "" },
     postedAt: { type: Date },
+    // The company logo the source gave, tried first when the role is approved.
+    logo: { type: String, default: "" },
     status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
     jobSlug: { type: String },
     closed: { type: Boolean, default: false },
