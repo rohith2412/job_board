@@ -8,6 +8,8 @@ import { usePathname } from "next/navigation";
 export default function SiteChrome({ children, feedInset = false }: { children: React.ReactNode; feedInset?: boolean }) {
   const pathname = usePathname() ?? "";
   if (/^\/(notes|n)(\/|$)/.test(pathname)) return null;
+  // The dating chat fills the screen under the header, so it has no footer.
+  if (feedInset && /^\/dating(\/|$)/.test(pathname)) return null;
   if (feedInset && /^\/(feed|notifications)(\/|$)/.test(pathname)) return <div className="sm:pl-16 lg:pl-0">{children}</div>;
   return <>{children}</>;
 }
