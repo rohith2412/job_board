@@ -14,6 +14,8 @@ export type Deps = {
   // Every address a host name resolves to.
   lookup: (host: string) => Promise<string[]>;
   sleep: (ms: number) => Promise<void>;
+  // The least time between two requests to one host; tests set 0.
+  minIntervalMs?: number;
 };
 
 export const defaultDeps: Deps = {
@@ -61,6 +63,8 @@ export type HttpResult =
     };
 
 export type RequestOptions = {
+  method?: "GET" | "POST";
+  body?: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
   maxBytes?: number;
@@ -116,11 +120,13 @@ async function readCapped(res: Response, maxBytes: number): Promise<Uint8Array |
   return out;
 }
 
-// A GET that follows up to maxRedirects redirects itself, checking every hop.
+// A GET (or POST) that follows up to maxRedirects redirects itself, checking every hop.
 export async function safeGet(address: string, opts: RequestOptions = {}, deps: Deps = defaultDeps): Promise<HttpResult> {
   const { timeoutMs = 15_000, maxBytes = 5_000_000, maxRedirects = 5 } = opts;
   const signal = AbortSignal.timeout(timeoutMs);
   const redirects: string[] = [];
+  let method = opts.method ?? "GET";
+  let reqBody = opts.body;
   let url: URL;
   try {
     url = new URL(address);
@@ -133,6 +139,8 @@ export async function safeGet(address: string, opts: RequestOptions = {}, deps: 
     let res: Response;
     try {
       res = await deps.fetch(url, {
+        method,
+        body: reqBody,
         redirect: "manual",
         signal,
         headers: {
@@ -162,6 +170,11 @@ export async function safeGet(address: string, opts: RequestOptions = {}, deps: 
         return { ok: false, reason: "network_error", error: "Redirected to an address that doesn't parse.", finalUrl: url.toString(), redirects };
       }
       redirects.push(url.toString());
+      // Only 307 and 308 repeat a POST; other redirects turn it into a plain GET.
+      if (res.status !== 307 && res.status !== 308) {
+        method = "GET";
+        reqBody = undefined;
+      }
       continue;
     }
     let raw: Uint8Array | null;

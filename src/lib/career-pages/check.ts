@@ -2,15 +2,71 @@ import { isValidObjectId, type Types } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { MonitoredCompany, type IMonitoredCompany } from "@/models/MonitoredCompany";
 import { ScrapeLog } from "@/models/ScrapeLog";
-import { fetchCareerPage, type FetchResult } from "./fetcher";
+import { extractJobs, type Extraction } from "./extract";
+import { inRegion, locationLabel } from "./extract/normalize";
 import { defaultDeps, type Deps } from "./http";
 import { afterCheck } from "./policy";
 import { toPublicCompany, type PublicCompany } from "./registry";
 
-export type CheckSummary = Omit<FetchResult, "body" | "etag" | "lastModified" | "contentHash">;
+export type CheckSummary = {
+  outcome: string;
+  statusCode?: number;
+  error: string;
+  finalUrl: string;
+  method: string | null;
+  source: string;
+  requests: number;
+  bytes: number;
+  durationMs: number;
+  changed: boolean;
+  complete: boolean;
+  jobsFound: number;
+  jobsInRegion: number;
+  // A few of the US and Canada jobs found, to see at a glance that reading works.
+  sample: { title: string; location: string; url: string }[];
+};
 
-// Checks one company's career page now: fetches it, logs the result and updates the company's state.
-// Reading jobs from the page comes later; this records only whether and how the page could be fetched.
+type Company = IMonitoredCompany & { _id: Types.ObjectId };
+
+// What the company record learns from a read: which board it uses (if found on its page) and how many jobs it has.
+function learned(company: Company, x: Extraction) {
+  const patch: Record<string, unknown> = {};
+  if (x.detected) {
+    patch.careerPageType = x.detected.type;
+    patch.atsToken = x.detected.token;
+  } else if (x.outcome === "ok" && x.method === "jsonld") {
+    patch.careerPageType = "jsonld";
+  } else if (x.outcome === "unsupported" && company.careerPageType === "unknown") {
+    patch.careerPageType = "unsupported";
+  }
+  if (x.jobs) {
+    patch.lastJobCount = x.jobs.length;
+    patch.lastRegionJobCount = x.jobs.filter(inRegion).length;
+  }
+  return patch;
+}
+
+export function summarize(x: Extraction): CheckSummary {
+  const ours = (x.jobs ?? []).filter(inRegion);
+  return {
+    outcome: x.outcome,
+    statusCode: x.statusCode,
+    error: x.error,
+    finalUrl: x.finalUrl,
+    method: x.method,
+    source: x.source,
+    requests: x.requests,
+    bytes: x.bytes,
+    durationMs: x.durationMs,
+    changed: x.changed,
+    complete: x.complete,
+    jobsFound: x.jobs?.length ?? 0,
+    jobsInRegion: ours.length,
+    sample: ours.slice(0, 5).map((j) => ({ title: j.title, location: locationLabel(j), url: j.url })),
+  };
+}
+
+// Checks one company now: reads its open jobs, logs the result and updates the company's state.
 export async function checkCompany(
   id: string,
   { trigger }: { trigger: "manual" | "scheduled" },
@@ -18,43 +74,35 @@ export async function checkCompany(
 ): Promise<{ company: PublicCompany; result: CheckSummary } | { error: string; status: number }> {
   if (!isValidObjectId(id)) return { error: "No such company.", status: 404 };
   await connectDB();
-  const company = (await MonitoredCompany.findById(id).lean()) as (IMonitoredCompany & { _id: Types.ObjectId }) | null;
+  const company = (await MonitoredCompany.findById(id).lean()) as Company | null;
   if (!company) return { error: "No such company.", status: 404 };
 
-  const result = await fetchCareerPage(company.careerPageUrl, { etag: company.etag, lastModified: company.lastModified, contentHash: company.contentHash }, {}, deps);
-  const patch = afterCheck(company, result);
+  const x = await extractJobs(company, deps);
+  const summary = summarize(x);
+  const patch = { ...afterCheck(company, x), ...learned(company, x) };
   const [updated] = await Promise.all([
     MonitoredCompany.findByIdAndUpdate(id, { $set: patch }, { returnDocument: "after" }).lean(),
     ScrapeLog.create({
       company: company._id,
       url: company.careerPageUrl,
-      finalUrl: result.finalUrl,
-      outcome: result.outcome,
-      statusCode: result.statusCode,
-      durationMs: result.durationMs,
-      bytes: result.bytes,
-      changed: result.changed,
-      attempts: result.attempts,
-      error: result.error.slice(0, 500),
+      finalUrl: x.finalUrl,
+      outcome: x.outcome,
+      statusCode: x.statusCode,
+      durationMs: x.durationMs,
+      bytes: x.bytes,
+      changed: x.changed,
+      attempts: x.requests,
+      error: x.error.slice(0, 500),
       trigger,
+      method: x.method ?? "",
+      source: x.source,
+      requests: x.requests,
+      jobsFound: summary.jobsFound,
+      jobsInRegion: summary.jobsInRegion,
     }),
   ]);
   if (!updated) return { error: "No such company.", status: 404 };
-  const summary: CheckSummary = {
-    outcome: result.outcome,
-    statusCode: result.statusCode,
-    finalUrl: result.finalUrl,
-    redirects: result.redirects,
-    durationMs: result.durationMs,
-    bytes: result.bytes,
-    attempts: result.attempts,
-    error: result.error,
-    contentType: result.contentType,
-    changed: result.changed,
-    retryAfterMs: result.retryAfterMs,
-    crawlDelaySec: result.crawlDelaySec,
-  };
-  return { company: toPublicCompany(updated as unknown as IMonitoredCompany & { _id: Types.ObjectId }), result: summary };
+  return { company: toPublicCompany(updated as unknown as Company), result: summary };
 }
 
 export type PublicLog = {
@@ -69,6 +117,12 @@ export type PublicLog = {
   error: string;
   trigger: string;
   finalUrl: string;
+  method: string;
+  jobsFound: number;
+  jobsInRegion: number;
+  newJobs: number;
+  closedJobs: number;
+  published: number;
 };
 
 // A company's most recent checks, newest first.
@@ -87,6 +141,12 @@ export async function recentLogs(id: string, limit = 20): Promise<PublicLog[] | 
     error: string;
     trigger: string;
     finalUrl: string;
+    method?: string;
+    jobsFound?: number;
+    jobsInRegion?: number;
+    newJobs?: number;
+    closedJobs?: number;
+    published?: number;
   }[];
   return logs.map((l) => ({
     id: String(l._id),
@@ -100,5 +160,11 @@ export async function recentLogs(id: string, limit = 20): Promise<PublicLog[] | 
     error: l.error,
     trigger: l.trigger,
     finalUrl: l.finalUrl,
+    method: l.method ?? "",
+    jobsFound: l.jobsFound ?? 0,
+    jobsInRegion: l.jobsInRegion ?? 0,
+    newJobs: l.newJobs ?? 0,
+    closedJobs: l.closedJobs ?? 0,
+    published: l.published ?? 0,
   }));
 }

@@ -82,11 +82,13 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
     if (!("company" in added)) throw new Error(added.error);
     const id = added.company.id;
     clearRobotsCache();
-    const up = fakeDeps({ [page(5)]: () => html("<h1>Jobs</h1>", { headers: { etag: '"a"' } }) });
+    const posting = `<script type="application/ld+json">{"@type":"JobPosting","title":"Chef","jobLocation":{"address":{"addressLocality":"Boston","addressRegion":"MA"}}}</script>`;
+    const up = fakeDeps({ [page(5)]: () => html(posting, { headers: { etag: '"a"' } }) });
     const ok = await checkCompany(id, { trigger: "manual" }, up.deps);
     if (!("company" in ok)) throw new Error(ok.error);
     expect(ok.result.outcome).toBe("ok");
-    expect(ok.result).not.toHaveProperty("body");
+    expect(ok.result).toMatchObject({ jobsFound: 1, jobsInRegion: 1, method: "jsonld" });
+    expect(ok.company).toMatchObject({ careerPageType: "jsonld", lastJobCount: 1 });
     expect(ok.company.lastOutcome).toBe("ok");
     expect(ok.company.lastCheckedAt).not.toBeNull();
 

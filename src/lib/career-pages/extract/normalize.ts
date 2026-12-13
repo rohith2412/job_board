@@ -1,0 +1,136 @@
+import { createHash } from "node:crypto";
+import { htmlToText, inUsOrCanada } from "@/lib/job-feeds";
+
+// A job as read from a company's job board or career page, before it's matched against what we already know.
+export type ExtractedJob = {
+  // The job's id on its source (stable across checks).
+  externalId: string;
+  title: string;
+  url: string;
+  // Each place the job is offered, as the source wrote it.
+  locations: string[];
+  remote: boolean;
+  department: string;
+  employmentType: string;
+  postedAt: Date | null;
+  // Plain text; empty when the source lists jobs without descriptions (read later, only for jobs we publish).
+  description: string;
+  salary: string;
+};
+
+const ENTITY = /&(amp|lt|gt|quot|apos|nbsp|#39|#x27|#\d+);/g;
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#x27": "'" };
+
+export function decodeEntities(s: string) {
+  return s.replace(ENTITY, (m, e: string) => NAMED[e] ?? (e.startsWith("#") ? String.fromCharCode(Number(e.slice(1))) : m));
+}
+
+// Titles without the gender tags and stray spacing some boards add, e.g. "Engineer (m/f/d)".
+export function cleanTitle(title: string) {
+  return decodeEntities(title)
+    .replace(/\s*[([]\s*(?:[mwfdx*]\s*\/\s*){1,3}[mwfdx*]\s*[)\]]/gi, "")
+    .replace(/\s*\((?:all genders|f\/m\/d|m\/f\/x)\)/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function textOf(html: string, max = 8000) {
+  return htmlToText(decodeEntities(html)).slice(0, max);
+}
+
+export function place(...parts: (string | null | undefined)[]) {
+  const seen = new Set<string>();
+  return parts
+    .map((p) => (p ?? "").trim())
+    .filter((p) => p && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()))
+    .join(", ");
+}
+
+const COUNTRY_NAMES: Record<string, string> = { us: "United States", usa: "United States", ca: "Canada", can: "Canada" };
+export function countryName(code: string | null | undefined) {
+  const c = (code ?? "").trim();
+  return COUNTRY_NAMES[c.toLowerCase()] ?? c;
+}
+
+// Whether the job is open to people in the US or Canada: any of its places is there, or it's remote with no
+// place named elsewhere.
+// Titles sometimes say where a remote job is open ("Engineer - EMEA Remote") when its places don't.
+const TITLE_ELSEWHERE = /\b(emea|europe|european|eu|uk|united kingdom|apac|asia|latam|latin america|india|germany|france|spain|poland|netherlands|ireland|australia|japan|singapore|brazil|mexico|israel)\b/i;
+const TITLE_HERE = /\b(us|usa|u\.s\.|united states|canada|north america|americas|amer)\b/i;
+
+export function inRegion(job: Pick<ExtractedJob, "locations" | "remote"> & { title?: string }) {
+  const BARE = /^\s*(remote|anywhere|worldwide|work from home)?\s*$/i;
+  const named = job.locations.filter((l) => !BARE.test(l));
+  if (named.some(inUsOrCanada)) return true;
+  if (named.length) return false;
+  if (!job.remote && !job.locations.some((l) => /\S/.test(l))) return false;
+  const title = job.title ?? "";
+  return TITLE_HERE.test(title) || !TITLE_ELSEWHERE.test(title);
+}
+
+// The label shown on Reblet: up to three places, US and Canada first.
+export function locationLabel(job: Pick<ExtractedJob, "locations" | "remote">) {
+  const ours = job.locations.filter(inUsOrCanada);
+  const rest = job.locations.filter((l) => !inUsOrCanada(l));
+  const places = [...ours, ...rest].slice(0, 3);
+  const label = places.join("; ");
+  if (!label) return job.remote ? "Remote" : "";
+  return job.remote && !/remote/i.test(label) ? `${label} (Remote)` : label;
+}
+
+// Reblet's job types, from the source's employment type and the title.
+export function experienceType(employmentType: string, title: string) {
+  const t = `${employmentType} ${title}`.toLowerCase();
+  if (/co-?op/.test(t)) return "Co-op";
+  if (/\bintern(ship)?s?\b|werkstudent|working student/.test(t)) return "Internship";
+  if (/contract|freelance|temporary|temp\b|fixed[- ]term/.test(employmentType.toLowerCase())) return "Contract";
+  if (/part[- ]?time/.test(employmentType.toLowerCase())) return "Part-time";
+  return "Full-time";
+}
+
+const CURRENCY: Record<string, string> = { USD: "$", CAD: "CA$", EUR: "€", GBP: "£" };
+export function salaryText(min?: number | null, max?: number | null, currency = "USD", unit = "") {
+  if (!min && !max) return "";
+  const sym = CURRENCY[currency.toUpperCase()] ?? `${currency.toUpperCase()} `;
+  const fmt = (n: number) => `${sym}${Math.round(n).toLocaleString("en-US")}`;
+  const range = min && max && min !== max ? `${fmt(min)}–${fmt(max)}` : fmt((min || max)!);
+  const per = unit.toLowerCase().replace(/^per[- ]/, "");
+  const label = /hour/.test(per) ? " per hour" : /year|annual/.test(per) ? " per year" : /month/.test(per) ? " per month" : "";
+  return `${range}${label}`;
+}
+
+// A date the source gave, if it's believable.
+export function postedDate(value: unknown, now = Date.now()): Date | null {
+  if (value == null || value === "") return null;
+  const d = typeof value === "number" ? new Date(value) : new Date(String(value));
+  const t = d.getTime();
+  if (!Number.isFinite(t) || t > now + 86_400_000 || t < Date.parse("2000-01-01")) return null;
+  return d;
+}
+
+// Changes to these mean the posting changed.
+export function fingerprint(job: ExtractedJob) {
+  return createHash("sha1").update([job.title, job.locations.join("|"), job.url, job.remote ? "r" : ""].join("\n")).digest("hex");
+}
+
+// Postings that are the same role in several places share this key.
+export function roleKey(title: string) {
+  return cleanTitle(title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function finish(job: ExtractedJob): ExtractedJob {
+  const seen = new Set<string>();
+  const locations = job.locations
+    .map((l) => decodeEntities(l).replace(/\s+/g, " ").trim())
+    .filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
+  return {
+    ...job,
+    title: cleanTitle(job.title),
+    locations,
+    remote: job.remote || locations.some((l) => /\bremote\b/i.test(l)),
+    department: decodeEntities(job.department ?? "").trim(),
+    employmentType: (job.employmentType ?? "").trim(),
+    salary: job.salary ?? "",
+    description: job.description ?? "",
+  };
+}

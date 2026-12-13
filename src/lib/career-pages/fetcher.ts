@@ -34,6 +34,7 @@ const READABLE = /^(text\/html|application\/xhtml\+xml|application\/(ld\+)?json|
 // Bot checks from common protection services. These pages aren't career pages, and getting past them isn't ours to do.
 const CHALLENGE = [
   /<title>\s*(just a moment|attention required!? \| cloudflare|access denied|security check)/i,
+  /class="title">\s*Security Check</i, // Workday's bot check
   // Cloudflare's challenge page. (Its background script at /cdn-cgi/challenge-platform/scripts/ runs on ordinary pages too.)
   /_cf_chl_opt|cf-chl-|\/cdn-cgi\/challenge-platform\/h\//i,
   /_Incapsula_Resource|incapsula incident id/i,
@@ -77,10 +78,35 @@ const MESSAGE: Partial<Record<FetchOutcome, (status?: number) => string>> = {
   client_error: (s) => `The site didn't accept the request${s ? ` (${s})` : ""}.`,
 };
 
-// Fetches one career page politely: robots.txt first, a conditional request when we have the page's validators,
-// a couple of quick retries for passing errors, and a category for whatever went wrong.
-export async function fetchCareerPage(url: string, state: FetchState = {}, opts: { conditional?: boolean } = {}, deps: Deps = defaultDeps): Promise<FetchResult> {
+export type PoliteOptions = {
+  method?: "GET" | "POST";
+  body?: string;
+  headers?: Record<string, string>;
+  // Validators and fingerprint from last time; validators are sent only when conditional isn't false.
+  state?: FetchState;
+  conditional?: boolean;
+  maxBytes?: number;
+  // The least time between requests to this host (robots.txt's Crawl-delay can make it longer).
+  minIntervalMs?: number;
+};
+
+// When each host may next be asked something: requests to one site are spaced out even when many checks run at once.
+const nextSlot = new Map<string, number>();
+const DEFAULT_INTERVAL_MS = 1_000;
+
+async function waitForHost(host: string, intervalMs: number, deps: Deps) {
+  const now = Date.now();
+  const slot = Math.max(nextSlot.get(host) ?? 0, now);
+  nextSlot.set(host, slot + intervalMs);
+  if (slot > now) await deps.sleep(slot - now);
+}
+
+// Any request to a company's site or job board, made politely: robots.txt first, requests to one host spaced out,
+// validators sent so an unchanged page isn't downloaded again, a couple of quick retries for passing errors, and a
+// category for whatever went wrong.
+export async function politeFetch(url: string, opts: PoliteOptions = {}, deps: Deps = defaultDeps): Promise<FetchResult> {
   const started = Date.now();
+  const state = opts.state ?? {};
   const base = {
     finalUrl: url,
     redirects: [] as string[],
@@ -95,17 +121,25 @@ export async function fetchCareerPage(url: string, state: FetchState = {}, opts:
   };
   const done = (r: Partial<FetchResult> & { outcome: FetchOutcome }): FetchResult => ({ ...base, ...r, durationMs: Date.now() - started });
 
-  const robots = await robotsVerdict(url, deps);
+  let robots: Awaited<ReturnType<typeof robotsVerdict>>;
+  try {
+    robots = await robotsVerdict(url, deps);
+  } catch {
+    return done({ outcome: "unsafe_target", error: "Not a web address." });
+  }
   if (!robots.allowed) return done({ outcome: robots.reason, error: robots.error });
+  const host = new URL(url).host;
+  const interval = Math.max((robots.crawlDelaySec ?? 0) * 1000, opts.minIntervalMs ?? deps.minIntervalMs ?? DEFAULT_INTERVAL_MS);
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...opts.headers };
   if (opts.conditional !== false) {
     if (state.etag) headers["If-None-Match"] = state.etag;
     if (state.lastModified) headers["If-Modified-Since"] = state.lastModified;
   }
 
   for (let attempt = 1; ; attempt++) {
-    const res = await safeGet(url, { headers }, deps);
+    await waitForHost(host, interval, deps);
+    const res = await safeGet(url, { method: opts.method, body: opts.body, headers, maxBytes: opts.maxBytes }, deps);
     const common = { attempts: attempt, crawlDelaySec: robots.crawlDelaySec, finalUrl: res.finalUrl, redirects: res.redirects };
     let result: FetchResult;
     if (!res.ok) {
@@ -115,8 +149,13 @@ export async function fetchCareerPage(url: string, state: FetchState = {}, opts:
       const outcome = classifyStatus(res.status, retryAfter);
       const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
       const fields = { ...common, statusCode: res.status, bytes: res.bytes, contentType };
-      if ((outcome === "ok" || outcome === "blocked" || res.status === 503) && looksLikeBotChallenge(res.body)) {
-        result = done({ ...fields, outcome: "blocked", error: "The site showed a bot check (CAPTCHA or similar). Not getting past it; check this company by hand." });
+      if ((outcome === "ok" || outcome === "blocked" || outcome === "rate_limited" || res.status === 503) && looksLikeBotChallenge(res.body)) {
+        result = done({
+          ...fields,
+          outcome: outcome === "rate_limited" ? "rate_limited" : "blocked",
+          error: "The site showed a bot check (CAPTCHA or similar). Not getting past it; check this company by hand.",
+          retryAfterMs: parseRetryAfter(retryAfter),
+        });
       } else if (outcome === "ok" && contentType && !READABLE.test(contentType)) {
         result = done({ ...fields, outcome: "not_html", error: `The address returns ${contentType}, not a web page.` });
       } else if (outcome === "ok") {
@@ -139,4 +178,14 @@ export async function fetchCareerPage(url: string, state: FetchState = {}, opts:
     if (!TRANSIENT.includes(result.outcome) || attempt > RETRY_WAITS_MS.length) return result;
     await deps.sleep(RETRY_WAITS_MS[attempt - 1]);
   }
+}
+
+// A company's career page itself.
+export function fetchCareerPage(url: string, state: FetchState = {}, opts: { conditional?: boolean } = {}, deps: Deps = defaultDeps) {
+  return politeFetch(url, { state, conditional: opts.conditional }, deps);
+}
+
+// Wipes the per-host spacing (tests).
+export function resetHostSpacing() {
+  nextSlot.clear();
 }

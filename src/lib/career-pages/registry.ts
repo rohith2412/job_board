@@ -100,6 +100,8 @@ export type PublicCompany = {
   lastOutcome: string | null;
   lastStatusCode: number | null;
   lastError: string;
+  lastJobCount: number;
+  lastRegionJobCount: number;
   createdAt: string;
 };
 
@@ -127,6 +129,8 @@ export function toPublicCompany(c: CompanyDoc): PublicCompany {
     lastOutcome: c.lastOutcome ?? null,
     lastStatusCode: c.lastStatusCode ?? null,
     lastError: c.lastError ?? "",
+    lastJobCount: c.lastJobCount ?? 0,
+    lastRegionJobCount: c.lastRegionJobCount ?? 0,
     createdAt: iso(c.createdAt) ?? "",
   };
 }

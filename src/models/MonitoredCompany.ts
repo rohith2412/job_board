@@ -48,6 +48,9 @@ export const FETCH_OUTCOMES = [
   "too_large",
   "not_html",
   "too_many_redirects",
+  // The page or feed came back but its jobs couldn't be read: not in the expected shape, or no job list on it.
+  "parse_error",
+  "unsupported",
 ] as const;
 export type FetchOutcome = (typeof FETCH_OUTCOMES)[number];
 
@@ -81,6 +84,9 @@ export interface IMonitoredCompany {
   lastModified: string;
   // A fingerprint of the page's content (never the content itself).
   contentHash: string;
+  // Open jobs found on the last successful read, and how many of them are in the US or Canada.
+  lastJobCount: number;
+  lastRegionJobCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -109,6 +115,8 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     etag: { type: String, default: "" },
     lastModified: { type: String, default: "" },
     contentHash: { type: String, default: "" },
+    lastJobCount: { type: Number, default: 0 },
+    lastRegionJobCount: { type: Number, default: 0 },
   },
   { timestamps: true, collection: "monitored_companies" }
 );

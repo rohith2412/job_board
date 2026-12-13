@@ -20,6 +20,8 @@ type Company = {
   lastOutcome: string | null;
   lastStatusCode: number | null;
   lastError: string;
+  lastJobCount: number;
+  lastRegionJobCount: number;
 };
 
 type Log = {
@@ -33,9 +35,31 @@ type Log = {
   attempts: number;
   error: string;
   trigger: string;
+  method: string;
+  jobsFound: number;
+  jobsInRegion: number;
+  newJobs: number;
+  closedJobs: number;
+  published: number;
 };
 
-type CheckResult = { outcome: string; statusCode?: number; durationMs: number; bytes: number; changed: boolean; attempts: number; error: string; redirects: string[] };
+type CheckResult = {
+  outcome: string;
+  statusCode?: number;
+  durationMs: number;
+  bytes: number;
+  changed: boolean;
+  requests: number;
+  error: string;
+  method: string | null;
+  source: string;
+  jobsFound: number;
+  jobsInRegion: number;
+  newJobs?: number;
+  closedJobs?: number;
+  published?: number;
+  sample: { title: string; location: string; url: string }[];
+};
 
 type ListData = {
   companies: Company[];
@@ -94,6 +118,8 @@ const OUTCOME_LABEL: Record<string, string> = {
   too_large: "Page too large",
   not_html: "Not a web page",
   too_many_redirects: "Too many redirects",
+  parse_error: "Couldn't read the job list",
+  unsupported: "No job list found",
 };
 const good = (o: string | null) => o === "ok" || o === "not_modified";
 
@@ -101,13 +127,35 @@ function size(bytes: number) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 
-function describe(r: { outcome: string; statusCode?: number | null; durationMs: number; bytes: number; changed: boolean; attempts: number }) {
+const METHOD_LABEL: Record<string, string> = { ats_api: "job board feed", jsonld: "page data" };
+
+type Described = {
+  outcome: string;
+  statusCode?: number | null;
+  durationMs: number;
+  bytes: number;
+  changed: boolean;
+  method?: string | null;
+  jobsFound?: number;
+  jobsInRegion?: number;
+  newJobs?: number;
+  closedJobs?: number;
+  published?: number;
+};
+
+function describe(r: Described) {
   const parts = [OUTCOME_LABEL[r.outcome] ?? r.outcome];
-  if (r.statusCode) parts.push(String(r.statusCode));
+  if (r.statusCode && r.outcome !== "ok") parts.push(String(r.statusCode));
+  if (r.outcome === "ok") {
+    parts.push(`${r.jobsFound ?? 0} jobs, ${r.jobsInRegion ?? 0} in US/Canada`);
+    if (r.method) parts.push(`from the ${METHOD_LABEL[r.method] ?? r.method}`);
+    if (r.newJobs) parts.push(`${r.newJobs} new`);
+    if (r.closedJobs) parts.push(`${r.closedJobs} closed`);
+    if (r.published) parts.push(`${r.published} published`);
+    if (!r.newJobs && !r.closedJobs) parts.push(r.changed ? "changed" : "no change");
+  }
   if (r.bytes) parts.push(size(r.bytes));
   parts.push(`${(r.durationMs / 1000).toFixed(1)} s`);
-  if (r.outcome === "ok") parts.push(r.changed ? "changed" : "same as last time");
-  if (r.attempts > 1) parts.push(`${r.attempts} tries`);
   return parts.join(" · ");
 }
 
@@ -228,7 +276,8 @@ export default function CareerPages() {
     setBusy("");
     if (!ok) return setMessage(json.error ?? "Couldn't check that page.");
     const r = json.result as CheckResult;
-    setMessage(`${c.name}: ${describe(r)}${r.error ? `. ${r.error}` : ""}`);
+    const sample = r.sample.length ? ` E.g. ${r.sample.slice(0, 3).map((j) => `${j.title} (${j.location})`).join("; ")}.` : "";
+    setMessage(`${c.name}: ${describe(r)}${r.error ? `. ${r.error}` : ""}.${sample}`);
     if (logsFor === c.id) loadLogs(c.id);
     load();
   }
@@ -276,7 +325,7 @@ export default function CareerPages() {
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">Career pages</h2>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
-              Companies whose official career pages are checked for new roles. “Check now” fetches a page and logs how it went; reading jobs from the pages comes next.
+              Companies whose official career pages are checked for new roles. “Check now” reads a company’s open jobs and logs how it went.
             </p>
           </div>
           <button className={button} onClick={() => setAdding((v) => !v)}>
@@ -445,6 +494,7 @@ export default function CareerPages() {
                           {c.lastStatusCode ? ` (${c.lastStatusCode})` : ""}
                         </span>
                       )}
+                      {c.lastOutcome && good(c.lastOutcome) && ` · ${c.lastJobCount} jobs, ${c.lastRegionJobCount} in US/Canada`}
                       {c.source === "csv" ? " · from CSV" : ""}
                     </p>
                     {c.lastError && !good(c.lastOutcome) && <p className="mt-1 text-[11px] text-red-700 dark:text-red-400">{c.lastError}</p>}

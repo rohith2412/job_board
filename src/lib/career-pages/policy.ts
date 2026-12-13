@@ -24,6 +24,10 @@ const RULES: Record<Exclude<FetchOutcome, "ok" | "not_modified">, Rule> = {
   client_error: { firstWaitMs: DAY, maxWaitMs: DAY, failAfter: 3 },
   not_html: { firstWaitMs: DAY, maxWaitMs: DAY, failAfter: 2 },
   too_large: { firstWaitMs: DAY, maxWaitMs: DAY, failAfter: 2 },
+  // The feed came back in an unexpected shape: maybe a passing glitch, maybe the board changed.
+  parse_error: { firstWaitMs: DAY, maxWaitMs: DAY, failAfter: 3 },
+  // No way to read jobs from the page: look again in a week in case it changes, then leave it for an admin.
+  unsupported: { firstWaitMs: 7 * DAY, maxWaitMs: 7 * DAY, failAfter: 2 },
   // Retrying won't change these.
   robots_disallowed: { firstWaitMs: 7 * DAY, maxWaitMs: 7 * DAY, failAfter: 1 },
   unsafe_target: { firstWaitMs: 7 * DAY, maxWaitMs: 7 * DAY, failAfter: 1 },
@@ -36,7 +40,9 @@ export function isSuccess(outcome: FetchOutcome) {
 export type CompanyCheckState = { status: CompanyStatus; consecutiveFailures: number; frequencyHours: number };
 
 // What a company's record becomes after a check. A paused company stays paused whatever happened.
-export function afterCheck(company: CompanyCheckState, result: FetchResult, now = new Date()) {
+export type CheckOutcome = Pick<FetchResult, "outcome" | "statusCode" | "error" | "retryAfterMs" | "crawlDelaySec" | "etag" | "lastModified" | "contentHash">;
+
+export function afterCheck(company: CompanyCheckState, result: CheckOutcome, now = new Date()) {
   const at = now.getTime();
   const common = { lastCheckedAt: now, lastOutcome: result.outcome, lastStatusCode: result.statusCode, lastError: result.error };
   if (isSuccess(result.outcome)) {
