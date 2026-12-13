@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import ThemeController from "@/components/ThemeController";
+import IosInputZoomFix from "@/components/IosInputZoomFix";
 import DemoBanner from "@/components/DemoBanner";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {THEME_BOOT_SCRIPT}
         </Script>
         <Suspense fallback={null}><ThemeController /></Suspense>
+        <Suspense fallback={null}><IosInputZoomFix /></Suspense>
         <SessionProvider>
           <DemoBanner />
           <SiteChrome>
