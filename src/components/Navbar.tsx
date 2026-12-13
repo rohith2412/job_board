@@ -23,6 +23,7 @@ function NavbarContent() {
   const onRecruiterLanding = pathname === "/employers";
   // The sign-in page is the form itself, so the bar doesn't repeat its button.
   const onLoginPage = pathname.startsWith("/login");
+  const onDatingPage = /^\/dating(\/|$)/.test(pathname);
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#0f1113]/80">
@@ -40,17 +41,29 @@ function NavbarContent() {
             </svg>
           </button>
         )}
-        {/* The logo is just the brand, not a link: tapping it doesn't leave the page. */}
-        <div className="flex select-none items-center gap-2.5 py-1 pr-1">
-          <img
-            src="/favicon.png"
-            alt="Reblet"
-            className="w-8 h-8 rounded-lg shadow-sm shadow-black/10"
-          />
-          <span className="text-lg font-bold text-gray-900 tracking-tight dark:text-white">
-            Reblet
-          </span>
-        </div>
+        {/* The logo is just the brand, not a link: tapping it doesn't leave the page. The dating chat has no
+            other way back, so there it takes you to the feed. */}
+        {(() => {
+          const brand = (
+            <>
+              <img
+                src="/favicon.png"
+                alt="Reblet"
+                className="w-8 h-8 rounded-lg shadow-sm shadow-black/10"
+              />
+              <span className="text-lg font-bold text-gray-900 tracking-tight dark:text-white">
+                Reblet
+              </span>
+            </>
+          );
+          return onDatingPage ? (
+            <Link href="/feed" className="flex select-none items-center gap-2.5 py-1 pr-1">
+              {brand}
+            </Link>
+          ) : (
+            <div className="flex select-none items-center gap-2.5 py-1 pr-1">{brand}</div>
+          );
+        })()}
         </div>
 
         {onFeedPages && (
