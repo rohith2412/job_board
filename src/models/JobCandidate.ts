@@ -3,7 +3,7 @@ import mongoose, { Schema, models } from "mongoose";
 // A role found in a company's public job feed, waiting for the admin to approve it onto Reblet.
 export interface IJobCandidate {
   key: string;
-  ats: "greenhouse" | "lever" | "ashby" | "smartrecruiters";
+  ats: "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "fantastic";
   token: string;
   company: string;
   title: string;
@@ -22,7 +22,7 @@ export interface IJobCandidate {
 const JobCandidateSchema = new Schema<IJobCandidate>(
   {
     key: { type: String, required: true, unique: true },
-    ats: { type: String, enum: ["greenhouse", "lever", "ashby", "smartrecruiters"], required: true },
+    ats: { type: String, enum: ["greenhouse", "lever", "ashby", "smartrecruiters", "fantastic"], required: true },
     token: { type: String, required: true },
     company: { type: String, required: true },
     title: { type: String, required: true },

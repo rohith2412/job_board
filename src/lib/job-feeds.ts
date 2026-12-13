@@ -4,10 +4,12 @@
 
 export type Ats = "greenhouse" | "lever" | "ashby" | "smartrecruiters";
 export type FeedSource = { company: string; ats: Ats; token: string };
+// Where a queued role came from: a company feed, or Fantastic.jobs (whose token is the company's domain).
+export type JobSource = Ats | "fantastic";
 
 export type FeedJob = {
   key: string; // stable across runs: ats:token:id
-  ats: Ats;
+  ats: JobSource;
   token: string;
   company: string;
   title: string;

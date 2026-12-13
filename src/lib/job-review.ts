@@ -1,18 +1,20 @@
 import mongoose from "mongoose";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { connectDB } from "@/lib/mongodb";
-import { crawlFeeds, smartRecruitersDescription, type Ats, type FeedJob } from "@/lib/job-feeds";
+import { crawlFeeds, inUsOrCanada, isEarlyCareerTech, smartRecruitersDescription, type FeedJob, type JobSource } from "@/lib/job-feeds";
+import { fetchFantasticJobs } from "@/lib/fantastic-jobs";
 import { FEED_SOURCES } from "@/lib/job-feed-sources";
 import { COMPANY_LOGOS_TAG, ensureCompanyLogo } from "@/lib/company-logos";
 import { shareJobInFeed } from "@/lib/social";
 import { JobCandidate, type IJobCandidate } from "@/models/JobCandidate";
 import { SavedJob } from "@/models/SavedJob";
 
-const SOURCE_LABELS: Record<Ats, string> = {
+const SOURCE_LABELS: Record<JobSource, string> = {
   greenhouse: "Greenhouse",
   lever: "Lever",
   ashby: "Ashby",
   smartrecruiters: "SmartRecruiters",
+  fantastic: "Fantastic.jobs",
 };
 
 const AUTO_ADD_DAYS = 7;
@@ -54,11 +56,23 @@ export async function autoAddRecent() {
   return { added: result.approved.length, skipped: result.failed.length };
 }
 
-// Reads every company feed and queues new matching roles for review. Roles already on Reblet are skipped,
-// and roles published within the last week are added automatically when auto-add is on.
+// Reads every company feed, plus Fantastic.jobs once a day, and queues new matching roles for review. Roles already
+// on Reblet or already queued from another source are skipped, and roles published within the last week are added
+// automatically when auto-add is on.
 export async function syncFeeds() {
   await connectDB();
-  const crawl = await crawlFeeds(FEED_SOURCES);
+  const [crawl, fantastic] = await Promise.all([crawlFeeds(FEED_SOURCES), fetchFantasticJobs()]);
+  // Fantastic.jobs also reads Greenhouse, Lever and the rest: keep a role only if no company feed found it.
+  const fromFeeds = new Set(crawl.matches.flatMap((m) => [m.applyUrl, `${m.company}|${m.title}`.toLowerCase()]));
+  const extra = fantastic.jobs.filter(
+    (j) => isEarlyCareerTech(j.title) && inUsOrCanada(j.location) && !fromFeeds.has(j.applyUrl) && !fromFeeds.has(`${j.company}|${j.title}`.toLowerCase())
+  );
+  const queuedElsewhere = new Set(
+    ((await JobCandidate.find({ applyUrl: { $in: extra.map((j) => j.applyUrl) }, ats: { $ne: "fantastic" } }).select("applyUrl").lean()) as unknown as {
+      applyUrl: string;
+    }[]).map((c) => c.applyUrl)
+  );
+  crawl.matches.push(...extra.filter((j) => !queuedElsewhere.has(j.applyUrl)));
   const urls = crawl.matches.map((m) => m.applyUrl);
   const onReblet = new Set(
     ((await SavedJob.find({ $or: [{ link: { $in: urls } }, { applyUrl: { $in: urls } }] }).select("link applyUrl").lean()) as unknown as {
@@ -116,6 +130,14 @@ export async function syncFeeds() {
     autoAdded: auto.added,
     closed: closed.modifiedCount,
     failures: crawl.failures,
+    fantastic: {
+      ran: fantastic.ran,
+      reason: fantastic.reason,
+      returned: fantastic.jobs.length,
+      kept: extra.length,
+      jobsRemaining: fantastic.jobsRemaining,
+      requestsRemaining: fantastic.requestsRemaining,
+    },
   };
 }
 
@@ -225,7 +247,7 @@ export async function approveCandidates(ids: string[]) {
         experienceType: details?.experienceType ?? guessType(c.title),
       });
       await JobCandidate.updateOne({ _id: c._id }, { $set: { status: "approved", jobSlug: slug } });
-      const domain = FEED_SOURCES.find((s) => s.token === c.token && s.ats === c.ats)?.domain;
+      const domain = c.ats === "fantastic" ? c.token : FEED_SOURCES.find((s) => s.token === c.token && s.ats === c.ats)?.domain;
       if (domain) await ensureCompanyLogo(c.company, domain).catch(() => "");
       await shareJobInFeed({ slug, title: c.title, company: c.company }).catch((err) => console.error("Feed share failed:", err));
       revalidatePath(`/jobs/${slug}`);
