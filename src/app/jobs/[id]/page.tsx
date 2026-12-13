@@ -153,6 +153,8 @@ export default async function JobDetailPage({
       "@type": "Organization",
       name: job.company || "Unknown",
       ...(job.company && { sameAs: `https://www.reblet.com/companies/${companySlug}` }),
+      // Google shows the company's logo beside the listing in its job search.
+      ...(/^https:\/\//.test(companyLogo) && { logo: companyLogo }),
     },
     ...(parsedLocation.places.length > 0 && {
       jobLocation: parsedLocation.places.map((place) => ({
