@@ -178,8 +178,11 @@ function PostingCalendar({ calendar, today, current, best }: { calendar: Record<
   const total = Object.values(calendar).reduce((a, b) => a + b, 0);
   const postedToday = Boolean(calendar[today]);
   const target = MONETIZATION.requirements.streak;
+  // Done once a full run is on record; until then progress is the run they're on now, since a missed day
+  // starts it over.
   const done = best >= target;
-  const share = Math.min(best / target, 1);
+  const progress = done ? target : current;
+  const share = Math.min(progress / target, 1);
 
   return (
     <section className={`${card} p-5`} aria-label="Posting streak">
@@ -197,11 +200,11 @@ function PostingCalendar({ calendar, today, current, best }: { calendar: Record<
 
       <div className="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <p className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums">{best}</p>
-          <p className="mt-1.5 text-sm text-gray-500 tabular-nums dark:text-zinc-400">of {target} days, your best run in the last 3 months</p>
+          <p className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums">{current}</p>
+          <p className="mt-1.5 text-sm text-gray-500 tabular-nums dark:text-zinc-400">of {target} days in a row. Miss a day and it starts over.</p>
         </div>
         <p className="text-sm text-gray-500 dark:text-zinc-400">
-          Right now: <span className="font-semibold text-gray-900 tabular-nums dark:text-white">{current} {current === 1 ? "day" : "days"}</span>
+          Best in 3 months: <span className="font-semibold text-gray-900 tabular-nums dark:text-white">{best} {best === 1 ? "day" : "days"}</span>
         </p>
       </div>
 
@@ -210,14 +213,14 @@ function PostingCalendar({ calendar, today, current, best }: { calendar: Record<
         aria-label="Days in a row you posted"
         aria-valuemin={0}
         aria-valuemax={target}
-        aria-valuenow={Math.min(best, target)}
+        aria-valuenow={progress}
         className="mt-5 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10"
       >
-        <div className="h-full rounded-full bg-[#1d9bf0] transition-[width] duration-700" style={{ width: `${Math.max(share * 100, best ? 1 : 0)}%` }} />
+        <div className="h-full rounded-full bg-[#1d9bf0] transition-[width] duration-700" style={{ width: `${Math.max(share * 100, progress ? 1 : 0)}%` }} />
       </div>
       <div className="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-zinc-400">
         <span>{done ? 100 : Math.floor(share * 100)}%</span>
-        <span>{done ? "Done" : `${target - best} days to go`}</span>
+        <span>{done ? "Done" : `${target - current} days to go`}</span>
       </div>
 
       <p className="mt-6 text-sm text-gray-500 dark:text-zinc-400">
