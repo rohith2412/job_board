@@ -1,161 +1,113 @@
 /* eslint-disable @next/next/no-img-element -- next/og draws plain <img> */
+import type { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
 import { MONETIZATION } from "@/lib/monetization";
-import { interFonts, logo } from "@/lib/og-assets";
+import { instrumentSerif, interFonts, logo } from "@/lib/og-assets";
 
-// The link preview for reblet.com (the feed): the creator program, for ads and posts on X. 1200×630, the size X shows
-// as a large card. The numbers come from the program's own rules, so the card never promises more than it pays.
+// The link preview for reblet.com (the feed): a poster for the creator program, used in ads and posts on X. 1200×630,
+// the size X shows as a large card. The numbers come from the program's own rules, so it never promises more than
+// it pays. ?t=0…1 draws one frame of its intro animation (the frames are stitched into the ad video); without it,
+// the finished poster.
 
-const BG = "#0a0a0c";
-const CARD = "#16161b";
-const LINE = "#26262e";
-const WHITE = "#f7f7f8";
-const MUTED = "#9b9ba5";
-const YELLOW = "#facc15";
-const PINK = "#f472b6";
-const CYAN = "#22d3ee";
-const LIME = "#a3e635";
-const VIOLET = "#a78bfa";
-
+const YELLOW = "#ffd60a";
+const INK = "#0c0c0c";
 const { impressions, streak } = MONETIZATION.requirements;
 
-// The posting calendar on the card: 7 weeks, every day posted, in a few shades so it reads as real activity.
-const SHADES = [LIME, "#84cc16", "#bef264", LIME, "#65a30d", "#bef264", LIME];
+// How far along one part of the animation is, 0…1, eased so it settles softly.
+const part = (t: number, from: number, to: number) => {
+  const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return 1 - Math.pow(1 - x, 3);
+};
 
-function Requirement({ label, value, color }: { label: string; value: string; color: string }) {
+// A word that rises into place from below its own line.
+function Rise({ p, children, height }: { p: number; children: React.ReactNode; height: number }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 19 }}>
-        <span style={{ color: MUTED }}>{label}</span>
-        <span style={{ fontWeight: 600 }}>{value}</span>
-      </div>
-      <div style={{ display: "flex", height: 12, borderRadius: 999, background: LINE }}>
-        <div style={{ width: "100%", height: 12, borderRadius: 999, background: color }} />
-      </div>
+    <div style={{ display: "flex", height, overflow: "hidden" }}>
+      <div style={{ display: "flex", transform: `translateY(${(1 - p) * height}px)` }}>{children}</div>
     </div>
   );
 }
 
-function Chip({ text, color }: { text: string; color: string }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 18px", borderRadius: 999, border: `2px solid ${LINE}`, fontSize: 19, fontWeight: 600 }}>
-      <div style={{ width: 10, height: 10, borderRadius: 999, background: color }} />
-      {text}
-    </div>
-  );
-}
+export async function GET(req: NextRequest) {
+  const raw = Number(req.nextUrl.searchParams.get("t") ?? "1");
+  const t = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 1;
+  const [src, inter, serif] = await Promise.all([logo(), interFonts(), instrumentSerif()]);
 
-export async function GET() {
-  const [src, fonts] = await Promise.all([logo(), interFonts()]);
+  // The timeline (fractions of the whole clip; the last stretch holds the finished poster).
+  const wipe = part(t, 0, 0.12);
+  const top = part(t, 0.08, 0.2);
+  const w1 = part(t, 0.12, 0.26);
+  const w2 = part(t, 0.17, 0.31);
+  const w3 = part(t, 0.24, 0.38);
+  const w4 = part(t, 0.29, 0.43);
+  const underline = part(t, 0.4, 0.55);
+  const rule = part(t, 0.45, 0.62);
+  const foot = part(t, 0.52, 0.66);
+
+  // Each line's box is tall enough for the letters that drop below it (p), so the rise never clips them.
+  const LINE_H = 196;
+  const sans = { fontFamily: "Inter", fontWeight: 900, fontSize: 168, letterSpacing: "-0.065em", lineHeight: `${LINE_H}px` } as const;
+  const italic = { fontFamily: "Serif", fontStyle: "italic", fontSize: 196, letterSpacing: "-0.03em", lineHeight: `${LINE_H}px` } as const;
+
   const image = new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: BG, color: WHITE, fontFamily: "Inter", padding: "52px 56px" }}>
-        {/* Left: the offer */}
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 650, flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <img src={src} width={48} height={48} style={{ borderRadius: 12 }} alt="" />
-            <span style={{ fontSize: 32, fontWeight: 900, letterSpacing: "-0.02em" }}>Reblet</span>
-            <span style={{ marginLeft: 8, padding: "6px 14px", borderRadius: 999, background: VIOLET, color: BG, fontSize: 16, fontWeight: 900, letterSpacing: "0.12em" }}>
-              CREATOR PROGRAM
-            </span>
+      <div style={{ width: "100%", height: "100%", display: "flex", background: INK, fontFamily: "Inter" }}>
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: `${wipe * 100}%`,
+            background: YELLOW,
+            display: "flex",
+          }}
+        />
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1200, height: 630, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "48px 64px 44px", color: INK }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", opacity: top, transform: `translateY(${(1 - top) * -12}px)` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <img src={src} width={42} height={42} style={{ borderRadius: 10 }} alt="" />
+              <span style={{ fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em" }}>Reblet</span>
+            </div>
+            <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "0.24em" }}>CREATOR PROGRAM</span>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: 74, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 1, whiteSpace: "nowrap", flexShrink: 0 }}>Post daily.</span>
-            <div style={{ display: "flex", alignItems: "center", marginTop: 10 }}>
-              <span style={{ fontSize: 74, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 1, whiteSpace: "nowrap", flexShrink: 0, background: YELLOW, color: BG, padding: "2px 18px 10px", borderRadius: 18 }}>
-                Get paid
-              </span>
-              <span style={{ fontSize: 74, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 1, whiteSpace: "nowrap", flexShrink: 0, marginLeft: 22 }}>monthly.</span>
+          <div style={{ display: "flex", flexDirection: "column", marginTop: -14 }}>
+            <div style={{ display: "flex", alignItems: "flex-end" }}>
+              <Rise p={w1} height={LINE_H}>
+                <span style={sans}>Get</span>
+              </Rise>
+              <div style={{ display: "flex", marginLeft: 28, position: "relative" }}>
+                {/* The italic p drops well below the line, so this word fades up instead of rising out of a clip. */}
+                <span style={{ ...italic, opacity: w2, transform: `translateY(${(1 - w2) * 40}px)` }}>paid</span>
+                <div style={{ position: "absolute", left: 6, bottom: 12, width: underline * 306, height: 8, borderRadius: 999, background: INK }} />
+              </div>
             </div>
-            <span style={{ marginTop: 28, fontSize: 26, lineHeight: 1.4, color: MUTED, maxWidth: 580 }}>
-              {`Reach ${impressions.toLocaleString("en-US")} views and a ${streak}-day posting streak. Payouts land on the 1st of every month.`}
-            </span>
-          </div>
-
-          <div style={{ display: "flex", gap: 12 }}>
-            <Chip text="Paid in as little as 2 months" color={YELLOW} />
-            <Chip text="Free to join" color={PINK} />
-          </div>
-        </div>
-
-        {/* Right: what a creator who qualified sees */}
-        <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "flex-end", position: "relative" }}>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 22,
-              width: 410,
-              padding: 30,
-              borderRadius: 30,
-              background: CARD,
-              border: `2px solid ${LINE}`,
-              transform: "rotate(2.5deg)",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 24, fontWeight: 900 }}>Monetization</span>
-              <span style={{ padding: "6px 14px", borderRadius: 999, background: LIME, color: BG, fontSize: 16, fontWeight: 900 }}>ELIGIBLE</span>
-            </div>
-            <Requirement label="Views" value={`${impressions.toLocaleString("en-US")} / ${impressions.toLocaleString("en-US")}`} color={PINK} />
-            <Requirement label="Posting streak" value={`${streak} / ${streak} days`} color={CYAN} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {Array.from({ length: 5 }, (_, row) => (
-                <div key={row} style={{ display: "flex", gap: 6 }}>
-                  {Array.from({ length: 10 }, (_, col) => (
-                    <div key={col} style={{ width: 30, height: 18, borderRadius: 5, background: SHADES[(row * 3 + col) % SHADES.length] }} />
-                  ))}
-                </div>
-              ))}
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderRadius: 18, background: YELLOW, color: BG }}>
-              <span style={{ fontSize: 20, fontWeight: 600 }}>Next payout</span>
-              <span style={{ fontSize: 22, fontWeight: 900 }}>1st of the month</span>
+            <div style={{ display: "flex", alignItems: "flex-end", marginTop: -40 }}>
+              <Rise p={w3} height={LINE_H}>
+                <span style={sans}>to</span>
+              </Rise>
+              <div style={{ display: "flex", marginLeft: 36 }}>
+                <Rise p={w4} height={LINE_H}>
+                  <span style={sans}>post.</span>
+                </Rise>
+              </div>
             </div>
           </div>
 
-          <div
-            style={{
-              position: "absolute",
-              top: 0,
-              right: -14,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 84,
-              height: 84,
-              borderRadius: 999,
-              background: PINK,
-              color: BG,
-              fontSize: 46,
-              fontWeight: 900,
-              transform: "rotate(-12deg)",
-            }}
-          >
-            $
-          </div>
-          <div
-            style={{
-              position: "absolute",
-              bottom: 4,
-              left: 0,
-              display: "flex",
-              padding: "10px 18px",
-              borderRadius: 999,
-              background: CYAN,
-              color: BG,
-              fontSize: 19,
-              fontWeight: 900,
-              transform: "rotate(-4deg)",
-            }}
-          >
-            +1 day streak
+          <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div style={{ display: "flex", height: 2 }}>
+              <div style={{ width: `${rule * 100}%`, height: 2, background: INK }} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", opacity: foot }}>
+              <span style={{ fontSize: 24, fontWeight: 600 }}>{`${impressions.toLocaleString("en-US")} views + a ${streak}-day streak. Paid on the 1st of every month.`}</span>
+              <span style={{ fontSize: 24, fontWeight: 900 }}>reblet.com</span>
+            </div>
           </div>
         </div>
       </div>
     ),
-    { width: 1200, height: 630, fonts },
+    { width: 1200, height: 630, fonts: [...inter, ...serif] },
   );
   image.headers.set("Cache-Control", "public, max-age=86400, s-maxage=86400");
   return image;

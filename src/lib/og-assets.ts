@@ -39,3 +39,18 @@ export function logo() {
   );
   return logoCache;
 }
+
+let serifCache: Promise<{ name: string; data: ArrayBuffer; weight: 400; style: "normal" | "italic" }[]> | null = null;
+// Instrument Serif, upright and italic, as "Serif".
+export function instrumentSerif() {
+  serifCache ??= (async () => {
+    const css = await (await fetch("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1")).text();
+    const faces = [...css.matchAll(/font-style: (normal|italic);[\s\S]*?src: url\((.+?)\) format\('(?:opentype|truetype)'\)/g)];
+    if (!faces.length) throw new Error("No font file for Instrument Serif");
+    return Promise.all(
+      faces.map(async ([, style, url]) => ({ name: "Serif", data: await (await fetch(url)).arrayBuffer(), weight: 400 as const, style: style as "normal" | "italic" })),
+    );
+  })();
+  serifCache.catch(() => (serifCache = null));
+  return serifCache;
+}

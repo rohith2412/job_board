@@ -20,13 +20,13 @@ export const metadata: Metadata = {
     url: "https://www.reblet.com/feed",
     siteName: "Reblet",
     // The creator program card; posts, profiles and topic pages set their own picture.
-    images: [{ url: "/og/creators", width: 1200, height: 630, alt: "Reblet creator program: post daily, get paid monthly" }],
+    images: [{ url: "/og/creators", width: 1200, height: 630, alt: "Get paid to post: the Reblet creator program" }],
   },
   // X shows the picture as a large card only when asked to.
   twitter: {
     card: "summary_large_image",
     title: "Reblet: The Community for Students & Tech Professionals",
-    description: "Post daily, get paid monthly. Join the Reblet creator program.",
+    description: "Get paid to post. Join the Reblet creator program.",
     images: ["/og/creators"],
   },
 };
