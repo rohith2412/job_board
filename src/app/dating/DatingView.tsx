@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Gender = "male" | "female";
 type Message = { id: string; text: string; mine: boolean };
-type Partner = { country: string; gender: Gender; city: string };
+type Partner = { country: string; gender: Gender };
 type State =
   | { status: "idle" | "waiting"; online: number }
   | { status: "chatting"; online: number; partner: Partner; messages: Message[] }
@@ -22,7 +22,6 @@ function flag(code: string) {
 }
 
 function countryName(code: string) {
-  if (!code) return "somewhere";
   try {
     return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
   } catch {
@@ -45,7 +44,6 @@ export default function DatingView() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [gender, setGender] = useState<Gender | null>(null);
   const [adult, setAdult] = useState(false);
-  const [shareCity, setShareCity] = useState(false);
   const [online, setOnline] = useState(0);
   const [partner, setPartner] = useState<Partner | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -143,7 +141,7 @@ export default function DatingView() {
     setReporting(false);
     setPartner(null);
     go("waiting");
-    const s = await api("POST", fromSetup ? { action: "start", gender, adult, shareCity } : { action: "start" });
+    const s = await api("POST", fromSetup ? { action: "start", gender, adult } : { action: "start" });
     setBusy(false);
     if (!s || "error" in s) {
       setError(s && "error" in s ? s.error : "Couldn't connect. Check your internet and try again.");
@@ -240,15 +238,8 @@ export default function DatingView() {
             {gender && <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">You&apos;ll be matched with {want} only.</p>}
           </div>
 
-          <label className="mt-6 flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-gray-200 p-4 dark:border-zinc-700">
-            <span>
-              <span className="block font-semibold text-gray-900 dark:text-white">Show my city</span>
-              <span className="mt-0.5 block text-sm text-gray-500 dark:text-zinc-400">Cities are shown only when you both turn this on.</span>
-            </span>
-            <input type="checkbox" checked={shareCity} onChange={(e) => setShareCity(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-rose-500" />
-          </label>
 
-          <label className="mt-3 flex cursor-pointer items-start gap-3 p-1">
+          <label className="mt-6 flex cursor-pointer items-start gap-3 p-1">
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-rose-500" />
             <span className="text-sm text-gray-700 dark:text-zinc-300">I&apos;m 18 or older and I&apos;ll be respectful.</span>
           </label>
@@ -306,9 +297,10 @@ export default function DatingView() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold text-gray-900 dark:text-white">
-            {partner?.gender === "female" ? "Woman" : partner?.gender === "male" ? "Man" : "Stranger"} from {countryName(partner?.country ?? "")}
+            {partner?.gender === "female" ? "Woman" : partner?.gender === "male" ? "Man" : "Stranger"}
+            {partner?.country ? ` from ${countryName(partner.country)}` : ""}
           </p>
-          <p className="truncate text-sm text-gray-500 dark:text-zinc-400">{partner?.city ? partner.city : ended ? "Chat ended" : "Say hi 👋"}</p>
+          <p className="truncate text-sm text-gray-500 dark:text-zinc-400">{ended ? "Chat ended" : "Say hi 👋"}</p>
         </div>
         {!reported && (
           <button

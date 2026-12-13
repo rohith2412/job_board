@@ -33,7 +33,7 @@ type Session = IDatingSession;
 type PublicMessage = { id: string; text: string; mine: boolean };
 type State =
   | { status: "idle" | "waiting"; online: number }
-  | { status: "chatting"; online: number; partner: { country: string; gender: DatingGender; city: string }; messages: PublicMessage[] }
+  | { status: "chatting"; online: number; partner: { country: string; gender: DatingGender }; messages: PublicMessage[] }
   | { status: "ended"; online: number; endedBy: "you" | "them" };
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -44,14 +44,10 @@ function clientIp(req: NextRequest) {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "";
 }
 
-// Vercel adds the visitor's approximate country and city from their IP address; local dev has neither.
-function geo(req: NextRequest) {
+// Vercel adds the visitor's country from their IP address; local dev has none, so it shows a globe there.
+function ipCountry(req: NextRequest) {
   const country = (req.headers.get("x-vercel-ip-country") || "").toUpperCase();
-  let city = "";
-  try {
-    city = decodeURIComponent(req.headers.get("x-vercel-ip-city") || "");
-  } catch {}
-  return { country: /^[A-Z]{2}$/.test(country) ? country : "", city: city.slice(0, 80) };
+  return /^[A-Z]{2}$/.test(country) ? country : "";
 }
 
 async function currentSession(): Promise<Session | null> {
@@ -112,7 +108,7 @@ async function chatState(me: Session, after: string | null, online: number): Pro
   const partnerId = chat.a === me._id ? chat.b : chat.a;
   const partner = chat.endedAt
     ? null
-    : ((await DatingSession.findById(partnerId).select("gender country city shareCity lastSeen").lean()) as Session | null);
+    : ((await DatingSession.findById(partnerId).select("gender country lastSeen").lean()) as Session | null);
   if (chat.endedAt || !partner || partner.lastSeen < ago(GONE_MS)) {
     if (!chat.endedAt) await endChat(chat._id, partnerId);
     await DatingSession.updateOne({ _id: me._id, chatId: chat._id }, { $set: { status: "idle", chatId: null, lastChatId: chat._id } });
@@ -125,8 +121,8 @@ async function chatState(me: Session, after: string | null, online: number): Pro
   return {
     status: "chatting",
     online,
-    // The country is always shown (the start screen says so); the city only when both people turned it on.
-    partner: { country: partner.country, gender: partner.gender, city: me.shareCity && partner.shareCity ? partner.city : "" },
+    // Only the country is shown, as a flag (the start screen says so); nothing finer is ever looked up.
+    partner: { country: partner.country, gender: partner.gender },
     messages: rows.map((m) => ({ id: String(m._id), text: m.text, mine: m.from === me._id })),
   };
 }
@@ -166,7 +162,6 @@ export async function POST(req: NextRequest) {
     const gender = body?.gender === "male" || body?.gender === "female" ? body.gender : me?.gender;
     if (!gender) return json({ error: "Choose male or female" }, 400);
     if (body?.adult !== true && !me) return json({ error: "You must be 18 or older" }, 400);
-    const shareCity = typeof body?.shareCity === "boolean" ? body.shareCity : (me?.shareCity ?? false);
     const ip = clientIp(req);
     const ipHash = ip ? sha(`${process.env.NEXTAUTH_SECRET ?? ""}:${ip}`) : "";
 
@@ -187,15 +182,13 @@ export async function POST(req: NextRequest) {
 
     const freshWindow = !me.startsWindow || me.startsWindow < ago(10 * 60 * 1000);
     if (!freshWindow && me.startsCount >= STARTS_PER_WINDOW) return json({ error: "Slow down a little. Try again in a few minutes." }, 429);
-    const { country, city } = geo(req);
+    const country = ipCountry(req);
     await DatingSession.updateOne(
       { _id: me._id },
       {
         $set: {
           gender: gender as DatingGender,
           country,
-          city: shareCity ? city : "",
-          shareCity,
           ipHash,
           status: "waiting",
           waitingSince: now,

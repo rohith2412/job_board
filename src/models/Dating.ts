@@ -12,8 +12,6 @@ export interface IDatingSession {
   _id: string; // sha256 of the cookie token, so the stored id cannot be used as a cookie
   gender: DatingGender;
   country: string; // ISO code from Vercel's IP lookup; "" when unknown
-  city: string; // only stored when shareCity is on
-  shareCity: boolean;
   ipHash: string;
   status: DatingStatus;
   matchingAt?: Date;
@@ -35,8 +33,6 @@ const DatingSessionSchema = new Schema<IDatingSession>(
     _id: { type: String, required: true },
     gender: { type: String, enum: ["male", "female"], required: true },
     country: { type: String, default: "" },
-    city: { type: String, default: "" },
-    shareCity: { type: Boolean, default: false },
     ipHash: { type: String, default: "" },
     status: { type: String, enum: ["idle", "waiting", "matching", "chatting"], default: "idle" },
     matchingAt: { type: Date },
