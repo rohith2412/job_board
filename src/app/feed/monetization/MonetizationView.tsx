@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { dayLabel } from "@/components/feed/analytics";
-import { MONETIZATION, type MonetizationRequirement, type MonetizationStatus } from "@/lib/monetization";
+import { MONETIZATION, addDays, type MonetizationRequirement, type MonetizationStatus } from "@/lib/monetization";
 
 // Plain numbers, like 5000, without thousands separators.
 const whole = new Intl.NumberFormat("en", { useGrouping: false });
 
-const GOALS: { key: MonetizationRequirement; label: string; icon: string }[] = [
-  { key: "impressions", label: "Times people saw your posts", icon: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z" },
+const GOALS: { key: MonetizationRequirement; label: string; unit: string; icon: string }[] = [
+  { key: "impressions", label: "Times people saw your posts", unit: "", icon: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z" },
+  { key: "streak", label: "Days in a row you posted", unit: " days", icon: "M13 2L3 14h9l-1 8 10-12h-9l1-8z" },
 ];
 
 const LOCK = "M7 11V7a5 5 0 0110 0v4M5 11h14v10H5z";
@@ -35,7 +36,8 @@ export default function MonetizationView() {
   useEffect(() => {
     if (status !== "authenticated") return;
     let cancelled = false;
-    fetch("/api/feed/monetization", { cache: "no-store" })
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    fetch(`/api/feed/monetization?tz=${encodeURIComponent(tz)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: MonetizationStatus) => !cancelled && setData(d))
       .catch(() => !cancelled && setError(true));
@@ -60,7 +62,8 @@ export default function MonetizationView() {
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-400 dark:text-zinc-500">Monetization</p>
       <h1 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight text-balance">Get paid for your posts</h1>
       <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-gray-500 dark:text-zinc-400">
-        Get your posts seen {whole.format(MONETIZATION.requirements.impressions)} times within 3 months and we&apos;ll pay you on the 1st of every month.
+        Get your posts seen {whole.format(MONETIZATION.requirements.impressions)} times and post every day for {MONETIZATION.requirements.streak} days in a row,
+        both within 3 months, and we&apos;ll pay you on the 1st of every month.
       </p>
 
       {error && !data && <p className="mt-8 text-sm text-gray-500 dark:text-zinc-400">Couldn&apos;t load your progress. Refresh to try again.</p>}
@@ -86,13 +89,13 @@ export default function MonetizationView() {
             <div className="min-w-0 flex-1">
               <p className="text-lg font-bold leading-snug">{data.eligible ? "You're eligible" : "You're not eligible yet"}</p>
               <p className="text-sm text-gray-500 dark:text-zinc-400">
-                {data.eligible ? "You've reached the goal. You'll get paid on the 1st of every month." : "Reach the goal below to start getting paid."}
+                {data.eligible ? "You've reached both goals. You'll get paid on the 1st of every month." : "Reach both goals below to start getting paid."}
               </p>
             </div>
           </section>
 
           {/* Goals */}
-          <section aria-label="Goal" className="grid gap-3">
+          <section aria-label="Goals" className="grid gap-3 sm:grid-cols-2">
             {GOALS.map((g) => {
               const goal = data.requirements[g.key];
               const done = goal.value >= goal.target;
@@ -127,12 +130,14 @@ export default function MonetizationView() {
                   </div>
                   <div className="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-zinc-400">
                     <span>{percent}%</span>
-                    <span>{done ? "Done" : `${whole.format(goal.target - goal.value)} to go`}</span>
+                    <span>{done ? "Done" : `${whole.format(goal.target - goal.value)}${g.unit} to go`}</span>
                   </div>
                 </article>
               );
             })}
           </section>
+
+          <PostingCalendar calendar={data.calendar} today={data.today} current={data.currentStreak} best={data.requirements.streak.value} />
 
           {/* Payday */}
           <section className={`${card} flex items-center gap-4 p-5`}>
@@ -151,5 +156,106 @@ export default function MonetizationView() {
         </div>
       )}
     </main>
+  );
+}
+
+// GitHub-style grid of the last 26 weeks: a column per week (Sunday on top), darker for more posts that day.
+const LEVELS = [
+  "bg-gray-100 dark:bg-white/[0.09]",
+  "bg-emerald-200 dark:bg-emerald-900",
+  "bg-emerald-400 dark:bg-emerald-700",
+  "bg-emerald-500 dark:bg-emerald-500",
+  "bg-emerald-700 dark:bg-emerald-300",
+];
+const level = (n: number) => (n <= 0 ? 0 : n >= 4 ? 4 : n);
+
+function PostingCalendar({ calendar, today, current, best }: { calendar: Record<string, number>; today: string; current: number; best: number }) {
+  const weeks = MONETIZATION.calendarDays / 7;
+  // Start on the Sunday so each column is one week, ending with the week of today.
+  const todayDow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const start = addDays(today, -((weeks - 1) * 7 + todayDow));
+  const windowStart = addDays(today, -(MONETIZATION.windowDays - 1));
+  const columns = Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
+  const total = Object.values(calendar).reduce((a, b) => a + b, 0);
+  const postedToday = Boolean(calendar[today]);
+
+  return (
+    <section className={`${card} p-5`} aria-label="Posting activity">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div>
+          <p className="font-bold">Posting activity</p>
+          <p className="text-sm text-gray-500 dark:text-zinc-400">
+            {whole.format(total)} {total === 1 ? "post" : "posts"} in the last 6 months
+          </p>
+        </div>
+        <dl className="flex gap-6 text-right">
+          <div>
+            <dt className="text-xs text-gray-500 dark:text-zinc-400">Current streak</dt>
+            <dd className="text-xl font-extrabold tabular-nums">
+              {current} <span className="text-sm font-semibold text-gray-500 dark:text-zinc-400">{current === 1 ? "day" : "days"}</span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-gray-500 dark:text-zinc-400">Best, last 3 months</dt>
+            <dd className="text-xl font-extrabold tabular-nums">
+              {best} <span className="text-sm font-semibold text-gray-500 dark:text-zinc-400">/ {MONETIZATION.requirements.streak}</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="mt-5 flex gap-2">
+        {/* Weekday labels, on alternate rows like GitHub */}
+        <div className="flex shrink-0 flex-col text-[10px] leading-none text-gray-400 dark:text-zinc-500">
+          <span className="mb-1.5 h-2.5" />
+          <div className="grid flex-1 grid-rows-7 gap-[3px]">
+            {["", "Mon", "", "Wed", "", "Fri", ""].map((d, i) => (
+              <span key={i} className="flex items-center">
+                {d}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="min-w-0 flex-1">
+          {/* Month labels over the week each month starts in */}
+          <div className="mb-1.5 grid h-2.5 gap-[3px] text-[10px] leading-none text-gray-400 dark:text-zinc-500" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
+            {columns.map((days, w) => {
+              const prev = w > 0 ? columns[w - 1][0] : null;
+              const show = (!prev || days[0].slice(5, 7) !== prev.slice(5, 7)) && w < weeks - 2;
+              return (
+                <span key={days[0]} className="overflow-visible whitespace-nowrap">
+                  {show ? dayLabel(days[0], { month: "short" }) : ""}
+                </span>
+              );
+            })}
+          </div>
+          <div className="grid grid-flow-col grid-rows-7 gap-[3px]" style={{ gridAutoColumns: "minmax(0, 1fr)" }}>
+            {columns.flat().map((day) => {
+              if (day > today) return <span key={day} className="block aspect-square" />;
+              const n = calendar[day] ?? 0;
+              const outside = day < windowStart;
+              return (
+                <span
+                  key={day}
+                  title={`${n ? `${n} ${n === 1 ? "post" : "posts"}` : "No posts"} on ${dayLabel(day, { month: "short", day: "numeric", year: "numeric" })}`}
+                  className={`block aspect-square rounded-[3px] ${LEVELS[level(n)]} ${outside ? "opacity-40" : ""} ${day === today ? "ring-1 ring-inset ring-gray-900/50 dark:ring-white/60" : ""}`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-zinc-400">
+        <span>{postedToday ? "You've posted today. Keep it going tomorrow." : current ? "Post today to keep your streak." : "Post today to start a streak."} Faded days are older than 3 months and don&apos;t count.</span>
+        <span className="flex items-center gap-1">
+          Less
+          {LEVELS.map((c, i) => (
+            <span key={i} className={`h-2.5 w-2.5 rounded-[2px] ${c}`} />
+          ))}
+          More
+        </span>
+      </div>
+    </section>
   );
 }
