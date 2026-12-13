@@ -167,7 +167,7 @@ export const getPostPage = cache(async (id: string) => {
   const [[post], author, comments] = await Promise.all([
     serializePosts([doc], viewer),
     User.findById(doc.author).select("email").lean() as Promise<{ email?: string } | null>,
-    canModerate(viewer?.id ?? null, doc.community).then((moderator) => serializeComments(commentDocs, viewer?.id ?? null, Boolean(viewer?.isAdmin), moderator)),
+    serializeComments(commentDocs, viewer?.id ?? null, Boolean(viewer?.isAdmin), canModerate(viewer?.id ?? null, doc.community)),
   ]);
   if (!post) return null;
   return {
@@ -184,11 +184,22 @@ export const getProfilePage = cache(async (id: string) => {
   await connection();
   if (!isValidObjectId(id)) return null;
   await connectDB();
-  const [viewer, docs] = await Promise.all([getViewer(), Post.find({ author: id }).sort({ createdAt: -1 }).limit(10).lean()]);
-  const found = await loadProfile(id, viewer);
+  // The profile and its posts load side by side, each starting before the viewer is known.
+  const viewer = getViewer();
+  const docs = Post.find({ author: id }).sort({ createdAt: -1 }).limit(10).lean();
+  const [found, posts] = await Promise.all([
+    loadProfile(id, viewer),
+    Promise.all([docs, viewer]).then(([d, v]) => serializePosts(d as unknown as Parameters<typeof serializePosts>[0], v)),
+  ]);
   if (!found) return null;
-  const posts = await serializePosts(docs as unknown as Parameters<typeof serializePosts>[0], viewer);
   return { ...found, posts, indexable: !found.bot && posts.some(hasSubstance) };
+});
+
+// Just the profile (name, photo, counts), for pages that don't show its posts, such as the follower lists.
+export const getProfileSummary = cache(async (id: string) => {
+  await connection();
+  if (!isValidObjectId(id)) return null;
+  return (await loadProfile(id, null))?.profile ?? null;
 });
 
 // schema.org ProfilePage: tells search engines this page is about one person and what they share.

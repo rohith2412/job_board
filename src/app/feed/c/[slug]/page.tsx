@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getViewer } from "@/lib/social";
-import { findCommunityBySlug, isCommunityMember, toPublicCommunity } from "@/lib/communities";
+import { findCommunityBySlug as findBySlug, isCommunityMember, toPublicCommunity } from "@/lib/communities";
 import CommunityView from "./CommunityView";
 
 // Rendered per request: membership and ownership depend on who's looking.
 export const instant = false;
+
+// The page and its metadata look the community up once per request.
+const findCommunityBySlug = cache(findBySlug);
 
 export async function generateMetadata({ params }: PageProps<"/feed/c/[slug]">): Promise<Metadata> {
   await connection();

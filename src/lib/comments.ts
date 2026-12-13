@@ -19,10 +19,19 @@ export type PublicComment = {
 
 export type CommentDoc = { _id: Types.ObjectId; author: Types.ObjectId; parent?: Types.ObjectId; text: string; likeCount?: number; createdAt: Date };
 
-// `moderator` is true when the viewer runs the community the post is in, so they can remove any comment.
-export async function serializeComments(comments: CommentDoc[], viewerId: string | null, isAdmin: boolean, moderator = false): Promise<PublicComment[]> {
-  if (!comments.length) return [];
-  const [authors, showAi, likes] = await Promise.all([
+// `moderator` is true when the viewer runs the community the post is in, so they can remove any comment. It may
+// still be loading: the comments' authors and likes are looked up meanwhile.
+export async function serializeComments(
+  comments: CommentDoc[],
+  viewerId: string | null,
+  isAdmin: boolean,
+  moderator: boolean | Promise<boolean> = false
+): Promise<PublicComment[]> {
+  if (!comments.length) {
+    Promise.resolve(moderator).catch(() => {}); // not needed, but a failed lookup mustn't go unhandled
+    return [];
+  }
+  const [authors, showAi, likes, canModerate] = await Promise.all([
     User.find({ _id: { $in: comments.map((c) => c.author) } }).select("name image bio email").lean() as unknown as Promise<
       { _id: Types.ObjectId; name: string; image?: string; bio?: string; email: string }[]
     >,
@@ -30,6 +39,7 @@ export async function serializeComments(comments: CommentDoc[], viewerId: string
     viewerId
       ? (CommentLike.find({ user: viewerId, comment: { $in: comments.map((c) => c._id) } }).select("comment").lean() as unknown as Promise<{ comment: Types.ObjectId }[]>)
       : Promise.resolve([]),
+    moderator,
   ]);
   // Comments from AI accounts are left out while AI content is off.
   const byId = new Map(authors.filter((a) => showAi || !isAiEmailAddress(a.email)).map((a) => [String(a._id), toPublicUser(a)]));
@@ -44,7 +54,7 @@ export async function serializeComments(comments: CommentDoc[], viewerId: string
       likeCount: c.likeCount ?? 0,
       likedByMe: liked.has(String(c._id)),
       createdAt: c.createdAt.toISOString(),
-      canDelete: isAdmin || moderator || viewerId === String(c.author),
+      canDelete: isAdmin || canModerate || viewerId === String(c.author),
       mine: viewerId === String(c.author),
     }));
 }

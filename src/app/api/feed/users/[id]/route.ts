@@ -7,7 +7,7 @@ import { loadProfile } from "@/lib/profile";
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/feed/users/[id]">) {
   await connection();
   const { id } = await ctx.params;
-  const found = await loadProfile(id, await getViewer());
+  const found = await loadProfile(id, getViewer());
   if (!found) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
   return NextResponse.json(found.profile, { headers: { "Cache-Control": "no-store" } });
 }
