@@ -44,10 +44,23 @@ function clientIp(req: NextRequest) {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "";
 }
 
-// Vercel adds the visitor's country from their IP address; local dev has none, so it shows a globe there.
-function ipCountry(req: NextRequest) {
+const isCountry = (c: unknown): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c);
+let devCountry: Promise<string> | null = null;
+
+// Vercel adds the visitor's country from their IP address. Local dev has no Vercel in front of it, so there
+// it asks country.is (free, no key) for this machine's country once, so flags show while testing.
+async function ipCountry(req: NextRequest) {
   const country = (req.headers.get("x-vercel-ip-country") || "").toUpperCase();
-  return /^[A-Z]{2}$/.test(country) ? country : "";
+  if (isCountry(country)) return country;
+  if (process.env.NODE_ENV === "production") return "";
+  devCountry ??= fetch("https://api.country.is/", { signal: AbortSignal.timeout(3000) })
+    .then((r) => r.json())
+    .then((d: { country?: unknown }) => (isCountry(d?.country) ? d.country : ""))
+    .catch(() => {
+      devCountry = null;
+      return "";
+    });
+  return devCountry;
 }
 
 async function currentSession(): Promise<Session | null> {
@@ -182,7 +195,7 @@ export async function POST(req: NextRequest) {
 
     const freshWindow = !me.startsWindow || me.startsWindow < ago(10 * 60 * 1000);
     if (!freshWindow && me.startsCount >= STARTS_PER_WINDOW) return json({ error: "Slow down a little. Try again in a few minutes." }, 429);
-    const country = ipCountry(req);
+    const country = await ipCountry(req);
     await DatingSession.updateOne(
       { _id: me._id },
       {
