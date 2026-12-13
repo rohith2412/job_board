@@ -217,8 +217,9 @@ export default function DatingView() {
           )}
 
           <div className="mt-8">
-            <p className="text-sm font-semibold text-gray-900 dark:text-white">I am</p>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">Looking for</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
+              {/* Matching pairs opposite sexes, so who you're looking for tells us who you are: Women means male. */}
               {(["male", "female"] as const).map((g) => (
                 <button
                   key={g}
@@ -231,13 +232,11 @@ export default function DatingView() {
                       : "border-gray-200 text-gray-700 hover:border-gray-300 dark:border-zinc-700 dark:text-zinc-200 dark:hover:border-zinc-500"
                   }`}
                 >
-                  {g === "male" ? "Male" : "Female"}
+                  {g === "male" ? "Women" : "Men"}
                 </button>
               ))}
             </div>
-            {gender && <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">You&apos;ll be matched with {want} only.</p>}
           </div>
-
 
           <label className="mt-6 flex cursor-pointer items-start gap-3 p-1">
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-rose-500" />
