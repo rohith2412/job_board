@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChatPreview, ClosingCall, FlagStrip, HelloRow, HelloTags, HeroStickers, HowItWorks, LaunchBar, Perks } from "./DatingLanding";
+import { ChatPreview, FlagStrip, HelloRow, HelloTags, LaunchBar } from "./DatingLanding";
 
 type Gender = "male" | "female";
 type Message = { id: string; text: string; mine: boolean };
@@ -82,16 +82,6 @@ export default function DatingView() {
   const [busy, setBusy] = useState(false);
   // Set when Start is tapped before picking who you're looking for or confirming your age, to point at what's missing.
   const [nudge, setNudge] = useState(false);
-  const heroRef = useRef<HTMLDivElement>(null);
-  // The closing section's button: starts right away when everything is picked, otherwise goes back up to pick.
-  const backToStart = () => {
-    if (gender && adult) {
-      void start();
-      return;
-    }
-    setNudge(true);
-    heroRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
 
   const phaseRef = useRef<Phase>("loading");
   const lastId = useRef<string | null>(null);
@@ -254,9 +244,8 @@ export default function DatingView() {
     return (
       <div className="flex w-full flex-col items-center overflow-hidden px-5 pb-16">
         <LaunchBar />
-        <div ref={heroRef} className="relative flex w-full max-w-6xl scroll-mt-24 flex-col items-center pt-8 text-center sm:pt-16 lg:pt-20">
+        <div className="relative flex w-full max-w-6xl flex-col items-center pt-8 text-center sm:pt-16 lg:pt-20">
           <HelloTags />
-          <HeroStickers />
           <HelloRow />
           {online > 0 && <OnlinePill online={online} />}
           <h1 className="mt-5 font-dating-serif text-[56px] font-normal leading-[0.95] tracking-[-0.02em] text-white sm:mt-7 sm:text-[96px] lg:text-[116px]">
@@ -324,11 +313,8 @@ export default function DatingView() {
           </p>
         </div>
 
-        <FlagStrip />
         <ChatPreview />
-        <HowItWorks />
-        <Perks />
-        <ClosingCall onStart={backToStart} />
+        <FlagStrip />
 
         <p className="mt-12 max-w-md text-center text-[12px] leading-relaxed text-zinc-600">
           Your country comes from your internet connection. We save chats, your approximate location and, if you&apos;re signed in, your
