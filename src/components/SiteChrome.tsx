@@ -3,7 +3,11 @@
 import { usePathname } from "next/navigation";
 
 // The notes app and shared note pages are full screen, so the site's header, footer and promos stay out of them.
-export default function SiteChrome({ children }: { children: React.ReactNode }) {
+// With feedInset, feed pages shift the content clear of the feed's fixed left navigation, which sits over the
+// footer's left edge on tablet widths (wider screens center the footer well clear of it).
+export default function SiteChrome({ children, feedInset = false }: { children: React.ReactNode; feedInset?: boolean }) {
   const pathname = usePathname() ?? "";
-  return /^\/(notes|n)(\/|$)/.test(pathname) ? null : <>{children}</>;
+  if (/^\/(notes|n)(\/|$)/.test(pathname)) return null;
+  if (feedInset && /^\/(feed|notifications)(\/|$)/.test(pathname)) return <div className="sm:pl-16 lg:pl-0">{children}</div>;
+  return <>{children}</>;
 }

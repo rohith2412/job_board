@@ -77,7 +77,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}><PageTracker /></Suspense>
           <LocationTracker />
           {children}
-          <SiteChrome>
+          <SiteChrome feedInset>
             <Footer />
           </SiteChrome>
           <CookieConsent />

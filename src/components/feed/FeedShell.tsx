@@ -169,11 +169,15 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
     // the right edge, so collapsing the navigation hands its width to the page instead of leaving a gutter.
     <div className="flex w-full gap-6 px-0 sm:pl-4 sm:pr-6" style={{ fontFamily: FEED_FONT }}>
       {/* Left navigation (tablet and up) */}
-      <div className="hidden shrink-0 sm:block">
+      {/* The navigation is fixed to the window, so it never scrolls away when the site footer comes into view;
+          this slot keeps its width in the row, and fixed with no left offset keeps it in this slot's place. */}
+      <div className={`hidden w-12 shrink-0 transition-[width] duration-200 sm:block ${wide("xl:w-60")}`}>
       <nav
         aria-label="Feed"
-        className={`sticky top-[var(--header-h)] flex h-[calc(100vh-var(--header-h))] w-12 shrink-0 flex-col items-center gap-1 py-3 transition-[width] duration-200 ${wide("xl:w-60 xl:items-stretch")}`}
+        className={`fixed top-[var(--header-h)] z-30 flex h-[calc(100dvh-var(--header-h))] w-12 flex-col items-center gap-1 bg-white py-3 transition-[width] duration-200 dark:bg-[#0f1113] ${wide("xl:w-60 xl:items-stretch")}`}
       >
+        {/* The links scroll on their own when the screen is short, so Post and Collapse stay pinned at the bottom. */}
+        <div className={`flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${wide("xl:items-stretch")}`}>
         {items.map((it) => {
           const active = it.match(pathname, tab);
           return (
@@ -194,8 +198,9 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
             </Link>
           );
         })}
+        </div>
 
-        <div className={`mt-auto flex flex-col items-center gap-2 pb-2 ${wide("xl:items-stretch")}`}>
+        <div className={`flex w-full shrink-0 flex-col items-center gap-2 pt-2 pb-2 ${wide("xl:items-stretch")}`}>
           <Link
             href="/feed"
             onClick={compose}
