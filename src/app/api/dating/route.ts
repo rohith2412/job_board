@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { Types, isValidObjectId } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
+import { getViewer } from "@/lib/social";
 import {
   DATING_TEXT_MAX,
   DatingChat,
@@ -10,13 +11,15 @@ import {
   DatingReport,
   DatingSession,
   type DatingGender,
+  type DatingPerson,
   type IDatingChat,
   type IDatingMessage,
   type IDatingSession,
 } from "@/models/Dating";
 
 // Anonymous 1-on-1 chat for /dating. The page polls GET for its state (which also matches waiting people)
-// and POSTs actions: start (or next), leave, message and report.
+// and POSTs actions: start (or next), leave, message and report. Everything is stored (see models/Dating.ts);
+// the other person is only ever told your country and who you're looking for.
 
 const COOKIE = "rb_dating";
 const ALIVE_MS = 10_000; // only people who polled this recently get matched
@@ -47,6 +50,18 @@ function clientIp(req: NextRequest) {
 const isCountry = (c: unknown): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c);
 let devCountry: Promise<string> | null = null;
 
+// Vercel adds the visitor's approximate region and city from their IP address; they're stored, never shown.
+function ipPlace(req: NextRequest) {
+  const decode = (v: string | null) => {
+    try {
+      return decodeURIComponent(v || "").slice(0, 80);
+    } catch {
+      return "";
+    }
+  };
+  return { region: decode(req.headers.get("x-vercel-ip-country-region")), city: decode(req.headers.get("x-vercel-ip-city")) };
+}
+
 // Vercel adds the visitor's country from their IP address. Local dev has no Vercel in front of it, so there
 // it asks country.is (free, no key) for this machine's country once, so flags show while testing.
 async function ipCountry(req: NextRequest) {
@@ -73,11 +88,23 @@ async function onlineCount() {
   return DatingSession.countDocuments({ lastSeen: { $gte: ago(ONLINE_MS) }, status: { $ne: "idle" } });
 }
 
-// Ends a chat once and deletes its messages: nothing anyone said is kept after a chat ends.
+// Ends a chat once. Its messages are kept.
 async function endChat(chatId: Types.ObjectId, by: string) {
   await DatingChat.updateOne({ _id: chatId, endedAt: null }, { $set: { endedAt: new Date(), endedBy: by } });
-  await DatingMessage.deleteMany({ chatId });
 }
+
+const PERSON_FIELDS = "gender userId userName userEmail country region city ip";
+const person = (s: Session): DatingPerson => ({
+  session: s._id,
+  userId: s.userId ?? null,
+  userName: s.userName ?? "",
+  userEmail: s.userEmail ?? "",
+  gender: s.gender,
+  country: s.country ?? "",
+  region: s.region ?? "",
+  city: s.city ?? "",
+  ip: s.ip ?? "",
+});
 
 // Pairs a waiting person with someone of the opposite sex, preferring their own country. The person
 // moves themself out of "waiting" first, so two people matching at once can never both claim each other.
@@ -95,14 +122,16 @@ async function tryMatch(me: Session) {
   const base = { status: "waiting", gender: me.gender === "male" ? "female" : "male", lastSeen: { $gte: ago(ALIVE_MS) }, _id: { $nin: exclude } };
   const chatId = new Types.ObjectId();
   const claim = async (filter: object) =>
-    (await DatingSession.findOneAndUpdate(filter, { $set: { status: "chatting", chatId, matchingAt: now } }, { sort: { waitingSince: 1 }, projection: { _id: 1 } }).lean()) as { _id: string } | null;
+    (await DatingSession.findOneAndUpdate(filter, { $set: { status: "chatting", chatId, matchingAt: now } }, { sort: { waitingSince: 1 } })
+      .select(PERSON_FIELDS)
+      .lean()) as Session | null;
 
   const partner = (me.country ? await claim({ ...base, country: me.country }) : null) ?? (await claim(base));
   if (!partner) {
     await DatingSession.updateOne({ _id: me._id, status: "matching" }, { $set: { status: "waiting" } });
     return;
   }
-  await DatingChat.create({ _id: chatId, a: me._id, b: partner._id });
+  await DatingChat.create({ _id: chatId, a: me._id, b: partner._id, people: [person(me), person(partner)] });
   await Promise.all([
     DatingSession.updateOne({ _id: me._id }, { $set: { status: "chatting", chatId, lastPartner: partner._id, lastPartnerAt: now } }),
     DatingSession.updateOne({ _id: partner._id }, { $set: { lastPartner: me._id, lastPartnerAt: now } }),
@@ -176,6 +205,7 @@ export async function POST(req: NextRequest) {
     if (!gender) return json({ error: "Choose male or female" }, 400);
     if (body?.adult !== true && !me) return json({ error: "You must be 18 or older" }, 400);
     const ip = clientIp(req);
+    const viewer = await getViewer().catch(() => null);
     const ipHash = ip ? sha(`${process.env.NEXTAUTH_SECRET ?? ""}:${ip}`) : "";
 
     if (ipHash) {
@@ -196,12 +226,20 @@ export async function POST(req: NextRequest) {
     const freshWindow = !me.startsWindow || me.startsWindow < ago(10 * 60 * 1000);
     if (!freshWindow && me.startsCount >= STARTS_PER_WINDOW) return json({ error: "Slow down a little. Try again in a few minutes." }, 429);
     const country = await ipCountry(req);
+    const { region, city } = ipPlace(req);
     await DatingSession.updateOne(
       { _id: me._id },
       {
         $set: {
           gender: gender as DatingGender,
+          // A visitor who signs in (or out) between chats is stored as who they are now.
+          userId: viewer?.id ?? null,
+          userName: viewer?.name ?? "",
+          userEmail: viewer?.email ?? "",
           country,
+          region,
+          city,
+          ip,
           ipHash,
           status: "waiting",
           waitingSince: now,

@@ -23,7 +23,7 @@ export default function PrivacyPage() {
         </Link>
 
         <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-2 dark:text-zinc-100">Privacy Policy</h1>
-        <p className="text-sm text-gray-400 mb-10 dark:text-zinc-500">Last updated: December 5, 2026</p>
+        <p className="text-sm text-gray-400 mb-10 dark:text-zinc-500">Last updated: December 13, 2026</p>
 
         <div className="flex flex-col gap-8 text-sm text-gray-600 leading-relaxed dark:text-zinc-400">
           <section>
@@ -50,6 +50,12 @@ export default function PrivacyPage() {
               <li>
                 <strong>Messages:</strong> the private messages you send and receive, who they are between and when they were sent and read. You can only message
                 people who follow you and who you follow back.
+              </li>
+              <li>
+                <strong>Dating chat:</strong> if you use the 1-on-1 chat at /dating, we store the messages you send and receive, who you were matched
+                with and when, who you said you are looking for, your IP address and your approximate location (country, region and city, worked
+                out from your IP address). If you are signed in, we link this to your account; if not, we store it without an account. The person
+                you chat with only sees your country&apos;s flag, never your name, account or city.
               </li>
               <li>
                 <strong>Post and profile analytics:</strong> when your posts are shown in a feed or opened, or your profile is visited, we count it. To count each person only once a
@@ -93,6 +99,7 @@ export default function PrivacyPage() {
               <li>To show you analytics about your posts and profile</li>
               <li>To check whether you qualify for creator monetization and, once you qualify, to work out and send payouts</li>
               <li>To send emails you asked for, such as job alerts and account messages</li>
+              <li>To match people in the dating chat, and to look into reports and keep the chat safe</li>
               <li>To detect and prevent spam, fraud, bots and fake engagement</li>
               <li>To improve the website, and to show ads through Google AdSense</li>
             </ul>
@@ -133,6 +140,7 @@ export default function PrivacyPage() {
               <li>We keep your account and profile while your account is open.</li>
               <li>When you delete a post, it is removed from the feed straight away.</li>
               <li>The scrambled keys used to count views are deleted after 48 hours.</li>
+              <li>Dating chats, reports and the details stored with them are kept to keep the chat safe, unless you ask us to delete them.</li>
               <li>When you ask us to delete your account, we delete your personal information, except what we must keep by law or to prevent fraud.</li>
             </ul>
           </section>

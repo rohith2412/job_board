@@ -1,7 +1,8 @@
 import mongoose, { Schema, models, type Types } from "mongoose";
 
-// Anonymous 1-on-1 chat on /dating. Nobody signs up: a random token in a cookie is the visitor, and
-// chats, messages and visitors all expire on their own, so nothing about a chat is kept for long.
+// Anonymous 1-on-1 chat on /dating. Nobody has to sign up: a random token in a cookie is the visitor. Everything
+// is kept: each visitor (with their account when signed in, IP address and approximate location), every chat
+// (with a snapshot of both people) and every message. The person you chat with only ever sees your country.
 
 export type DatingGender = "male" | "female";
 export type DatingStatus = "idle" | "waiting" | "matching" | "chatting";
@@ -11,7 +12,14 @@ export const DATING_TEXT_MAX = 500;
 export interface IDatingSession {
   _id: string; // sha256 of the cookie token, so the stored id cannot be used as a cookie
   gender: DatingGender;
+  // Set when the visitor is signed in; signed-out visitors are stored too, just without an account.
+  userId: string | null;
+  userName: string;
+  userEmail: string;
   country: string; // ISO code from Vercel's IP lookup; "" when unknown
+  region: string;
+  city: string;
+  ip: string;
   ipHash: string;
   status: DatingStatus;
   matchingAt?: Date;
@@ -32,7 +40,13 @@ const DatingSessionSchema = new Schema<IDatingSession>(
   {
     _id: { type: String, required: true },
     gender: { type: String, enum: ["male", "female"], required: true },
+    userId: { type: String, default: null },
+    userName: { type: String, default: "" },
+    userEmail: { type: String, default: "" },
     country: { type: String, default: "" },
+    region: { type: String, default: "" },
+    city: { type: String, default: "" },
+    ip: { type: String, default: "" },
     ipHash: { type: String, default: "" },
     status: { type: String, enum: ["idle", "waiting", "matching", "chatting"], default: "idle" },
     matchingAt: { type: Date },
@@ -52,12 +66,28 @@ const DatingSessionSchema = new Schema<IDatingSession>(
 
 DatingSessionSchema.index({ status: 1, gender: 1, country: 1, waitingSince: 1 });
 DatingSessionSchema.index({ ipHash: 1, createdAt: -1 });
-DatingSessionSchema.index({ lastSeen: 1 }, { expireAfterSeconds: 24 * 60 * 60 });
+DatingSessionSchema.index({ lastSeen: -1 });
+DatingSessionSchema.index({ userId: 1 });
+
+// Who each person was when the chat started, so a chat still says who was in it after they come back as
+// someone else (signed in, from another place).
+export interface DatingPerson {
+  session: string;
+  userId: string | null;
+  userName: string;
+  userEmail: string;
+  gender: DatingGender;
+  country: string;
+  region: string;
+  city: string;
+  ip: string;
+}
 
 export interface IDatingChat {
   _id: Types.ObjectId;
   a: string;
   b: string;
+  people: DatingPerson[];
   endedAt: Date | null;
   endedBy: string | null;
   createdAt: Date;
@@ -67,15 +97,31 @@ const DatingChatSchema = new Schema<IDatingChat>(
   {
     a: { type: String, required: true },
     b: { type: String, required: true },
+    people: [
+      {
+        _id: false,
+        session: String,
+        userId: { type: String, default: null },
+        userName: String,
+        userEmail: String,
+        gender: String,
+        country: String,
+        region: String,
+        city: String,
+        ip: String,
+      },
+    ],
     endedAt: { type: Date, default: null },
     endedBy: { type: String, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-DatingChatSchema.index({ createdAt: 1 }, { expireAfterSeconds: 24 * 60 * 60 });
+DatingChatSchema.index({ a: 1, createdAt: -1 });
+DatingChatSchema.index({ b: 1, createdAt: -1 });
+DatingChatSchema.index({ "people.userId": 1 });
 
-// Messages are deleted when the chat ends; the TTL only catches chats that were never ended.
+// Every message is kept, also after the chat ends.
 export interface IDatingMessage {
   _id: Types.ObjectId;
   chatId: Types.ObjectId;
@@ -94,7 +140,7 @@ const DatingMessageSchema = new Schema<IDatingMessage>(
 );
 
 DatingMessageSchema.index({ chatId: 1, _id: 1 });
-DatingMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: 6 * 60 * 60 });
+DatingMessageSchema.index({ from: 1, createdAt: -1 });
 
 // A report keeps the reported person's last messages as evidence, and blocks them after several reports.
 export interface IDatingReport {
@@ -120,7 +166,7 @@ const DatingReportSchema = new Schema<IDatingReport>(
 );
 
 DatingReportSchema.index({ reportedIpHash: 1, createdAt: -1 });
-DatingReportSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+DatingReportSchema.index({ createdAt: -1 });
 
 export const DatingSession = models.DatingSession || mongoose.model<IDatingSession>("DatingSession", DatingSessionSchema);
 export const DatingChat = models.DatingChat || mongoose.model<IDatingChat>("DatingChat", DatingChatSchema);

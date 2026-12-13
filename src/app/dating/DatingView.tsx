@@ -255,8 +255,12 @@ export default function DatingView() {
           </button>
 
           <p className="mt-4 text-xs leading-relaxed text-gray-400 dark:text-zinc-500">
-            The person you match with sees your country&apos;s flag, based on your internet connection. Chats are deleted when they end. Report
-            anyone who makes you uncomfortable.
+            The person you match with sees your country&apos;s flag, based on your internet connection. We save chats, your approximate location
+            and, if you&apos;re signed in, your account, to keep everyone safe. See our{" "}
+            <a href="/privacy" className="underline hover:text-gray-600 dark:hover:text-zinc-300">
+              privacy policy
+            </a>
+            . Report anyone who makes you uncomfortable.
           </p>
         </div>
       </div>
