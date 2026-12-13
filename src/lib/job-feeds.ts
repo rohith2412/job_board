@@ -254,7 +254,7 @@ export async function crawlFeeds(sources: FeedSource[], concurrency = 8): Promis
 }
 
 // Many companies post one opening per city; review them as one role with every location listed.
-function mergeCities(jobs: FeedJob[]) {
+export function mergeCities(jobs: FeedJob[]) {
   const byRole = new Map<string, FeedJob>();
   for (const job of jobs) {
     const id = `${job.company}|${job.title}`.toLowerCase().replace(/\s+/g, " ");

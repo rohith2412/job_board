@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { connectDB } from "@/lib/mongodb";
-import { crawlFeeds, inUsOrCanada, isEarlyCareerTech, smartRecruitersDescription, type FeedJob, type JobSource } from "@/lib/job-feeds";
+import { crawlFeeds, inUsOrCanada, isEarlyCareerTech, mergeCities, smartRecruitersDescription, type FeedJob, type JobSource } from "@/lib/job-feeds";
 import { fetchFantasticJobs } from "@/lib/fantastic-jobs";
 import { FEED_SOURCES } from "@/lib/job-feed-sources";
 import { COMPANY_LOGOS_TAG, ensureCompanyLogo } from "@/lib/company-logos";
@@ -65,15 +65,17 @@ export async function syncFeeds(opts: { fantasticBackfill?: number } = {}) {
   const [crawl, fantastic] = await Promise.all([crawlFeeds(FEED_SOURCES), fetchFantasticJobs({ backfill: opts.fantasticBackfill })]);
   // Fantastic.jobs also reads Greenhouse, Lever and the rest: keep a role only if no company feed found it.
   const fromFeeds = new Set(crawl.matches.flatMap((m) => [m.applyUrl, `${m.company}|${m.title}`.toLowerCase()]));
-  const extra = fantastic.jobs.filter(
+  const extra = mergeCities(fantastic.jobs).filter(
     (j) => isEarlyCareerTech(j.title) && inUsOrCanada(j.location) && !fromFeeds.has(j.applyUrl) && !fromFeeds.has(`${j.company}|${j.title}`.toLowerCase())
   );
-  const queuedElsewhere = new Set(
-    ((await JobCandidate.find({ applyUrl: { $in: extra.map((j) => j.applyUrl) }, ats: { $ne: "fantastic" } }).select("applyUrl").lean()) as unknown as {
-      applyUrl: string;
-    }[]).map((c) => c.applyUrl)
-  );
-  crawl.matches.push(...extra.filter((j) => !queuedElsewhere.has(j.applyUrl)));
+  // Skip roles already queued: from a company feed by link, or from an earlier Fantastic.jobs run by company and title.
+  const queued = (await JobCandidate.find({
+    $or: [{ applyUrl: { $in: extra.map((j) => j.applyUrl) }, ats: { $ne: "fantastic" } }, { ats: "fantastic", company: { $in: extra.map((j) => j.company) } }],
+  })
+    .select("applyUrl company title ats")
+    .lean()) as unknown as { applyUrl: string; company: string; title: string; ats: string }[];
+  const queuedElsewhere = new Set(queued.flatMap((c) => (c.ats === "fantastic" ? [`${c.company}|${c.title}`.toLowerCase()] : [c.applyUrl])));
+  crawl.matches.push(...extra.filter((j) => !queuedElsewhere.has(j.applyUrl) && !queuedElsewhere.has(`${j.company}|${j.title}`.toLowerCase())));
   const urls = crawl.matches.map((m) => m.applyUrl);
   const onReblet = new Set(
     ((await SavedJob.find({ $or: [{ link: { $in: urls } }, { applyUrl: { $in: urls } }] }).select("link applyUrl").lean()) as unknown as {
