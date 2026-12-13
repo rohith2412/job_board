@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Instrument_Serif } from "next/font/google";
 import DatingView from "./DatingView";
 
 export const metadata: Metadata = {
@@ -7,6 +8,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/dating" },
 };
 
+// The dating page's headlines are set in a serif.
+const serif = Instrument_Serif({ variable: "--font-dating-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
+
 export default function DatingPage() {
-  return <DatingView />;
+  return (
+    <div className={serif.variable}>
+      <DatingView />
+    </div>
+  );
 }

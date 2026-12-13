@@ -16,5 +16,10 @@ export function prefersDark(pref: ThemePref) {
   return pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
+// Pages that are always dark, whatever the preference: the dating chat is designed as a dark page.
+export function alwaysDark(pathname: string) {
+  return pathname.split("/")[1] === "dating";
+}
+
 // Runs from the root layout before hydration so dark pages don't flash white.
-export const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`;
+export const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(location.pathname.split("/")[1]==="dating"||t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`;

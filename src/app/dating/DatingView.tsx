@@ -29,6 +29,32 @@ function countryName(code: string) {
   }
 }
 
+// When the keyboard opens, iPhone Safari keeps the page its full height and scrolls it up instead, which
+// pushes the chat's header and messages off the top. During a chat this keeps the chat exactly as tall as the
+// visible area, so there is nothing to scroll and the header stays put above the keyboard, like a chat app.
+function useVisibleHeight(active: boolean) {
+  const [height, setHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return;
+    const update = () => {
+      setHeight(vv.height);
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+    };
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    window.addEventListener("scroll", update);
+    update();
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update);
+      setHeight(null);
+    };
+  }, [active]);
+  return height;
+}
+
 async function api(method: "GET" | "POST", body?: object, after?: string | null): Promise<State | { error: string } | null> {
   const url = method === "GET" && after ? `/api/dating?after=${encodeURIComponent(after)}` : "/api/dating";
   const res = await fetch(url, {
@@ -59,6 +85,8 @@ export default function DatingView() {
   const polling = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const visibleHeight = useVisibleHeight(phase === "chatting" || phase === "ended");
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -206,33 +234,30 @@ export default function DatingView() {
 
   if (phase === "setup") {
     return (
-      <div className="flex min-h-[calc(100dvh-var(--header-h))] w-full items-center justify-center px-5 py-12">
-        <div className="w-full max-w-[440px]">
+      <div className="relative flex min-h-[calc(100dvh-var(--header-h))] w-full flex-col items-center justify-center overflow-hidden px-5 py-8 text-center sm:py-14">
+        <HelloTags />
+        <div className="relative z-10 flex w-full max-w-3xl flex-col items-center">
+          <HelloRow />
           {online > 0 && <OnlinePill online={online} />}
-          <h1 className="mt-6 text-balance text-[44px] font-bold leading-[1.02] tracking-[-0.03em] text-gray-950 sm:text-[52px] dark:text-white">
-            Talk to someone <span className="text-rose-500">new.</span>
+          <h1 className="mt-5 font-dating-serif sm:mt-7 text-[56px] font-normal leading-[0.95] tracking-[-0.02em] text-white sm:text-[96px] lg:text-[116px]">
+            Talk to <br className="sm:hidden" />
+            someone <em className="text-rose-400">new</em>
           </h1>
-          <p className="mt-4 text-[17px] leading-relaxed text-gray-500 dark:text-zinc-400">One-on-one with a stranger. No profile, no account, no swiping.</p>
+          <p className="mt-6 max-w-[34rem] text-balance text-[17px] leading-relaxed text-zinc-400 sm:text-[20px]">
+            A private one-on-one chat with a stranger. No account, no profile. All they see is your country&apos;s flag.
+          </p>
 
-          <p className="mt-10 text-[13px] font-semibold uppercase tracking-[0.08em] text-gray-400 dark:text-zinc-500">Looking for</p>
           {/* Matching pairs opposite sexes, so who you're looking for tells us who you are: Women means male. */}
-          <div className="relative mt-3 grid grid-cols-2 rounded-2xl bg-gray-100 p-1 dark:bg-white/[0.06]">
-            {gender && (
-              <span
-                aria-hidden="true"
-                className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-white shadow-sm shadow-black/5 transition-transform duration-200 ease-out dark:bg-zinc-700 ${
-                  gender === "female" ? "translate-x-full" : ""
-                }`}
-              />
-            )}
+          <div className="mt-10 inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] p-1.5">
+            <span className="pr-2 pl-4 text-[15px] text-zinc-500">Looking for</span>
             {(["male", "female"] as const).map((g) => (
               <button
                 key={g}
                 type="button"
                 onClick={() => setGender(g)}
                 aria-pressed={gender === g}
-                className={`relative z-10 cursor-pointer rounded-xl py-3.5 text-[16px] font-semibold transition-colors ${
-                  gender === g ? "text-gray-950 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                className={`h-11 cursor-pointer rounded-full px-5 text-[16px] font-semibold transition-colors ${
+                  gender === g ? "bg-white text-gray-950" : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 {g === "male" ? "Women" : "Men"}
@@ -240,55 +265,42 @@ export default function DatingView() {
             ))}
           </div>
 
-          <label className="mt-5 flex cursor-pointer select-none items-center gap-3">
+          <label className="mt-5 flex cursor-pointer select-none items-center gap-2.5">
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="peer sr-only" />
             <span
               aria-hidden="true"
-              className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-gray-300 transition-colors peer-checked:border-rose-500 peer-checked:bg-rose-500 peer-focus-visible:ring-2 peer-focus-visible:ring-rose-500/40 dark:border-zinc-600"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-zinc-600 transition-colors peer-checked:border-white peer-checked:bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-white/40"
             >
               {adult && (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 12.5l4.5 4.5L19 7.5" />
                 </svg>
               )}
             </span>
-            <span className="text-[15px] text-gray-700 dark:text-zinc-300">I&apos;m 18 or older and I&apos;ll be respectful</span>
+            <span className="text-[15px] text-zinc-400">I&apos;m 18 or older and I&apos;ll be respectful</span>
           </label>
 
-          {error && <p className="mt-4 text-sm font-medium text-red-600 dark:text-red-400">{error}</p>}
+          {error && <p className="mt-4 text-sm font-medium text-red-400">{error}</p>}
 
           <button
             type="button"
             onClick={start}
             disabled={!gender || !adult || busy}
-            className="mt-8 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-rose-500 text-[17px] font-semibold text-white transition-[background-color,transform] hover:bg-rose-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:bg-white/[0.06] dark:disabled:text-zinc-600"
+            className="mt-8 flex h-14 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-white px-8 text-[17px] font-semibold text-gray-950 transition-[background-color,transform] hover:bg-zinc-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-zinc-500"
           >
             Start dating
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </button>
+          <p className="mt-4 text-[14px] text-zinc-500">{!gender ? "Pick who you're looking for to start" : !adult ? "Confirm you're 18 or older to start" : "Free · No sign up · Report anyone, anytime"}</p>
 
-          <div className="mt-10 grid grid-cols-3 divide-x divide-gray-100 border-y border-gray-100 py-4 text-center dark:divide-zinc-800 dark:border-zinc-800">
-            {[
-              ["No account", "Just tap start"],
-              ["Flag only", "All they see"],
-              ["Report", "Anytime, one tap"],
-            ].map(([title, note]) => (
-              <div key={title} className="px-2">
-                <p className="text-[14px] font-semibold text-gray-900 dark:text-white">{title}</p>
-                <p className="mt-0.5 text-[12px] text-gray-500 dark:text-zinc-500">{note}</p>
-              </div>
-            ))}
-          </div>
-
-          <p className="mt-6 text-[12px] leading-relaxed text-gray-400 dark:text-zinc-500">
-            The person you match with sees your country&apos;s flag, based on your internet connection. We save chats, your approximate location
-            and, if you&apos;re signed in, your account, to keep everyone safe. See our{" "}
-            <a href="/privacy" className="underline underline-offset-2 hover:text-gray-600 dark:hover:text-zinc-300">
-              privacy policy
+          <p className="mt-14 max-w-md text-[12px] leading-relaxed text-zinc-600">
+            Your country comes from your internet connection. We save chats, your approximate location and, if you&apos;re signed in, your
+            account, to keep everyone safe.{" "}
+            <a href="/privacy" className="underline underline-offset-2 hover:text-zinc-400">
+              Privacy policy
             </a>
-            .
           </p>
         </div>
       </div>
@@ -313,7 +325,9 @@ export default function DatingView() {
             </svg>
           </span>
         </div>
-        <h1 className="mt-8 text-[28px] font-bold tracking-[-0.02em] text-gray-950 dark:text-white">Finding someone…</h1>
+        <h1 className="mt-8 font-dating-serif text-[44px] font-normal leading-none tracking-[-0.01em] text-gray-950 dark:text-white">
+          Finding someone<em className="text-rose-400">…</em>
+        </h1>
         <p className="mt-2 text-[16px] text-gray-500 dark:text-zinc-400">
           Looking for {want}
           {online > 1 ? ` · ${online} online` : ""}
@@ -333,7 +347,10 @@ export default function DatingView() {
   // Chatting, or a chat that just ended (its messages stay on screen until you move on).
   const ended = phase === "ended";
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--header-h))] w-full max-w-2xl flex-col">
+    <div
+      className="mx-auto flex h-[calc(100dvh-var(--header-h))] w-full max-w-2xl flex-col"
+      style={visibleHeight ? { height: `calc(${visibleHeight}px - var(--header-h))` } : undefined}
+    >
       <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3 dark:border-zinc-800">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[24px] leading-none dark:bg-white/[0.08]" aria-hidden="true">
           {flag(partner?.country ?? "")}
@@ -478,6 +495,65 @@ export default function DatingView() {
           </form>
         )}
       </div>
+    </div>
+  );
+}
+
+// Hellos in other languages float around the start screen like people's cursors, each with its flag: the
+// flag is what you see of whoever you meet. They're decoration, not people who are online.
+const HELLOS = [
+  { flag: "🇧🇷", text: "Oi!", color: "#7c3aed", pos: "left-[13%] top-[13%]", dx: "6px", dy: "-10px", delay: "0s" },
+  { flag: "🇨🇦", text: "Hey there", color: "#059669", pos: "right-[12%] top-[16%]", dx: "-8px", dy: "8px", delay: "-2s" },
+  { flag: "🇮🇳", text: "Namaste", color: "#ea580c", pos: "bottom-[24%] left-[10%]", dx: "8px", dy: "6px", delay: "-4s" },
+  { flag: "🇫🇷", text: "Salut", color: "#2563eb", pos: "bottom-[28%] right-[11%]", dx: "-6px", dy: "-8px", delay: "-1s" },
+];
+
+function HelloTags() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+      {HELLOS.map((h, i) => (
+        <div
+          key={h.flag}
+          className={`animate-drift absolute flex flex-col ${i % 2 ? "items-end" : "items-start"} ${h.pos} max-sm:hidden`}
+          style={{ ["--dx" as string]: h.dx, ["--dy" as string]: h.dy, animationDelay: h.delay }}
+        >
+          <HelloTag flag={h.flag} text={h.text} color={h.color} flip={i % 2 === 1} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function HelloTag({ flag, text, color, flip }: { flag: string; text: string; color: string; flip?: boolean }) {
+  return (
+    <>
+      <svg width="20" height="20" viewBox="0 0 24 24" className={flip ? "-scale-x-100" : ""}>
+        <path d="M4 3l16 7-7 2.5L10.5 20z" fill={color} stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+      <span
+        className={`mt-0.5 ${flip ? "mr-4" : "ml-4"} inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-semibold whitespace-nowrap text-white sm:text-[14px]`}
+        style={{ backgroundColor: color }}
+      >
+        <span className="text-[15px] leading-none">{flag}</span>
+        {text}
+      </span>
+    </>
+  );
+}
+
+// Phones have no room around the headline, so two of the tags sit in a row above it instead.
+function HelloRow() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none mb-2 flex w-full select-none items-start justify-between sm:hidden">
+      {HELLOS.slice(0, 2).map((h, i) => (
+        <div
+          key={h.flag}
+          className={`animate-drift flex flex-col ${i % 2 ? "mt-6 items-end" : "items-start"}`}
+          style={{ ["--dx" as string]: h.dx, ["--dy" as string]: h.dy, animationDelay: h.delay }}
+        >
+          <HelloTag flag={h.flag} text={h.text} color={h.color} flip={i % 2 === 1} />
+        </div>
+      ))}
     </div>
   );
 }
