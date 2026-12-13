@@ -34,7 +34,8 @@ const READABLE = /^(text\/html|application\/xhtml\+xml|application\/(ld\+)?json|
 // Bot checks from common protection services. These pages aren't career pages, and getting past them isn't ours to do.
 const CHALLENGE = [
   /<title>\s*(just a moment|attention required!? \| cloudflare|access denied|security check)/i,
-  /cf-chl-|\/cdn-cgi\/challenge-platform\//i,
+  // Cloudflare's challenge page. (Its background script at /cdn-cgi/challenge-platform/scripts/ runs on ordinary pages too.)
+  /_cf_chl_opt|cf-chl-|\/cdn-cgi\/challenge-platform\/h\//i,
   /_Incapsula_Resource|incapsula incident id/i,
   /px-captcha|perimeterx/i,
   /geo\.captcha-delivery\.com|datadome/i,

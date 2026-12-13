@@ -100,6 +100,12 @@ describe("helpers", () => {
     expect(parseRetryAfter("999999", now)).toBe(86_400_000);
   });
 
+  it("doesn't mistake Cloudflare's background script on a normal page for a bot check", () => {
+    const page = `<title>Hugging Face - Current Openings</title><script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a698d9ce8f1b051b'</script>`;
+    expect(looksLikeBotChallenge(page)).toBe(false);
+    expect(looksLikeBotChallenge(`<script>window._cf_chl_opt={cvId:'3'}</script>`)).toBe(true);
+  });
+
   it("doesn't mistake an application form's reCAPTCHA for a bot check", () => {
     expect(looksLikeBotChallenge('<form><script src="https://www.google.com/recaptcha/api.js"></script><h1>Apply</h1></form>')).toBe(false);
   });
