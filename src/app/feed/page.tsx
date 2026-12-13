@@ -9,6 +9,7 @@ import { topicOf } from "@/lib/topics";
 import Composer from "@/components/feed/Composer";
 import FeedList from "@/components/feed/FeedList";
 import PhotoNudge from "@/components/feed/PhotoNudge";
+import { useHideOnScroll } from "@/components/feed/useHideOnScroll";
 
 const TABS = [
   { key: "hot", label: "For you" },
@@ -43,11 +44,16 @@ export default function FeedPage() {
   }
   const showSearch = !saved && (searchOpen || Boolean(q));
 
+  // The title and tabs slide away while scrolling down, unless the search box is open.
+  const hideHeader = useHideOnScroll(!showSearch);
+
   const title = saved ? "Saved" : q ? `Results for “${q}”` : topic ? topic.label : "Home";
 
   return (
     <main className="min-h-screen w-full">
-      <div className="sticky top-[var(--header-h)] z-30 border-b border-gray-100 bg-white/85 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/85">
+      <div
+        className={`sticky top-[var(--header-h)] z-30 border-b border-gray-100 bg-white/85 backdrop-blur-md transition-[translate,opacity] duration-200 dark:border-zinc-800 dark:bg-[#0f1113]/85 ${hideHeader ? "pointer-events-none -translate-y-full opacity-0" : ""}`}
+      >
         <div className="flex items-center gap-3 px-4 pt-3">
           {(saved || q || topic) && (
             <Link href="/feed" aria-label="Back to home" className="-ml-2 rounded-full p-1.5 hover:bg-gray-100 dark:hover:bg-white/10">
