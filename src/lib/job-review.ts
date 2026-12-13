@@ -5,7 +5,6 @@ import { crawlFeeds, inUsOrCanada, isEarlyCareerTech, mergeCities, smartRecruite
 import { fetchFantasticJobs } from "@/lib/fantastic-jobs";
 import { FEED_SOURCES } from "@/lib/job-feed-sources";
 import { COMPANY_LOGOS_TAG, ensureCompanyLogo } from "@/lib/company-logos";
-import { shareJobInFeed } from "@/lib/social";
 import { JobCandidate, type IJobCandidate } from "@/models/JobCandidate";
 import { SavedJob } from "@/models/SavedJob";
 
@@ -252,7 +251,7 @@ export async function approveCandidates(ids: string[]) {
       await JobCandidate.updateOne({ _id: c._id }, { $set: { status: "approved", jobSlug: slug } });
       const domain = c.ats === "fantastic" ? c.token : FEED_SOURCES.find((s) => s.token === c.token && s.ats === c.ats)?.domain;
       if (domain) await ensureCompanyLogo(c.company, domain).catch(() => "");
-      await shareJobInFeed({ slug, title: c.title, company: c.company }).catch((err) => console.error("Feed share failed:", err));
+      // Imported roles stay on the jobs board; they aren't posted to the feed.
       revalidatePath(`/jobs/${slug}`);
       approved.push({ id, slug });
     } catch (err) {
