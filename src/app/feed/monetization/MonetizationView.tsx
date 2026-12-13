@@ -11,7 +11,6 @@ const whole = new Intl.NumberFormat("en", { useGrouping: false });
 
 const GOALS: { key: MonetizationRequirement; label: string; unit: string; icon: string }[] = [
   { key: "impressions", label: "Times people saw your posts", unit: "", icon: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z" },
-  { key: "streak", label: "Days in a row you posted", unit: " days", icon: "M13 2L3 14h9l-1 8 10-12h-9l1-8z" },
 ];
 
 const LOCK = "M7 11V7a5 5 0 0110 0v4M5 11h14v10H5z";
@@ -95,7 +94,7 @@ export default function MonetizationView() {
           </section>
 
           {/* Goals */}
-          <section aria-label="Goals" className="grid gap-3 sm:grid-cols-2">
+          <section aria-label="Goals" className="grid gap-3">
             {GOALS.map((g) => {
               const goal = data.requirements[g.key];
               const done = goal.value >= goal.target;
@@ -178,33 +177,53 @@ function PostingCalendar({ calendar, today, current, best }: { calendar: Record<
   const columns = Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
   const total = Object.values(calendar).reduce((a, b) => a + b, 0);
   const postedToday = Boolean(calendar[today]);
+  const target = MONETIZATION.requirements.streak;
+  const done = best >= target;
+  const share = Math.min(best / target, 1);
 
   return (
-    <section className={`${card} p-5`} aria-label="Posting activity">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div>
-          <p className="font-bold">Posting activity</p>
-          <p className="text-sm text-gray-500 dark:text-zinc-400">
-            {whole.format(total)} {total === 1 ? "post" : "posts"} in the last 6 months
-          </p>
-        </div>
-        <dl className="flex gap-6 text-right">
-          <div>
-            <dt className="text-xs text-gray-500 dark:text-zinc-400">Current streak</dt>
-            <dd className="text-xl font-extrabold tabular-nums">
-              {current} <span className="text-sm font-semibold text-gray-500 dark:text-zinc-400">{current === 1 ? "day" : "days"}</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-gray-500 dark:text-zinc-400">Best, last 3 months</dt>
-            <dd className="text-xl font-extrabold tabular-nums">
-              {best} <span className="text-sm font-semibold text-gray-500 dark:text-zinc-400">/ {MONETIZATION.requirements.streak}</span>
-            </dd>
-          </div>
-        </dl>
+    <section className={`${card} p-5`} aria-label="Posting streak">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-zinc-300">
+          <Icon d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" size={16} className="text-gray-400 dark:text-zinc-500" />
+          Days in a row you posted
+        </span>
+        {done && (
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1d9bf0] text-white" aria-label="Done">
+            <Icon d={CHECK} size={12} />
+          </span>
+        )}
       </div>
 
-      <div className="mt-5 flex gap-2">
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <p className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums">{best}</p>
+          <p className="mt-1.5 text-sm text-gray-500 tabular-nums dark:text-zinc-400">of {target} days, your best run in the last 3 months</p>
+        </div>
+        <p className="text-sm text-gray-500 dark:text-zinc-400">
+          Right now: <span className="font-semibold text-gray-900 tabular-nums dark:text-white">{current} {current === 1 ? "day" : "days"}</span>
+        </p>
+      </div>
+
+      <div
+        role="progressbar"
+        aria-label="Days in a row you posted"
+        aria-valuemin={0}
+        aria-valuemax={target}
+        aria-valuenow={Math.min(best, target)}
+        className="mt-5 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10"
+      >
+        <div className="h-full rounded-full bg-[#1d9bf0] transition-[width] duration-700" style={{ width: `${Math.max(share * 100, best ? 1 : 0)}%` }} />
+      </div>
+      <div className="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-zinc-400">
+        <span>{done ? 100 : Math.floor(share * 100)}%</span>
+        <span>{done ? "Done" : `${target - best} days to go`}</span>
+      </div>
+
+      <p className="mt-6 text-sm text-gray-500 dark:text-zinc-400">
+        {whole.format(total)} {total === 1 ? "post" : "posts"} in the last 6 months
+      </p>
+      <div className="mt-3 flex gap-2">
         {/* Weekday labels, on alternate rows like GitHub */}
         <div className="flex shrink-0 flex-col text-[10px] leading-none text-gray-400 dark:text-zinc-500">
           <span className="mb-1.5 h-2.5" />
