@@ -4,6 +4,7 @@
 // twice within a day.
 import mongoose from "mongoose";
 import type { FeedJob } from "@/lib/job-feeds";
+import { FEED_SOURCES } from "@/lib/job-feed-sources";
 
 const API = "https://data.fantastic.jobs/v1/active-ats";
 const LAST_RUN_ID = "fantastic-jobs-last-run";
@@ -56,22 +57,32 @@ function settings() {
   return mongoose.connection.collection<{ _id: string; at: Date }>("settings");
 }
 
-// New early-career software roles in the US and Canada posted in the last 24 hours. Needs FANTASTIC_JOBS_API_KEY;
-// FANTASTIC_JOBS_PER_RUN caps the jobs (credits) one run can use, 30 by default.
-export async function fetchFantasticJobs(): Promise<FantasticRun> {
+// Titles must name an early-career level and a software role, matching isEarlyCareerTech so credits aren't spent on
+// roles we'd drop (Postgres-style search: & and, | or, ! not, <-> next to, :* prefix; no spaces allowed).
+const LEVEL =
+  "(intern:*|coop|co<->op|new<->grad:*|university<->grad:*|early<->career|entry<->level|junior|jr|campus|student|apprentice:*)";
+const TECH =
+  "(software|developer|swe|sde|programmer|programming|data<->engineer:*|data<->scien:*|analytics<->engineer|machine<->learning|ml|ai|artificial<->intelligence|deep<->learning|backend|back<->end|frontend|front<->end|fullstack|full<->stack|devops|sre|site<->reliability|platform|infrastructure|security|firmware|embedded|mobile|ios|android|cloud|quant:*)";
+const NOT =
+  "!senior&!sr&!staff&!principal&!manager&!director&!lead&!sales&!marketing&!recruit:*&!accounting&!finance&!legal&!support";
+
+// New early-career software roles in the US and Canada. Needs FANTASTIC_JOBS_API_KEY. The daily run asks for the
+// last 24 hours, at most FANTASTIC_JOBS_PER_RUN (25) jobs; a backfill asks for the last 7 days, at most `limit`.
+export async function fetchFantasticJobs(opts: { backfill?: number } = {}): Promise<FantasticRun> {
   const key = process.env.FANTASTIC_JOBS_API_KEY?.trim();
   if (!key) return { ran: false, reason: "No FANTASTIC_JOBS_API_KEY", jobs: [] };
   const last = await settings().findOne({ _id: LAST_RUN_ID });
-  if (last && Date.now() - last.at.getTime() < MIN_GAP_MS) return { ran: false, reason: "Already ran in the last 20 hours", jobs: [] };
+  if (!opts.backfill && last && Date.now() - last.at.getTime() < MIN_GAP_MS) return { ran: false, reason: "Already ran in the last 20 hours", jobs: [] };
 
-  const perRun = Math.max(1, Math.min(200, Number(process.env.FANTASTIC_JOBS_PER_RUN) || 30));
+  const perRun = opts.backfill ? Math.min(500, Math.max(1, opts.backfill)) : Math.max(1, Math.min(200, Number(process.env.FANTASTIC_JOBS_PER_RUN) || 25));
   const params = new URLSearchParams({
-    time_frame: "24h",
+    time_frame: opts.backfill ? "7d" : "24h",
     limit: String(perRun),
     location: '"United States" OR Canada',
-    title: 'intern OR internship OR "co-op" OR "new grad" OR graduate OR junior OR "entry level" OR "early career" -senior -staff -principal -lead -manager -director',
-    ai_taxonomies_a: "Software,Technology,Data & Analytics",
+    title_advanced: `${LEVEL}&${TECH}&${NOT}`,
     organization_agency: "exclude",
+    // Companies whose own job board we already read every day.
+    exclude_domain: FEED_SOURCES.map((s) => s.domain).join(","),
     description_format: "text",
   });
   // Mark the run before calling, so a failure or a double click can't spend credits twice.

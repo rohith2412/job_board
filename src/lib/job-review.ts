@@ -59,9 +59,10 @@ export async function autoAddRecent() {
 // Reads every company feed, plus Fantastic.jobs once a day, and queues new matching roles for review. Roles already
 // on Reblet or already queued from another source are skipped, and roles published within the last week are added
 // automatically when auto-add is on.
-export async function syncFeeds() {
+// fantasticBackfill: also pull up to that many Fantastic.jobs roles from the last 7 days (one-off, uses credits).
+export async function syncFeeds(opts: { fantasticBackfill?: number } = {}) {
   await connectDB();
-  const [crawl, fantastic] = await Promise.all([crawlFeeds(FEED_SOURCES), fetchFantasticJobs()]);
+  const [crawl, fantastic] = await Promise.all([crawlFeeds(FEED_SOURCES), fetchFantasticJobs({ backfill: opts.fantasticBackfill })]);
   // Fantastic.jobs also reads Greenhouse, Lever and the rest: keep a role only if no company feed found it.
   const fromFeeds = new Set(crawl.matches.flatMap((m) => [m.applyUrl, `${m.company}|${m.title}`.toLowerCase()]));
   const extra = fantastic.jobs.filter(
