@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import JobReview from "@/components/admin/JobReview";
+import CareerPages from "@/components/admin/CareerPages";
 import AiContentToggle from "@/components/admin/AiContentToggle";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
@@ -79,11 +80,12 @@ const COUNTRY_NAMES: Record<string, string> = {
   NL: "Netherlands",
 };
 
-type Tab = "analytics" | "review" | "users" | "bots" | "jobs" | "ratings" | "post" | "email";
+type Tab = "analytics" | "review" | "careers" | "users" | "bots" | "jobs" | "ratings" | "post" | "email";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "analytics", label: "Analytics", icon: "chart" },
   { key: "review", label: "Review", icon: "inbox" },
+  { key: "careers", label: "Career pages", icon: "globe" },
   { key: "users", label: "Users", icon: "users" },
   { key: "bots", label: "Bots", icon: "bot" },
   { key: "jobs", label: "Jobs", icon: "briefcase" },
@@ -118,6 +120,8 @@ function TabIcon({ icon }: { icon: string }) {
       return <svg {...props}><path d="M23 4v6h-6" /><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" /></svg>;
     case "more":
       return <svg {...props}><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>;
+    case "globe":
+      return <svg {...props}><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" /></svg>;
     case "mail":
       return <svg {...props}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 01-2.06 0L2 7" /></svg>;
     default:
@@ -519,6 +523,7 @@ export default function AdminPage() {
         )}
 
         {tab === "review" && <JobReview />}
+        {tab === "careers" && <CareerPages />}
 
         {tab === "bots" && (
           <div className="px-4 sm:px-6 py-4">

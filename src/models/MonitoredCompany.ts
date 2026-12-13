@@ -1,0 +1,87 @@
+import mongoose, { Schema, models } from "mongoose";
+
+// The job-board systems a career page can run on (their public job feeds are read directly), plus pages read from
+// structured data or their own HTML. "unknown" until detected; "unsupported" when no reliable way to read it exists.
+export const CAREER_PAGE_TYPES = [
+  "unknown",
+  "greenhouse",
+  "lever",
+  "ashby",
+  "smartrecruiters",
+  "workday",
+  "workable",
+  "recruitee",
+  "teamtailor",
+  "personio",
+  "bamboohr",
+  "jobvite",
+  "jsonld",
+  "html",
+  "unsupported",
+] as const;
+export type CareerPageType = (typeof CAREER_PAGE_TYPES)[number];
+
+export const SCRAPING_METHODS = ["auto", "ats_api", "jsonld", "html", "browser"] as const;
+export type ScrapingMethod = (typeof SCRAPING_METHODS)[number];
+
+export const COMPANY_STATUSES = ["active", "paused", "failed"] as const;
+export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
+
+export const PRIORITIES = ["high", "medium", "standard"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+// A company whose official career page is checked for new roles. The registry is the only place career page
+// addresses live; the checker reads them from here.
+export interface IMonitoredCompany {
+  name: string;
+  website: string;
+  // The site's host without "www.", used to spot the same company added twice.
+  domain: string;
+  careerPageUrl: string;
+  careerPageType: CareerPageType;
+  // The company's id on its job-board system (e.g. "stripe" for boards.greenhouse.io/stripe), once known.
+  atsToken: string;
+  scrapingMethod: ScrapingMethod;
+  priority: Priority;
+  // How often it's checked: 6 hours for high priority, 12 for medium, 24 for standard.
+  frequencyHours: number;
+  lastCheckedAt?: Date;
+  nextCheckAt: Date;
+  lastSuccessfulCheckAt?: Date;
+  status: CompanyStatus;
+  consecutiveFailures: number;
+  source: "manual" | "csv";
+  notes: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
+  {
+    name: { type: String, required: true, trim: true },
+    website: { type: String, default: "" },
+    domain: { type: String, default: "" },
+    careerPageUrl: { type: String, required: true, unique: true },
+    careerPageType: { type: String, enum: CAREER_PAGE_TYPES, default: "unknown" },
+    atsToken: { type: String, default: "" },
+    scrapingMethod: { type: String, enum: SCRAPING_METHODS, default: "auto" },
+    priority: { type: String, enum: PRIORITIES, default: "standard" },
+    frequencyHours: { type: Number, default: 24 },
+    lastCheckedAt: { type: Date },
+    nextCheckAt: { type: Date, default: Date.now },
+    lastSuccessfulCheckAt: { type: Date },
+    status: { type: String, enum: COMPANY_STATUSES, default: "active" },
+    consecutiveFailures: { type: Number, default: 0 },
+    source: { type: String, enum: ["manual", "csv"], default: "manual" },
+    notes: { type: String, default: "" },
+  },
+  { timestamps: true, collection: "monitored_companies" }
+);
+
+// The checker picks up active companies that are due; the admin list searches by name and filters by status.
+MonitoredCompanySchema.index({ status: 1, nextCheckAt: 1 });
+MonitoredCompanySchema.index({ domain: 1 });
+MonitoredCompanySchema.index({ name: 1 });
+
+export const MonitoredCompany =
+  models.MonitoredCompany || mongoose.model<IMonitoredCompany>("MonitoredCompany", MonitoredCompanySchema);

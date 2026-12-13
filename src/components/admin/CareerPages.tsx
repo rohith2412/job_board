@@ -1,0 +1,403 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Company = {
+  id: string;
+  name: string;
+  website: string;
+  careerPageUrl: string;
+  careerPageType: string;
+  atsToken: string;
+  priority: "high" | "medium" | "standard";
+  frequencyHours: number;
+  status: "active" | "paused" | "failed";
+  consecutiveFailures: number;
+  lastCheckedAt: string | null;
+  lastSuccessfulCheckAt: string | null;
+  source: string;
+};
+
+type ListData = {
+  companies: Company[];
+  matching: number;
+  page: number;
+  pageSize: number;
+  counts: { total: number; active: number; paused: number; failed: number };
+  types: { type: string; count: number }[];
+};
+
+type ImportResult = {
+  total: number;
+  added: number;
+  accepted: { row: number; name: string; careerPageUrl: string; careerPageType: string; priority: string }[];
+  skipped: { row: number; name: string; reason: string }[];
+  dryRun: boolean;
+  error?: string;
+};
+
+type Draft = { name: string; careerPageUrl: string; website: string; priority: Company["priority"] };
+const EMPTY: Draft = { name: "", careerPageUrl: "", website: "", priority: "standard" };
+
+const TYPE_LABEL: Record<string, string> = {
+  unknown: "Not detected yet",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  smartrecruiters: "SmartRecruiters",
+  workday: "Workday",
+  workable: "Workable",
+  recruitee: "Recruitee",
+  teamtailor: "Teamtailor",
+  personio: "Personio",
+  bamboohr: "BambooHR",
+  jobvite: "Jobvite",
+  jsonld: "Structured data",
+  html: "Page HTML",
+  unsupported: "Unsupported",
+};
+
+const PRIORITY_LABEL: Record<Company["priority"], string> = { high: "Every 6 hours", medium: "Every 12 hours", standard: "Daily" };
+
+const input =
+  "w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 px-3 py-2 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-gray-400 dark:focus:border-zinc-600";
+const button =
+  "rounded-lg border border-gray-200 dark:border-zinc-800 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 disabled:cursor-default";
+const primary = "rounded-lg bg-gray-900 dark:bg-white px-3 py-2 text-xs font-semibold text-white dark:text-black hover:bg-black dark:hover:bg-zinc-200 cursor-pointer disabled:opacity-50 disabled:cursor-default";
+const card = "rounded-2xl border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4";
+
+function when(iso: string | null) {
+  if (!iso) return "Not checked yet";
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (mins < 60) return `Checked ${Math.max(mins, 0)} min ago`;
+  if (mins < 48 * 60) return `Checked ${Math.floor(mins / 60)} h ago`;
+  return `Checked ${Math.floor(mins / 1440)} days ago`;
+}
+
+function CompanyFields({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <input className={input} placeholder="Company name" value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} aria-label="Company name" />
+      <input className={input} placeholder="Career page, e.g. https://stripe.com/jobs" value={draft.careerPageUrl} onChange={(e) => onChange({ ...draft, careerPageUrl: e.target.value })} aria-label="Career page address" />
+      <input className={input} placeholder="Website (optional)" value={draft.website} onChange={(e) => onChange({ ...draft, website: e.target.value })} aria-label="Company website" />
+      <select className={input} value={draft.priority} onChange={(e) => onChange({ ...draft, priority: e.target.value as Draft["priority"] })} aria-label="How often to check">
+        <option value="standard">Check daily</option>
+        <option value="medium">Check every 12 hours</option>
+        <option value="high">Check every 6 hours</option>
+      </select>
+    </div>
+  );
+}
+
+// The registry of companies whose official career pages are checked for new roles.
+export default function CareerPages() {
+  const [data, setData] = useState<ListData | null>(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(0);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<Draft>(EMPTY);
+  const [csv, setCsv] = useState<{ name: string; text: string } | null>(null);
+  const [preview, setPreview] = useState<ImportResult | null>(null);
+
+  const load = useCallback(async () => {
+    const qs = new URLSearchParams({ q: query, status, page: String(page) });
+    const res = await fetch(`/api/admin/career-pages?${qs}`, { cache: "no-store" });
+    if (res.ok) setData(await res.json());
+    else setMessage("Couldn't load companies. Try refreshing.");
+  }, [query, status, page]);
+
+  useEffect(() => {
+    const t = setTimeout(load, query ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [load, query]);
+
+  async function send(url: string, method: string, body?: unknown) {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    return { ok: res.ok, json };
+  }
+
+  async function add() {
+    setBusy("add");
+    const { ok, json } = await send("/api/admin/career-pages", "POST", draft);
+    setBusy("");
+    if (!ok) return setMessage(json.error ?? "Couldn't add that company.");
+    setMessage(`Added ${json.company.name}.`);
+    setDraft(EMPTY);
+    setAdding(false);
+    load();
+  }
+
+  async function save(id: string) {
+    setBusy(`edit:${id}`);
+    const { ok, json } = await send(`/api/admin/career-pages/${id}`, "PATCH", editDraft);
+    setBusy("");
+    if (!ok) return setMessage(json.error ?? "Couldn't save that.");
+    setEditing(null);
+    setMessage(`Saved ${json.company.name}.`);
+    load();
+  }
+
+  async function setCompanyStatus(c: Company, next: "active" | "paused") {
+    setBusy(`status:${c.id}`);
+    const { ok, json } = await send(`/api/admin/career-pages/${c.id}`, "PATCH", { status: next });
+    setBusy("");
+    if (!ok) return setMessage(json.error ?? "Couldn't change that.");
+    setMessage(next === "paused" ? `Paused ${c.name}.` : `${c.name} will be checked at the next run.`);
+    load();
+  }
+
+  async function remove(c: Company) {
+    if (!window.confirm(`Stop monitoring ${c.name} and remove it from the list?`)) return;
+    setBusy(`remove:${c.id}`);
+    const { ok, json } = await send(`/api/admin/career-pages/${c.id}`, "DELETE");
+    setBusy("");
+    if (!ok) return setMessage(json.error ?? "Couldn't remove that.");
+    setMessage(`Removed ${c.name}.`);
+    load();
+  }
+
+  async function runImport(dryRun: boolean) {
+    if (!csv) return;
+    setBusy(dryRun ? "preview" : "import");
+    const { json } = await send("/api/admin/career-pages/import", "POST", { csv: csv.text, dryRun });
+    setBusy("");
+    if (json.error) {
+      setPreview(null);
+      return setMessage(json.error);
+    }
+    if (dryRun) return setPreview(json);
+    setPreview(null);
+    setCsv(null);
+    setMessage(`Imported ${json.added} ${json.added === 1 ? "company" : "companies"}${json.skipped.length ? `; skipped ${json.skipped.length}` : ""}.`);
+    setPage(0);
+    load();
+  }
+
+  async function pickFile(file: File | undefined) {
+    setPreview(null);
+    if (!file) return setCsv(null);
+    if (file.size > 2_000_000) return setMessage("That file is larger than 2 MB.");
+    setCsv({ name: file.name, text: await file.text() });
+  }
+
+  const counts = data?.counts;
+  const pages = data ? Math.max(1, Math.ceil(data.matching / data.pageSize)) : 1;
+
+  return (
+    <div className="flex flex-col gap-3 px-4 py-4 pb-24 sm:px-6">
+      <div className={card}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">Career pages</h2>
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+              Companies whose official career pages are checked for new roles. Checking starts in a later phase; for now this is the list.
+            </p>
+          </div>
+          <button className={button} onClick={() => setAdding((v) => !v)}>
+            {adding ? "Cancel" : "Add company"}
+          </button>
+        </div>
+        <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+          {(
+            [
+              ["total", "monitored", "bg-gray-50 dark:bg-white/[0.03] text-gray-900 dark:text-zinc-100"],
+              ["active", "active", "bg-green-50 dark:bg-green-500/10 text-green-800 dark:text-green-300"],
+              ["paused", "paused", "bg-gray-50 dark:bg-white/[0.03] text-gray-900 dark:text-zinc-100"],
+              ["failed", "failing", "bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300"],
+            ] as const
+          ).map(([key, label, tone]) => (
+            <div key={key} className={`rounded-xl py-2 ${tone}`}>
+              <p className="text-lg font-bold tabular-nums">{counts ? counts[key].toLocaleString("en-US") : "–"}</p>
+              <p className="text-[11px] opacity-75">{label}</p>
+            </div>
+          ))}
+        </div>
+        {data && data.types.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {data.types.map((t) => (
+              <span key={t.type} className="rounded-full bg-gray-100 dark:bg-white/10 px-2.5 py-1 text-[11px] font-medium text-gray-600 dark:text-zinc-300">
+                {TYPE_LABEL[t.type] ?? t.type} · {t.count}
+              </span>
+            ))}
+          </div>
+        )}
+        {adding && (
+          <div className="mt-4 border-t border-gray-100 dark:border-zinc-800 pt-4">
+            <CompanyFields draft={draft} onChange={setDraft} />
+            <div className="mt-2 flex justify-end">
+              <button className={primary} disabled={busy === "add" || !draft.name.trim() || !draft.careerPageUrl.trim()} onClick={add}>
+                {busy === "add" ? "Adding…" : "Add company"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className={card}>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Import a CSV</h3>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500 dark:text-zinc-400">
+          Columns: <code>name</code>, <code>career_page_url</code>, and optionally <code>website</code> and <code>priority</code> (high, medium, standard or 6, 12, 24). Up to 5,000
+          companies a file. You&apos;ll see what will be added before anything is saved.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className={`${button} inline-flex items-center`}>
+            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
+            {csv ? csv.name : "Choose file"}
+          </label>
+          <button className={button} disabled={!csv || busy === "preview"} onClick={() => runImport(true)}>
+            {busy === "preview" ? "Checking…" : "Preview"}
+          </button>
+          {preview && preview.accepted.length > 0 && (
+            <button className={primary} disabled={busy === "import"} onClick={() => runImport(false)}>
+              {busy === "import" ? "Importing…" : `Import ${preview.accepted.length.toLocaleString("en-US")} ${preview.accepted.length === 1 ? "company" : "companies"}`}
+            </button>
+          )}
+        </div>
+        {preview && (
+          <div className="mt-3 text-xs text-gray-600 dark:text-zinc-300">
+            <p>
+              {preview.total.toLocaleString("en-US")} rows: <span className="font-semibold text-green-700 dark:text-green-400">{preview.accepted.length.toLocaleString("en-US")} new</span>,{" "}
+              {preview.skipped.length.toLocaleString("en-US")} skipped.
+            </p>
+            {preview.skipped.length > 0 && (
+              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl bg-gray-50 dark:bg-white/[0.03] p-3">
+                {preview.skipped.slice(0, 200).map((s) => (
+                  <li key={s.row}>
+                    <span className="tabular-nums text-gray-400">Row {s.row}</span> {s.name && <span className="font-medium">{s.name}: </span>}
+                    {s.reason}
+                  </li>
+                ))}
+                {preview.skipped.length > 200 && <li className="text-gray-400">and {preview.skipped.length - 200} more</li>}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
+      {message && (
+        <button onClick={() => setMessage("")} className="rounded-xl bg-gray-900 dark:bg-white px-3.5 py-2.5 text-left text-xs text-white dark:text-black cursor-pointer">
+          {message}
+        </button>
+      )}
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          className={input}
+          placeholder="Search companies or addresses"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(0);
+          }}
+          aria-label="Search companies"
+        />
+        <select
+          className={`${input} sm:w-44`}
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(0);
+          }}
+          aria-label="Filter by status"
+        >
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="paused">Paused</option>
+          <option value="failed">Failing</option>
+        </select>
+      </div>
+
+      {!data ? (
+        <p className="py-10 text-center text-sm text-gray-400">Loading…</p>
+      ) : data.companies.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800 px-6 py-10 text-center text-sm text-gray-500 dark:text-zinc-400">
+          {data.counts.total ? "No companies match." : "No companies yet. Add one or import a CSV."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {data.companies.map((c) => (
+            <li key={c.id} className={card}>
+              {editing === c.id ? (
+                <>
+                  <CompanyFields draft={editDraft} onChange={setEditDraft} />
+                  <div className="mt-2 flex justify-end gap-2">
+                    <button className={button} onClick={() => setEditing(null)}>
+                      Cancel
+                    </button>
+                    <button className={primary} disabled={busy === `edit:${c.id}`} onClick={() => save(c.id)}>
+                      {busy === `edit:${c.id}` ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100">{c.name}</p>
+                      <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:text-zinc-300">
+                        {TYPE_LABEL[c.careerPageType] ?? c.careerPageType}
+                      </span>
+                      {c.status !== "active" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            c.status === "failed" ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                          }`}
+                        >
+                          {c.status === "failed" ? `Failing (${c.consecutiveFailures})` : "Paused"}
+                        </span>
+                      )}
+                    </div>
+                    <a href={c.careerPageUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 block truncate text-xs text-[#1d9bf0] hover:underline">
+                      {c.careerPageUrl}
+                    </a>
+                    <p className="mt-1 text-[11px] text-gray-500 dark:text-zinc-400">
+                      {PRIORITY_LABEL[c.priority]} · {when(c.lastCheckedAt)}
+                      {c.source === "csv" ? " · from CSV" : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button
+                      className={button}
+                      onClick={() => {
+                        setEditing(c.id);
+                        setEditDraft({ name: c.name, careerPageUrl: c.careerPageUrl, website: c.website, priority: c.priority });
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button className={button} disabled={busy === `status:${c.id}`} onClick={() => setCompanyStatus(c, c.status === "active" ? "paused" : "active")}>
+                      {c.status === "paused" ? "Resume" : c.status === "failed" ? "Retry" : "Pause"}
+                    </button>
+                    <button className={button} disabled={busy === `remove:${c.id}`} onClick={() => remove(c)} aria-label={`Remove ${c.name}`}>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data && pages > 1 && (
+        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-zinc-400">
+          <button className={button} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            Previous
+          </button>
+          <span className="tabular-nums">
+            Page {page + 1} of {pages} · {data.matching.toLocaleString("en-US")} companies
+          </span>
+          <button className={button} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
