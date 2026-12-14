@@ -22,7 +22,9 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
     const { MonitoredCompany } = await import("@/models/MonitoredCompany");
     const { ScrapeLog } = await import("@/models/ScrapeLog");
     const ids = (await MonitoredCompany.find({ careerPageUrl: { $regex: `careers-${RUN}-` } }).select("_id").lean()).map((c) => c._id);
+    const { TrackedJob } = await import("@/models/TrackedJob");
     await ScrapeLog.deleteMany({ company: { $in: ids } });
+    await TrackedJob.deleteMany({ company: { $in: ids } });
     await MonitoredCompany.deleteMany({ _id: { $in: ids } });
     await mongoose.disconnect();
   });

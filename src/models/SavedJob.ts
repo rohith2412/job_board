@@ -14,6 +14,8 @@ export interface ISavedJob {
   description: string;
   applyUrl: string;
   postedByEmail: string;
+  // When the company took the job down (set for jobs read from career pages); closed jobs are no longer featured.
+  closedAt?: Date;
   createdAt: Date;
 }
 
@@ -32,9 +34,15 @@ const SavedJobSchema = new Schema<ISavedJob>(
     description: { type: String, default: "" },
     applyUrl: { type: String, default: "" },
     postedByEmail: { type: String, default: "" },
+    closedAt: { type: Date },
   },
   { timestamps: true }
 );
+
+// The jobs board lists featured jobs newest first; duplicate checks look jobs up by apply link and by company.
+SavedJobSchema.index({ featured: 1, createdAt: -1 });
+SavedJobSchema.index({ applyUrl: 1 });
+SavedJobSchema.index({ company: 1, featured: 1 });
 
 export const SavedJob =
   models.SavedJob || mongoose.model<ISavedJob>("SavedJob", SavedJobSchema);

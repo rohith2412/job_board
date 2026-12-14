@@ -144,14 +144,14 @@ export async function syncFeeds(opts: { fantasticBackfill?: number } = {}) {
   };
 }
 
-function slugify(title: string, company: string) {
+export function slugify(title: string, company: string) {
   return `${title} at ${company}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 }
 
-async function uniqueSlug(base: string) {
+export async function uniqueSlug(base: string) {
   for (let n = 1; n < 50; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     if (!(await SavedJob.exists({ slug }))) return slug;

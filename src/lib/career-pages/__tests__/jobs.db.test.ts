@@ -1,0 +1,141 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import mongoose from "mongoose";
+import { resetHostSpacing } from "../fetcher";
+import { clearRobotsCache } from "../robots";
+import { fakeDeps, json } from "./fakes";
+
+// Tracking, publishing and closing jobs in the demo database (npm run test:demo); refuses any other database.
+const enabled = process.env.DEMO_DB_TESTS === "1";
+const RUN = `t${Date.now().toString(36)}`;
+const TOKEN = `acme${RUN}`;
+const NAME = `Acme ${RUN}`;
+const DAY = 86_400_000;
+
+type GhJob = { id: number; title: string; location: { name: string }; absolute_url: string; first_published?: string };
+const gh = (id: number, title: string, place: string, daysAgo?: number): GhJob => ({
+  id,
+  title,
+  location: { name: place },
+  absolute_url: `https://job-boards.greenhouse.io/${TOKEN}/jobs/${id}`,
+  ...(daysAgo === undefined ? {} : { first_published: new Date(Date.now() - daysAgo * DAY).toISOString() }),
+});
+
+describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", () => {
+  let listed: GhJob[] = [];
+  let companyId = "";
+  let check: () => Promise<Record<string, unknown>>;
+  let models: { SavedJob: typeof import("@/models/SavedJob").SavedJob; TrackedJob: typeof import("@/models/TrackedJob").TrackedJob };
+  let publishingWas = true;
+
+  beforeAll(async () => {
+    const db = new URL(process.env.MONGODB_URI!).pathname.replace(/^\//, "");
+    if (!db.endsWith("_demo")) throw new Error(`Refusing to run against "${db}": only a *_demo database.`);
+    const { MonitoredCompany } = await import("@/models/MonitoredCompany");
+    const { checkCompany } = await import("../check");
+    const jobs = await import("../jobs");
+    publishingWas = (await jobs.getPublishing()).enabled;
+    await jobs.setPublishing(true);
+    models = { SavedJob: (await import("@/models/SavedJob")).SavedJob, TrackedJob: (await import("@/models/TrackedJob")).TrackedJob };
+    const c = await MonitoredCompany.create({ name: NAME, careerPageUrl: `https://boards.greenhouse.io/${TOKEN}`, careerPageType: "greenhouse", atsToken: TOKEN });
+    companyId = String(c._id);
+    const { deps } = fakeDeps({
+      [`https://boards-api.greenhouse.io/v1/boards/${TOKEN}/jobs`]: () => json({ jobs: listed }),
+      ...Object.fromEntries([1, 2, 3, 5, 6, 7, 8].map((id) => [`https://boards-api.greenhouse.io/v1/boards/${TOKEN}/jobs/${id}`, () => json({ content: `&lt;p&gt;About job ${id}&lt;/p&gt;` })])),
+    });
+    check = async () => {
+      const r = await checkCompany(companyId, { trigger: "manual", logos: false }, deps);
+      if (!("result" in r)) throw new Error(r.error);
+      return r.result as unknown as Record<string, unknown>;
+    };
+  });
+
+  beforeEach(() => {
+    clearRobotsCache();
+    resetHostSpacing();
+  });
+
+  afterAll(async () => {
+    const { MonitoredCompany } = await import("@/models/MonitoredCompany");
+    const { ScrapeLog } = await import("@/models/ScrapeLog");
+    const { setPublishing } = await import("../jobs");
+    await setPublishing(publishingWas);
+    await models.SavedJob.deleteMany({ company: NAME });
+    await models.TrackedJob.deleteMany({ company: companyId });
+    await ScrapeLog.deleteMany({ company: companyId });
+    await MonitoredCompany.deleteMany({ _id: companyId });
+    await mongoose.disconnect();
+  });
+
+  const saved = (id: number) => models.SavedJob.findOne({ link: `https://job-boards.greenhouse.io/${TOKEN}/jobs/${id}` }).lean() as Promise<Record<string, unknown> | null>;
+  const tracked = (id: number) => models.TrackedJob.findOne({ company: companyId, externalId: String(id) }).lean() as Promise<Record<string, unknown> | null>;
+
+  it("on the first read, publishes only recently posted US/Canada jobs", async () => {
+    listed = [gh(1, "Backend Engineer", "New York, NY", 2), gh(2, "Old Role", "Austin, TX", 60), gh(3, "Undated Role", "Toronto, ON"), gh(4, "London Role", "London, UK", 1)];
+    const r = await check();
+    expect(r).toMatchObject({ jobsFound: 4, jobsInRegion: 3, newJobs: 3, published: 1 });
+    expect(await saved(1)).toMatchObject({ title: "Backend Engineer", company: NAME, location: "New York, NY", featured: true, source: "Greenhouse", snippet: "About job 1" });
+    expect(await tracked(2)).toMatchObject({ publication: "none", note: "posted long ago" });
+    expect(await tracked(3)).toMatchObject({ publication: "none", note: "listed before monitoring started" });
+    expect(await tracked(4)).toBeNull();
+  });
+
+  it("publishes jobs that appear later, once per role, and notices changes", async () => {
+    listed = [...listed.filter((j) => j.id !== 3), gh(3, "Undated Role", "Vancouver, BC"), gh(5, "New Undated Role", "San Francisco, CA"), gh(6, "Backend Engineer", "Seattle, WA", 0)];
+    const r = await check();
+    expect(r).toMatchObject({ newJobs: 2, changedJobs: 1, published: 1, duplicates: 1 });
+    expect(await saved(5)).toMatchObject({ featured: true });
+    expect(await tracked(6)).toMatchObject({ publication: "duplicate", note: "same role", jobSlug: (await saved(1))!.slug });
+  });
+
+  it("skips a job another source already put on Reblet", async () => {
+    await models.SavedJob.create({ slug: `existing-${RUN}`, title: "Existing", company: NAME, link: `https://job-boards.greenhouse.io/${TOKEN}/jobs/7`, source: "Greenhouse", featured: true });
+    listed = [...listed, gh(7, "Existing", "Denver, CO", 1)];
+    const r = await check();
+    expect(r).toMatchObject({ newJobs: 1, published: 0, duplicates: 1 });
+    expect(await tracked(7)).toMatchObject({ publication: "duplicate", note: "same link", jobSlug: `existing-${RUN}` });
+  });
+
+  it("closes a job after two reads without it, keeping the listing while another posting of the role is open", async () => {
+    listed = listed.filter((j) => j.id !== 1);
+    expect(await check()).toMatchObject({ closedJobs: 0 });
+    expect(await tracked(1)).toMatchObject({ missedChecks: 1 });
+    expect(await check()).toMatchObject({ closedJobs: 1 });
+    expect((await tracked(1))?.closedAt).toBeInstanceOf(Date);
+    expect(await saved(1)).toMatchObject({ featured: true });
+
+    listed = listed.filter((j) => j.id !== 6);
+    await check();
+    expect(await check()).toMatchObject({ closedJobs: 1 });
+    const closed = await saved(1);
+    expect(closed).toMatchObject({ featured: false });
+    expect(closed?.closedAt).toBeInstanceOf(Date);
+  });
+
+  it("reopens a job that comes back", async () => {
+    listed = [...listed, gh(1, "Backend Engineer", "New York, NY", 2)];
+    const r = await check();
+    expect(r).toMatchObject({ newJobs: 0 });
+    expect((await tracked(1))?.closedAt).toBeUndefined();
+    expect(await saved(1)).toMatchObject({ featured: true });
+  });
+
+  it("closes nothing when a board suddenly comes back empty", async () => {
+    const before = listed;
+    listed = [];
+    const r = await check();
+    expect(r).toMatchObject({ suspicious: true, closedJobs: 0 });
+    expect(await models.TrackedJob.countDocuments({ company: companyId, closedAt: null, missedChecks: { $gt: 0 } })).toBe(0);
+    listed = before;
+  });
+
+  it("holds new jobs in the queue while publishing is off", async () => {
+    const { setPublishing } = await import("../jobs");
+    await setPublishing(false);
+    listed = [...listed, gh(8, "Queued Role", "Boston, MA", 0)];
+    expect(await check()).toMatchObject({ newJobs: 1, published: 0 });
+    expect(await tracked(8)).toMatchObject({ publication: "queued" });
+    await setPublishing(true);
+    expect(await check()).toMatchObject({ published: 1 });
+    expect(await saved(8)).toMatchObject({ featured: true, location: "Boston, MA" });
+  });
+});
