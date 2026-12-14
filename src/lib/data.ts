@@ -13,6 +13,8 @@ export interface JobFilters {
   company?: string;
   experienceType?: string;
   remote?: boolean;
+  // Only jobs that state their pay.
+  withPay?: boolean;
   dateDays?: number;
 }
 
@@ -61,6 +63,10 @@ async function buildFilterQuery(filters: JobFilters) {
   // Several levels can be chosen together.
   const levels = splitMulti(filters.experienceType);
   if (levels.length) query.experienceType = levels.length === 1 ? levels[0] : { $in: levels };
+
+  if (filters.withPay) {
+    query.salary = { $nin: ["", null] };
+  }
 
   if (filters.dateDays) {
     const cutoff = new Date(Date.now() - filters.dateDays * 24 * 60 * 60 * 1000);

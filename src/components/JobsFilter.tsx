@@ -252,7 +252,6 @@ function ApplyButton({ link }: { link: string }) {
 function JobsFilterInner({
   jobs,
   locations,
-  companies,
   experienceTypes,
   currentPage,
   totalPages,
@@ -275,6 +274,7 @@ function JobsFilterInner({
   const selectedCompany = searchParams.get("company");
   const selectedType = searchParams.get("type");
   const remoteOnly = searchParams.get("remote") === "true";
+  const withPay = searchParams.get("pay") === "1";
   const dateFilter = searchParams.get("date") ? parseInt(searchParams.get("date")!, 10) : null;
   const searchParam = searchParams.get("q") || "";
   const [searchInput, setSearchInput] = useState(searchParam);
@@ -343,7 +343,7 @@ function JobsFilterInner({
 
   // Each Level and Location choice counts on its own.
   const activeCount =
-    splitMulti(selectedLocation).length + splitMulti(selectedType).length + [selectedCompany, remoteOnly, dateFilter].filter(Boolean).length;
+    splitMulti(selectedLocation).length + splitMulti(selectedType).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
 
   const searchBox = (
     <div className="relative flex-1">
@@ -405,20 +405,6 @@ function JobsFilterInner({
       />
 
       <Dropdown
-        label="Company"
-        icon={
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
-            <path d="M3 21h18" />
-            <path d="M5 21V7l8-4v18" />
-            <path d="M19 21V11l-6-4" />
-          </svg>
-        }
-        value={selectedCompany}
-        options={companies}
-        onChange={(v) => updateFilters({ company: v })}
-      />
-
-      <Dropdown
         label="Experience"
         icon={
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
@@ -446,6 +432,18 @@ function JobsFilterInner({
           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
         </svg>
         Remote
+      </button>
+
+      <button
+        onClick={() => updateFilters({ pay: withPay ? null : "1" })}
+        aria-pressed={withPay}
+        className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border whitespace-nowrap ${
+          withPay
+            ? "bg-gray-900 dark:bg-white text-white dark:text-black border-gray-900"
+            : "bg-white dark:bg-[#09090b] text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5"
+        }`}
+      >
+        Salary listed
       </button>
 
       {hasFilters && (
@@ -483,9 +481,8 @@ function JobsFilterInner({
         type={selectedType}
         locations={locations}
         location={selectedLocation}
-        companies={companies}
-        company={selectedCompany}
         remote={remoteOnly}
+        withPay={withPay}
         update={updateFilters}
       />
 

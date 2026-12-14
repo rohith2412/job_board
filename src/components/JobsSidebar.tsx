@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { splitMulti, toggleMulti } from "@/lib/multi-filter";
 
 // Searches offered under the search box: label shown, words searched. Each search matches job titles, so the words are
@@ -58,9 +57,8 @@ export default function JobsSidebar({
   type,
   locations,
   location,
-  companies,
-  company,
   remote,
+  withPay,
   update,
 }: {
   search: string;
@@ -73,16 +71,13 @@ export default function JobsSidebar({
   type: string | null;
   locations: string[];
   location: string | null;
-  companies: string[];
-  company: string | null;
   remote: boolean;
+  withPay: boolean;
   update: (u: Record<string, string | null>) => void;
 }) {
-  const [companyQuery, setCompanyQuery] = useState("");
   // Level and Location take several choices at once.
   const levels = splitMulti(type);
   const places = splitMulti(location);
-  const shownCompanies = companies.filter((c) => c.toLowerCase().includes(companyQuery.trim().toLowerCase()));
 
   return (
     <aside
@@ -170,34 +165,14 @@ export default function JobsSidebar({
         </Section>
       )}
 
-      {companies.length > 0 && (
-        <Section title="Company" hint={company ?? undefined}>
-          <input
-            value={companyQuery}
-            onChange={(e) => setCompanyQuery(e.target.value)}
-            placeholder={`Find among ${companies.length} companies`}
-            aria-label="Find a company"
-            className="mb-1.5 h-9 w-full border border-gray-300 bg-white px-3 text-[13px] text-gray-800 placeholder-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/10 dark:bg-[#09090b] dark:text-zinc-200 dark:placeholder-zinc-600 dark:focus:border-zinc-400"
-          />
-          <ul className="max-h-52 overflow-y-auto">
-            {shownCompanies.map((c) => (
-              <li key={c}>
-                <button
-                  onClick={() => update({ company: company === c ? null : c })}
-                  aria-pressed={company === c}
-                  className={`flex w-full items-center justify-between px-2 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
-                    company === c ? "bg-gray-900 text-white dark:bg-white dark:text-black" : "text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  <span className="truncate">{c}</span>
-                  {company === c && <span aria-hidden>✓</span>}
-                </button>
-              </li>
-            ))}
-            {shownCompanies.length === 0 && <li className="px-2 py-1.5 text-[13px] text-gray-400 dark:text-zinc-600">No company by that name</li>}
-          </ul>
-        </Section>
-      )}
+      <Section title="Pay">
+        <div className="flex flex-wrap gap-1.5">
+          <button onClick={() => update({ pay: withPay ? null : "1" })} className={chip(withPay)} aria-pressed={withPay}>
+            Salary listed
+          </button>
+        </div>
+      </Section>
+
     </aside>
   );
 }
