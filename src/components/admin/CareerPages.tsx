@@ -207,6 +207,8 @@ export default function CareerPages() {
   const [logsFor, setLogsFor] = useState<string | null>(null);
   const [logs, setLogs] = useState<Log[] | null>(null);
   const [statsKey, setStatsKey] = useState(0);
+  // Companies are found and added automatically; the list is only for fixing one by hand.
+  const [managing, setManaging] = useState(false);
 
   const load = useCallback(async () => {
     const qs = new URLSearchParams({ q: query, status, page: String(page) });
@@ -342,6 +344,12 @@ export default function CareerPages() {
           load();
         }}
       />
+      <button className={`${button} self-start`} onClick={() => setManaging((v) => !v)} aria-expanded={managing}>
+        {managing ? "Hide companies" : `Manage companies by hand${counts ? ` (${counts.total.toLocaleString("en-US")})` : ""}`}
+      </button>
+      {!managing && message && <p className="text-xs text-gray-600 dark:text-zinc-300" role="status">{message}</p>}
+      {managing && (
+      <>
       <div className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -588,6 +596,8 @@ export default function CareerPages() {
             Next
           </button>
         </div>
+      )}
+      </>
       )}
     </div>
   );
