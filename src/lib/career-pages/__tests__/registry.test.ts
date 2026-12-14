@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inDailyFeeds, parsePriority, validateCompany } from "../registry";
+import { csvToCompanies } from "../csv";
+import { feedCompaniesCsv, parsePriority, validateCompany } from "../registry";
 
 describe("parsePriority", () => {
   it("reads names and hours, and defaults to standard", () => {
@@ -50,11 +51,12 @@ describe("validateCompany", () => {
   });
 });
 
-describe("inDailyFeeds", () => {
-  it("knows the job boards the daily feeds already read", () => {
-    expect(inDailyFeeds("greenhouse", "stripe")).toBe(true);
-    expect(inDailyFeeds("greenhouse", "Stripe")).toBe(true);
-    expect(inDailyFeeds("lever", "stripe")).toBe(false);
-    expect(inDailyFeeds("unknown", "")).toBe(false);
+describe("feedCompaniesCsv", () => {
+  it("lists the daily-feed companies as an import file, without SmartRecruiters", () => {
+    const rows = csvToCompanies(feedCompaniesCsv());
+    expect(rows.error).toBeUndefined();
+    expect(rows.companies.find((c) => c.name === "Stripe")).toMatchObject({ careerPageUrl: "https://boards.greenhouse.io/stripe", website: "https://stripe.com" });
+    expect(rows.companies.some((c) => c.careerPageUrl.includes("smartrecruiters"))).toBe(false);
+    expect(rows.companies.length).toBeGreaterThan(100);
   });
 });

@@ -36,11 +36,6 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
     expect(again).toEqual({ error: `Acme ${RUN} already uses this career page.`, status: 409 });
   });
 
-  it("refuses a job board the daily feeds already read", async () => {
-    const r = await reg.addCompany({ name: "Stripe", careerPageUrl: "https://boards.greenhouse.io/stripe" });
-    expect("error" in r && r.status).toBe(409);
-  });
-
   it("previews an import without saving, then imports, then adds nothing the second time", async () => {
     const csv = ["name,career_page_url,priority", `Beta ${RUN},${page(2)},high`, `Gamma ${RUN},${page(3)},`, `Dup ${RUN},${page(2)},`, `Bad ${RUN},localhost/jobs,`, `Acme ${RUN},${page(1)},`].join("\n");
     const preview = await reg.importCompanies(csv, { dryRun: true });

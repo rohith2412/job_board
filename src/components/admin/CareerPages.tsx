@@ -311,6 +311,13 @@ export default function CareerPages() {
     load();
   }
 
+  async function useFeedCompanies() {
+    setPreview(null);
+    const res = await fetch("/api/admin/career-pages/feed-companies", { cache: "no-store" });
+    if (!res.ok) return setMessage("Couldn't load the daily-feed companies.");
+    setCsv({ name: "daily-feed companies", text: (await res.json()).csv });
+  }
+
   async function pickFile(file: File | undefined) {
     setPreview(null);
     if (!file) return setCsv(null);
@@ -389,6 +396,11 @@ export default function CareerPages() {
             <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
             {csv ? csv.name : "Choose file"}
           </label>
+          {!csv && (
+            <button className={button} onClick={useFeedCompanies} title="The companies whose boards the daily early-career feeds read; here every US and Canada role is monitored">
+              Use the daily-feed companies
+            </button>
+          )}
           <button className={button} disabled={!csv || busy === "preview"} onClick={() => runImport(true)}>
             {busy === "preview" ? "Checking…" : "Preview"}
           </button>

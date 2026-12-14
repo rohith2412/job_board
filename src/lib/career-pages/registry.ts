@@ -39,10 +39,20 @@ export function parsePriority(input: unknown): Priority | null {
   return null;
 }
 
-// Daily feeds already read these job boards; adding them here would read them twice.
-const IN_DAILY_FEEDS = new Set(FEED_SOURCES.map((s) => `${s.ats}:${s.token.toLowerCase()}`));
-export function inDailyFeeds(type: CareerPageType, token: string) {
-  return Boolean(token) && IN_DAILY_FEEDS.has(`${type}:${token.toLowerCase()}`);
+const BOARD_URL: Partial<Record<CareerPageType, (token: string) => string>> = {
+  greenhouse: (t) => `https://boards.greenhouse.io/${t}`,
+  lever: (t) => `https://jobs.lever.co/${t}`,
+  ashby: (t) => `https://jobs.ashbyhq.com/${t}`,
+};
+
+const csvField = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+// The companies the daily early-career feeds read, as an import file. Those feeds keep only early-career roles;
+// monitored here, the same boards give every US and Canada role (anything already on Reblet is skipped by its
+// link). SmartRecruiters is left out: its robots.txt asks bots not to read its job API.
+export function feedCompaniesCsv() {
+  const rows = FEED_SOURCES.filter((s) => BOARD_URL[s.ats]).map((s) => [s.company, BOARD_URL[s.ats]!(s.token), s.domain ? `https://${s.domain}` : ""].map(csvField).join(","));
+  return ["name,career_page_url,website", ...rows].join("\n");
 }
 
 // Checks and tidies one company as an admin typed it or a CSV row gave it.
@@ -149,7 +159,6 @@ export async function addCompany(input: CompanyInput): Promise<{ company: Public
   const checked = validateCompany(input);
   if (!checked.ok) return { error: checked.error, status: 400 };
   const value = checked.value;
-  if (inDailyFeeds(value.careerPageType, value.atsToken)) return { error: `${value.name}'s job board is already read by the daily job feeds.`, status: 409 };
   await connectDB();
   const clash = await findClash(value);
   if (clash) return { error: clash, status: 409 };
@@ -197,10 +206,6 @@ export async function importCompanies(csv: string, { dryRun }: { dryRun: boolean
     const board = v.atsToken ? `${v.careerPageType}:${v.atsToken.toLowerCase()}` : "";
     if (seenUrls.has(v.careerPageUrl) || (board && seenBoards.has(board))) {
       skipped.push({ row: r.row, name: v.name, reason: "Same career page as an earlier row." });
-      continue;
-    }
-    if (inDailyFeeds(v.careerPageType, v.atsToken)) {
-      skipped.push({ row: r.row, name: v.name, reason: "Already read by the daily job feeds." });
       continue;
     }
     seenUrls.add(v.careerPageUrl);
@@ -304,7 +309,6 @@ export async function updateCompany(id: string, patch: CompanyPatch): Promise<{ 
   const set: Record<string, unknown> = { ...value };
   const pageChanged = value.careerPageUrl !== current.careerPageUrl;
   if (pageChanged) {
-    if (inDailyFeeds(value.careerPageType, value.atsToken)) return { error: "That job board is already read by the daily job feeds.", status: 409 };
     const clash = await findClash(value, id);
     if (clash) return { error: clash, status: 409 };
     // A different page: forget what was learned about the old one.
