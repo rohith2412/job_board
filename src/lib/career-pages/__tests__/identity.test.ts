@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { domainMatchesName, readIdentity, rootDomain } from "../identity";
+import { domainMatchesName, guessDomains, nameSpecificEnough, pageNamesCompany, readIdentity, rootDomain } from "../identity";
 
 describe("reading a company's website and logo from its job board", () => {
   it("takes Ashby's listed website and square logo", () => {
@@ -42,6 +42,36 @@ describe("reading a company's website and logo from its job board", () => {
   it("never takes another company's or a shared site as the company's own", () => {
     const html = `<a href="https://www.linkedin.com/company/acme">LinkedIn</a><a href="https://www.eeoc.gov/poster">EEO</a><a href="https://www.zebra.com">Partner</a>`;
     expect(readIdentity("greenhouse", html, "https://job-boards.greenhouse.io/acme", "Acme Robotics")).toEqual({ domain: "", logo: "" });
+  });
+
+  it("takes Workable's account website and logo", () => {
+    const json = JSON.stringify({ name: "AMAX", logo: "https://workablehr.s3.amazonaws.com/uploads/account/logo/603369/logo", url: "https://www.amax.com/" });
+    expect(readIdentity("workable", json, "https://apply.workable.com/api/v1/accounts/amax-1", "AMAX")).toEqual({
+      domain: "amax.com",
+      logo: "https://workablehr.s3.amazonaws.com/uploads/account/logo/603369/logo",
+    });
+    expect(readIdentity("workable", "Not Found", "https://apply.workable.com/api/v1/accounts/x", "X")).toEqual({ domain: "", logo: "" });
+  });
+
+  it("guesses addresses from the name, with and without words like AI or Inc", () => {
+    expect(guessDomains("Kira Learning")).toEqual(["kiralearning.com", "kiralearning.ai", "kiralearning.io", "kiralearning.co"]);
+    expect(guessDomains("Weekday AI")).toEqual(["weekdayai.com", "weekdayai.ai", "weekdayai.io", "weekdayai.co", "weekday.com", "weekday.ai", "weekday.io", "weekday.co"]);
+  });
+
+  it("doesn't guess for short one-word names that many companies share", () => {
+    expect(nameSpecificEnough("Apex")).toBe(false);
+    expect(nameSpecificEnough("NiCE")).toBe(false);
+    expect(nameSpecificEnough("Scout AI")).toBe(false);
+    expect(nameSpecificEnough("Amplify")).toBe(true);
+    expect(nameSpecificEnough("Kira Learning")).toBe(true);
+    expect(nameSpecificEnough("GoFundMe")).toBe(true);
+  });
+
+  it("keeps a guessed site only when its title names the company and it isn't parked", () => {
+    expect(pageNamesCompany("<title>Kira Learning | AI-powered CS education</title>", "Kira Learning")).toBe(true);
+    expect(pageNamesCompany('<meta property="og:site_name" content="Weekday">', "Weekday AI")).toBe(true);
+    expect(pageNamesCompany("<title>kiralearning.com is for sale</title>", "Kira Learning")).toBe(false);
+    expect(pageNamesCompany("<title>Welcome to nginx</title>", "Kira Learning")).toBe(false);
   });
 
   it("finds the registrable domain and matches it to the name", () => {

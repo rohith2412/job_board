@@ -1,5 +1,4 @@
 import { connectDB } from "@/lib/mongodb";
-import { fillMissingLogos } from "./identity";
 import { MonitoredCompany } from "@/models/MonitoredCompany";
 import { checkCompany } from "./check";
 import { defaultDeps, type Deps } from "./http";
@@ -92,15 +91,6 @@ export async function runDueChecks(
   report.published += pub.published;
   report.duplicates += pub.duplicates;
   refreshJobPages(pub.slugs);
-
-  // Logos for companies published before their logo could be found, with whatever time is left.
-  if (logos && !opts.only && Date.now() < deadline - 10_000) {
-    try {
-      await fillMissingLogos({ deadline: deadline - 5_000, deps });
-    } catch (err) {
-      report.errors.push({ company: "(finding logos)", error: String((err as Error)?.message ?? err).slice(0, 300) });
-    }
-  }
 
   report.stillDue = await MonitoredCompany.countDocuments({ status: "active", nextCheckAt: { $lte: new Date() } });
   report.durationMs = Date.now() - started;
