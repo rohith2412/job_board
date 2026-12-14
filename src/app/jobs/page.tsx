@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
 import { cleanSnippet } from "@/lib/utils";
@@ -27,6 +28,8 @@ export const metadata: Metadata = {
   },
 };
 
+const DEFAULT_JOBS_URL = "/jobs?roles=Software%20Engineer&type=Internship";
+
 export default async function JobsPage({
   searchParams,
 }: {
@@ -37,6 +40,9 @@ export default async function JobsPage({
   // job's own page (/jobs/[id]) stays public, so search engines still list every job.
   await connection();
   const signedIn = Boolean(await getViewer());
+  // Opening Jobs with nothing chosen starts on software engineering internships, the list most visitors want.
+  // "Clear all" (and removing the last filter) goes to /jobs?all=1, so the defaults don't come back.
+  if (signedIn && Object.keys(params).length === 0) redirect(DEFAULT_JOBS_URL);
   const pageSize = 10;
   const requestedPage = signedIn ? Math.max(1, parseInt(params.page || "1", 10) || 1) : 1;
 

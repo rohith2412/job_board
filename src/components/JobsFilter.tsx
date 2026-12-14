@@ -286,6 +286,7 @@ function JobsFilterInner({
   const updateFilters = useCallback((updates: Record<string, string | null>, { replace = false } = {}) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("page");
+    params.delete("all");
     for (const [key, value] of Object.entries(updates)) {
       if (value === null || value === "") {
         params.delete(key);
@@ -294,7 +295,8 @@ function JobsFilterInner({
       }
     }
     const qs = params.toString();
-    const url = qs ? `/jobs?${qs}` : "/jobs";
+    // Nothing chosen any more: ?all=1 keeps the page from starting over on its default filters.
+    const url = qs ? `/jobs?${qs}` : "/jobs?all=1";
     startTransition(() => {
       if (replace) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
@@ -451,7 +453,7 @@ function JobsFilterInner({
         <button
           onClick={() => {
             setSearchInput("");
-            router.push("/jobs");
+            router.push("/jobs?all=1");
           }}
           className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 transition-all cursor-pointer border border-red-200"
         >
@@ -475,7 +477,7 @@ function JobsFilterInner({
         onReset={() => {
           setSearchInput("");
           sentSearch.current = "";
-          router.push("/jobs");
+          router.push("/jobs?all=1");
         }}
         date={dateFilter}
         types={experienceTypes}
@@ -554,7 +556,7 @@ function JobsFilterInner({
               <button
                 onClick={() => {
                   setSearchInput("");
-                  router.push("/jobs");
+                  router.push("/jobs?all=1");
                 }}
                 className="text-sm font-medium text-gray-900 dark:text-zinc-100 underline underline-offset-4 hover:text-gray-600 dark:hover:text-zinc-400 transition-colors cursor-pointer"
               >
