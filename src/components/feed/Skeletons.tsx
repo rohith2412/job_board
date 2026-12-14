@@ -55,7 +55,7 @@ export function PeopleSkeleton({ count = 6 }: { count?: number }) {
 // The header bar of a page whose title isn't known yet: a working back arrow and a grey title.
 export function HeaderSkeleton({ backHref = "/feed", tabs = false }: { backHref?: string; tabs?: boolean }) {
   return (
-    <div className="sticky top-[var(--header-h)] z-30 border-b border-gray-100 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0f1113]/90">
+    <div className="sticky top-[var(--header-h)] z-30 border-b border-gray-100 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#09090b]/90">
       <div className="flex items-center gap-2 px-4 py-2.5">
         <Link href={backHref} aria-label={backHref === "/feed" ? "Back to feed" : "Back"} className="-ml-2 rounded-full p-1.5 text-gray-600 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-white/10">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

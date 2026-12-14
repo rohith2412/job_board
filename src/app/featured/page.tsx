@@ -79,7 +79,7 @@ export default async function FeaturedPage({
   const { error } = await searchParams;
 
   return (
-    <main className="min-h-screen bg-white animate-[fadeIn_0.4s_ease-out] dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white animate-[fadeIn_0.4s_ease-out] dark:bg-[#09090b]">
       <style>{`@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }`}</style>
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-6 pt-10 pb-20 text-center sm:pt-14">
         {/* Social proof, flanked by laurels */}

@@ -259,7 +259,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
   if (status === "loading" || step === "loading") {
     if (!session && status !== "loading") return <RecruiterLanding stats={stats} />;
     return (
-      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto flex max-w-2xl flex-col gap-4 px-6 pt-20" aria-busy="true" aria-label="Loading">
           <div className="h-8 w-60 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
           <div className="h-24 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/10" />
@@ -271,7 +271,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
 
   if (step === "dashboard") {
     return (
-      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <EmployerDashboard
           company={{ name: companyName, logo: companyLogo, description: companyDesc, location: companyLocation, website: companyWebsite }}
           jobs={postedJobs}
@@ -288,7 +288,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
   }
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-2xl flex flex-col min-h-screen px-6">
         <nav className="flex items-center justify-between py-5">
           {/* Back to the dashboard, or, while setting up a first company, back to the job board */}
@@ -400,7 +400,7 @@ export default function PostJobApp({ stats }: { stats: RecruiterStats }) {
 
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">Job Type</label>
-              <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors bg-white dark:border-white/10 dark:focus:border-white/40 dark:bg-[#0f1113]">
+              <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400 transition-colors bg-white dark:border-white/10 dark:focus:border-white/40 dark:bg-[#09090b]">
                 <option value="Full-time">Full-time</option>
                 <option value="Part-time">Part-time</option>
                 <option value="Contract">Contract</option>

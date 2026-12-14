@@ -606,7 +606,7 @@ export default function NotePage({ id }: { id: string }) {
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       {/* Page bar under the header: where this page lives, save state, share, favorite, menu */}
-      <div className="sticky top-[60px] z-30 flex h-[52px] items-center gap-1 border-b border-gray-100 bg-white/80 px-2 backdrop-blur-md sm:px-4 dark:border-zinc-800 dark:bg-[#0f1113]/80">
+      <div className="sticky top-[60px] z-30 flex h-[52px] items-center gap-1 border-b border-gray-100 bg-white/80 px-2 backdrop-blur-md sm:px-4 dark:border-zinc-800 dark:bg-[#09090b]/80">
         <div className="min-w-0 flex-1">
           {note && board && !loading ? (
             <div className="flex min-w-0 items-center gap-2 pl-1">
@@ -760,7 +760,7 @@ export default function NotePage({ id }: { id: string }) {
                     onClick={() => setOpen(open === "icon" ? null : "icon")}
                     aria-label="Change icon"
                     className={`flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-[22px] bg-gray-100 text-[42px] leading-none transition-transform hover:scale-[1.03] disabled:cursor-default disabled:hover:scale-100 dark:bg-zinc-900 ${
-                      note.cover ? "ring-4 ring-white dark:ring-[#0f1113]" : ""
+                      note.cover ? "ring-4 ring-white dark:ring-[#09090b]" : ""
                     }`}
                   >
                     {note.icon}

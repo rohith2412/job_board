@@ -90,7 +90,7 @@ export default async function JobsPage({
   );
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         {currentPage === 1 && !hasFilters && <FeaturedStudentsStrip />}
         <JobsFilter

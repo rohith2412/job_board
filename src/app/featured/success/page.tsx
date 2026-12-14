@@ -61,7 +61,7 @@ export default async function FeaturedSuccessPage({
 
   if (record.removedAt) {
     return (
-      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto max-w-xl px-6 py-16">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">Your featured profile was removed</h1>
           <p className="text-gray-500 mt-2 dark:text-zinc-400">Recruiters no longer see it, and its details and photo were deleted.</p>
@@ -78,7 +78,7 @@ export default async function FeaturedSuccessPage({
 
   if (expired) {
     return (
-      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto max-w-xl px-6 py-16">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">Your featured profile has expired</h1>
           <p className="text-gray-500 mt-2 dark:text-zinc-400">
@@ -97,7 +97,7 @@ export default async function FeaturedSuccessPage({
 
   if (profile.headline && edit !== "1") {
     return (
-      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto flex max-w-xl flex-col items-center px-6 py-8 text-center">
           {record.hidden ? (
             <>
@@ -136,7 +136,7 @@ export default async function FeaturedSuccessPage({
 
   const editing = Boolean(profile.headline);
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-5xl px-6 py-10">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-100">
           {editing ? "Edit your profile" : "Build your featured profile"}

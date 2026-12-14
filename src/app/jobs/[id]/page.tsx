@@ -195,7 +195,7 @@ export default async function JobDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="min-h-screen bg-gray-50/50 dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-gray-50/50 dark:bg-[#09090b]">
         <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:max-w-6xl">
           <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5">
             <Link
@@ -360,7 +360,7 @@ export default async function JobDetailPage({
   );
 }
 
-const CARD = "rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f1113] dark:shadow-none";
+const CARD = "rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#09090b] dark:shadow-none";
 const CHIP = "inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700 dark:bg-white/10 dark:text-zinc-300";
 const SHARE =
   "press flex h-10 items-center justify-center rounded-full border border-gray-200 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5";

@@ -20,7 +20,7 @@ export default function PhotoGrid({ images }: { images: PostImage[] }) {
             key={img.url}
             onClick={() => setOpen(i)}
             aria-label={`Open photo ${i + 1} of ${images.length}`}
-            className="relative block overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 cursor-zoom-in dark:border-zinc-800 dark:bg-[#0f1113]"
+            className="relative block overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 cursor-zoom-in dark:border-zinc-800 dark:bg-[#09090b]"
             style={one ? { width: "50%" } : undefined}
           >
             <img

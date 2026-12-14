@@ -161,7 +161,7 @@ export default function RankPage() {
 
   if (status === "loading" || loadingSaved) {
     return (
-      <main className="min-h-screen bg-white flex items-center justify-center dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white flex items-center justify-center dark:bg-[#09090b]">
         <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin dark:border-white/10" />
       </main>
     );
@@ -169,7 +169,7 @@ export default function RankPage() {
 
   if (status !== "authenticated") {
     return (
-      <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#09090b]">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-3 dark:text-zinc-100">
             Rate your profile
@@ -189,7 +189,7 @@ export default function RankPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-2xl px-6 py-12">
         <Link
           href="/"

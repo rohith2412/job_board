@@ -5,7 +5,7 @@ const LINK = "py-1.5 transition-colors hover:text-gray-800 dark:hover:text-white
 
 export default function Footer() {
   return (
-    <footer className="border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] dark:border-zinc-800 dark:bg-[#0f1113]">
+    <footer className="border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] dark:border-zinc-800 dark:bg-[#09090b]">
       <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div>

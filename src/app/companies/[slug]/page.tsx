@@ -95,7 +95,7 @@ export default async function CompanyPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
           <nav className="flex items-center gap-3 px-6 py-5 border-b border-gray-100 dark:border-white/10">
             <Link

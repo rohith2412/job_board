@@ -197,8 +197,8 @@ export default async function SharedNotePage(props: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 dark:bg-[#0f1113] dark:text-zinc-100" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}>
-      <header className="sticky top-0 z-30 flex h-[60px] items-center gap-2 border-b border-gray-100 bg-white/80 px-3 backdrop-blur-md sm:px-4 dark:border-zinc-800 dark:bg-[#0f1113]/80">
+    <div className="min-h-screen bg-white text-gray-900 dark:bg-[#09090b] dark:text-zinc-100" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}>
+      <header className="sticky top-0 z-30 flex h-[60px] items-center gap-2 border-b border-gray-100 bg-white/80 px-3 backdrop-blur-md sm:px-4 dark:border-zinc-800 dark:bg-[#09090b]/80">
         <Link href="/" aria-label="Reblet home" className="flex shrink-0 items-center gap-2.5 pr-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/favicon.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
@@ -237,7 +237,7 @@ export default async function SharedNotePage(props: Props) {
           {page.icon && (
             <div
               className={`flex h-[76px] w-[76px] items-center justify-center rounded-[22px] bg-gray-100 text-[42px] leading-none dark:bg-zinc-900 ${
-                page.cover ? "relative -mt-10 ml-5 ring-4 ring-white dark:ring-[#0f1113]" : "mt-10"
+                page.cover ? "relative -mt-10 ml-5 ring-4 ring-white dark:ring-[#09090b]" : "mt-10"
               }`}
               aria-hidden="true"
             >

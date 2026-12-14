@@ -22,7 +22,7 @@ export default async function AboutPage() {
   const companies = [...new Set(jobs.map((j: { company: string }) => j.company))];
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-2xl px-6 py-16">
         <Link
           href="/"

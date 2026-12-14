@@ -24,13 +24,13 @@ const STATUS_STYLE: Record<ApplicationStatus, string> = {
   hired: "bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300",
 };
 
-const CARD = "rounded-2xl border border-gray-200 bg-white dark:border-white/10 dark:bg-[#0f1113]";
+const CARD = "rounded-2xl border border-gray-200 bg-white dark:border-white/10 dark:bg-[#09090b]";
 const BTN =
   "press inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-gray-200 px-3.5 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-50 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/25 dark:hover:bg-white/5";
 const PRIMARY =
   "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-black bg-green-400 px-5 text-sm font-semibold text-black shadow-[0_3px_0_0_#000] transition-all hover:translate-y-[1px] hover:shadow-[0_2px_0_0_#000] active:translate-y-[3px] active:shadow-none";
 const INPUT =
-  "h-10 w-full rounded-full border border-gray-200 bg-white px-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#0f1113] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/50";
+  "h-10 w-full rounded-full border border-gray-200 bg-white px-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/50";
 
 function Icon({ children, size = 18 }: { children: React.ReactNode; size?: number }) {
   return (
@@ -133,7 +133,7 @@ function SummaryStrip({ items }: { items: { label: string; value: string; sub?: 
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-gray-200 bg-gray-200 md:grid-cols-4 dark:border-white/10 dark:bg-white/10">
       {items.map((it) => (
-        <div key={it.label} className="bg-white px-4 py-3.5 sm:px-5 dark:bg-[#0f1113]">
+        <div key={it.label} className="bg-white px-4 py-3.5 sm:px-5 dark:bg-[#09090b]">
           <dt className="text-xs text-gray-500 dark:text-zinc-400">{it.label}</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-zinc-100">{it.value}</dd>
           {it.sub && <dd className="text-xs text-gray-400 dark:text-zinc-500">{it.sub}</dd>}
@@ -716,7 +716,7 @@ function Applicants({
               >
                 <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-600 dark:bg-white/10 dark:text-zinc-300">
                   {a.applicantName.charAt(0).toUpperCase()}
-                  {statusOf(a) === "new" && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-blue-500 dark:border-[#0f1113]" />}
+                  {statusOf(a) === "new" && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-blue-500 dark:border-[#09090b]" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-gray-900 dark:text-zinc-100">{a.applicantName}</span>
@@ -846,7 +846,7 @@ function ApplicantDetail({
           maxLength={2000}
           rows={4}
           placeholder="Interview feedback, next steps…"
-          className="mt-2 w-full resize-none rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#0f1113] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/50"
+          className="mt-2 w-full resize-none rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/50"
         />
       </label>
     </div>

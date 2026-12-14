@@ -219,7 +219,7 @@ export default function FeaturedForm({
     <div
       role="tablist"
       aria-label="Editor view"
-      className="mb-6 grid grid-cols-2 rounded-full border-2 border-black bg-white p-1 lg:hidden dark:bg-[#0f1113]"
+      className="mb-6 grid grid-cols-2 rounded-full border-2 border-black bg-white p-1 lg:hidden dark:bg-[#09090b]"
     >
       {(["edit", "preview"] as const).map((view) => (
         <button

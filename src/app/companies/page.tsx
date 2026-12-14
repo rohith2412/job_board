@@ -48,7 +48,7 @@ export default async function CompaniesPage() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         <div className="px-6 py-8 border-b border-gray-100 dark:border-white/10">
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">

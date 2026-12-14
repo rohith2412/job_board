@@ -336,7 +336,7 @@ export default function JobReview() {
       )}
 
       {chosen.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-gray-200 dark:border-zinc-800 bg-white/95 dark:bg-[#0f1113]/95 px-4 py-3 backdrop-blur sm:bottom-0 sm:pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-gray-200 dark:border-zinc-800 bg-white/95 dark:bg-[#09090b]/95 px-4 py-3 backdrop-blur sm:bottom-0 sm:pb-[max(12px,env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-4xl items-center gap-2">
             <span className="flex-1 text-sm font-medium text-gray-700 dark:text-zinc-300">{chosen.length} selected</span>
             <button

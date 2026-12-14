@@ -63,7 +63,7 @@ html.dark {
 
 html.dark,
 html.dark body {
-  background: #0f1113 !important;
+  background: #09090b !important;
   color: #f4f4f5;
   color-scheme: dark;
 }
@@ -325,7 +325,7 @@ body {
   --note-pink-bg: #faf1f5;
   --note-red-bg: #fdebec;
 }
-/* Dark notes use the feed's palette: #0f1113 page, zinc-900 surfaces, zinc-800 lines. */
+/* Dark notes use the feed's palette: #09090b page, zinc-900 surfaces, zinc-800 lines. */
 html.dark {
   --note-ink: #e4e4e7;
   --note-muted: #71717a;
@@ -1100,14 +1100,14 @@ html.dark .notes-editor .hljs-name {
   --color-brand-active: #7cc6f7;
   --color-surface-primary-container: #12324a;
   --color-on-primary-container: #cfe9fc;
-  --color-surface-lowest: #0f1113;
+  --color-surface-lowest: #09090b;
   --color-surface-low: #202327;
   --color-surface-mid: #16181c;
   --color-surface-high: #2a2d31;
   --color-on-surface: #e7e9ea;
   --island-bg-color: #16181c;
-  --default-bg-color: #0f1113;
-  --input-bg-color: #0f1113;
+  --default-bg-color: #09090b;
+  --input-bg-color: #09090b;
   --shadow-island: 0 0 0 1px #2f3336, 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 .reblet-draw .excalidraw .App-toolbar,
@@ -1165,7 +1165,7 @@ html.dark .notes-editor .hljs-name {
 }
 html.dark .note-popover {
   border-color: #27272a;
-  background: #0f1113;
+  background: #09090b;
   color: #f4f4f5;
   box-shadow:
     rgba(255, 255, 255, 0.12) 0 0 15px,
@@ -1257,7 +1257,7 @@ html.dark .note-chip {
 }
 html.dark .note-bubble {
   border-color: #27272a;
-  background: #0f1113;
+  background: #09090b;
   box-shadow:
     rgba(255, 255, 255, 0.12) 0 0 15px,
     rgba(255, 255, 255, 0.08) 0 0 3px 1px;
@@ -1327,7 +1327,7 @@ html.dark .block-handle button:hover {
 }
 html.dark .block-menu {
   border-color: #27272a;
-  background: #0f1113;
+  background: #09090b;
   color: #f4f4f5;
   box-shadow:
     rgba(255, 255, 255, 0.12) 0 0 15px,
@@ -1375,7 +1375,7 @@ html.dark .block-menu > button:hover {
 }
 html.dark .slash-menu {
   border-color: #27272a;
-  background: #0f1113;
+  background: #09090b;
   box-shadow:
     rgba(255, 255, 255, 0.12) 0 0 15px,
     rgba(255, 255, 255, 0.08) 0 0 3px 1px;

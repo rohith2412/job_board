@@ -218,7 +218,7 @@ export default function DrawingCanvas({
     );
 
   return createPortal(
-    <div onPointerDownCapture={touch} onKeyDownCapture={touch} className="reblet-draw fixed inset-0 z-[95] bg-white dark:bg-[#0f1113]" role="dialog" aria-modal="true" aria-label="Drawing">
+    <div onPointerDownCapture={touch} onKeyDownCapture={touch} className="reblet-draw fixed inset-0 z-[95] bg-white dark:bg-[#09090b]" role="dialog" aria-modal="true" aria-label="Drawing">
       {canvas}
     </div>,
     document.body,

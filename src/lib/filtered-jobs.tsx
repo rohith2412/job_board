@@ -65,7 +65,7 @@ export async function FilteredJobsPage({
   );
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#0f1113]">
+    <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         <div className="px-6 pt-8 pb-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-100 tracking-tight">
