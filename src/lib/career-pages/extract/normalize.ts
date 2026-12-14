@@ -127,12 +127,12 @@ export function tidyPlace(p: string) {
 
 export function finish(job: ExtractedJob): ExtractedJob {
   const seen = new Set<string>();
-  const locations = job.locations
-    .map((l) => tidyPlace(decodeEntities(l).replace(/\s+/g, " ").trim()))
+  const locations = (job.locations ?? [])
+    .map((l) => tidyPlace(decodeEntities(String(l ?? "")).replace(/\s+/g, " ").trim()))
     .filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
   return {
     ...job,
-    title: cleanTitle(job.title),
+    title: cleanTitle(String(job.title ?? "")),
     locations,
     remote: job.remote || locations.some((l) => /\bremote\b/i.test(l)),
     department: decodeEntities(job.department ?? "").trim(),

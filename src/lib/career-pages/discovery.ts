@@ -1,0 +1,258 @@
+import mongoose from "mongoose";
+import { inUsOrCanada } from "@/lib/job-feeds";
+import { connectDB } from "@/lib/mongodb";
+import { DiscoveredBoard, type IDiscoveredBoard } from "@/models/DiscoveredBoard";
+import { JobCandidate } from "@/models/JobCandidate";
+import { MonitoredCompany, type CareerPageType } from "@/models/MonitoredCompany";
+import { SavedJob } from "@/models/SavedJob";
+import { boardUrl, detectFromUrl } from "./detect";
+import { extractJobs } from "./extract";
+import { READERS } from "./extract/ats";
+import { makeIo } from "./extract/io";
+import { inRegion } from "./extract/normalize";
+import { defaultDeps, type Deps } from "./http";
+import { validateCompany } from "./registry";
+
+// Finds companies to monitor without anyone importing them. Public job lists (SimplifyJobs' listings, updated
+// daily on GitHub) and the job links Reblet already has name thousands of company job boards; each new one is read
+// once, and the company is added when it has at least a few US or Canada jobs open. Adding stops once enough
+// companies are monitored for the monthly goal.
+
+export const DISCOVERY_SOURCES = [
+  { name: "SimplifyJobs new grad", url: "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json" },
+  { name: "SimplifyJobs internships", url: "https://raw.githubusercontent.com/SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json" },
+];
+// Stop adding once this many companies are active (about 20,000 jobs a month at the trial's rate).
+export const DISCOVERY_TARGET = 1_500;
+// A company is added when its board has at least this many US/Canada jobs open.
+export const MIN_REGION_JOBS = 3;
+// Boards that didn't qualify are read again after this long.
+const RECHECK_DAYS = 30;
+const DAY = 86_400_000;
+
+// ---- Settings ----
+
+const SETTINGS_ID = "career-pages-discovery";
+type DiscoverySettings = { _id: string; enabled?: boolean; refreshedAt?: Date; updatedAt?: Date };
+function settings() {
+  return mongoose.connection.collection<DiscoverySettings>("settings");
+}
+
+export async function getDiscovery() {
+  await connectDB();
+  const doc = await settings().findOne({ _id: SETTINGS_ID });
+  return { enabled: doc?.enabled ?? true, refreshedAt: doc?.refreshedAt ?? null, target: DISCOVERY_TARGET };
+}
+
+export async function setDiscovery(enabled: boolean) {
+  await connectDB();
+  await settings().updateOne({ _id: SETTINGS_ID }, { $set: { enabled, updatedAt: new Date() } }, { upsert: true });
+  return getDiscovery();
+}
+
+// ---- Finding boards ----
+
+export type FoundBoard = { key: string; type: CareerPageType; token: string; name: string; source: string; regionHits: number };
+
+// Boards in a list of job links: keeps the systems we can read, the company name seen most, and how many of the
+// links were for jobs in the US or Canada.
+export function boardsFromLinks(links: { url: string; company: string; locations?: string[] }[], source: string): FoundBoard[] {
+  const found = new Map<string, FoundBoard & { names: Map<string, number> }>();
+  for (const link of links) {
+    if (!link.url || !link.company) continue;
+    const d = detectFromUrl(link.url);
+    // SmartRecruiters' robots.txt asks bots not to read its job API.
+    if (!d.token || !READERS[d.type] || d.type === "smartrecruiters") continue;
+    // Greenhouse's own embed and API paths aren't companies.
+    if (d.type === "greenhouse" && ["embed", "v1", "api", "js"].includes(d.token.toLowerCase())) continue;
+    const key = `${d.type}:${d.token.toLowerCase()}`;
+    const entry = found.get(key) ?? { key, type: d.type, token: d.token, name: "", source, regionHits: 0, names: new Map() };
+    entry.names.set(link.company.trim(), (entry.names.get(link.company.trim()) ?? 0) + 1);
+    if (!link.locations || link.locations.some(inUsOrCanada)) entry.regionHits++;
+    found.set(key, entry);
+  }
+  return [...found.values()].map(({ names, ...b }) => ({ ...b, name: [...names.entries()].sort((a, z) => z[1] - a[1])[0][0].slice(0, 120) }));
+}
+
+type Listing = { company_name?: string; url?: string; locations?: string[] };
+
+// Reads the public lists and Reblet's own job links (at most once a day) and records boards not seen before.
+export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date()) {
+  await connectDB();
+  const { refreshedAt } = await getDiscovery();
+  if (refreshedAt && now.getTime() - refreshedAt.getTime() < DAY) return { skipped: true, found: 0, added: 0, errors: [] as string[] };
+  const io = makeIo(deps);
+  const boards: FoundBoard[] = [];
+  const errors: string[] = [];
+  for (const src of DISCOVERY_SOURCES) {
+    try {
+      const list = await io.json<Listing[]>(src.url, { maxBytes: 40_000_000 });
+      if (!Array.isArray(list)) throw new Error("not a list");
+      boards.push(...boardsFromLinks(list.map((l) => ({ url: l.url ?? "", company: l.company_name ?? "", locations: l.locations })), src.name));
+    } catch (err) {
+      errors.push(`${src.name}: ${(err as Error).message}`.slice(0, 200));
+    }
+  }
+  // Links Reblet already has: roles from Fantastic.jobs and the company feeds, and jobs on the board.
+  const [candidates, saved] = await Promise.all([
+    JobCandidate.find({}).sort({ firstSeenAt: -1 }).limit(20_000).select("applyUrl company location").lean() as unknown as Promise<{ applyUrl: string; company: string; location: string }[]>,
+    SavedJob.find({}).sort({ createdAt: -1 }).limit(20_000).select("applyUrl link company location").lean() as unknown as Promise<{ applyUrl?: string; link: string; company: string; location: string }[]>,
+  ]);
+  boards.push(
+    ...boardsFromLinks(
+      [
+        ...candidates.map((c) => ({ url: c.applyUrl, company: c.company, locations: [c.location] })),
+        ...saved.map((j) => ({ url: j.applyUrl || j.link, company: j.company, locations: [j.location] })),
+      ],
+      "Reblet job links"
+    )
+  );
+  let added = 0;
+  for (let i = 0; i < boards.length; i += 1000) {
+    const res = await DiscoveredBoard.bulkWrite(
+      boards.slice(i, i + 1000).map((b) => ({
+        updateOne: {
+          filter: { key: b.key },
+          update: { $setOnInsert: { key: b.key, type: b.type, token: b.token, name: b.name, source: b.source, status: "candidate", foundAt: now }, $max: { regionHits: b.regionHits } },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    );
+    added += res.upsertedCount;
+  }
+  // Only a successful read counts as the day's refresh, so a failed one is tried again next hour.
+  if (!errors.length || boards.length) await settings().updateOne({ _id: SETTINGS_ID }, { $set: { refreshedAt: now } }, { upsert: true });
+  return { skipped: false, found: boards.length, added, errors };
+}
+
+// ---- Checking and adding ----
+
+export type VerifyReport = { checked: number; added: number; names: string[]; tooFew: number; unreadable: number; exists: number; deferred: number; activeCompanies: number };
+
+// Answers that mean "not now" rather than "no": the board goes back in line, and its system is left alone for the
+// rest of the run.
+const NOT_NOW = new Set(["rate_limited", "blocked", "robots_unavailable", "timeout", "network_error", "server_error"]);
+
+async function claimNext(now: Date, skipTypes: Set<string>) {
+  const recheckBefore = new Date(now.getTime() - RECHECK_DAYS * DAY);
+  return (await DiscoveredBoard.findOneAndUpdate(
+    {
+      ...(skipTypes.size ? { type: { $nin: [...skipTypes] } } : {}),
+      $or: [
+        { status: "candidate" },
+        { status: { $in: ["too_few", "unreadable"] }, checkedAt: { $lt: recheckBefore } },
+        // A check that crashed an hour ago.
+        { status: "checking", checkedAt: { $lt: new Date(now.getTime() - 3_600_000) } },
+      ],
+    },
+    { $set: { status: "checking", checkedAt: now } },
+    { sort: { regionHits: -1, foundAt: 1 }, returnDocument: "after" }
+  ).lean()) as unknown as (IDiscoveredBoard & { _id: mongoose.Types.ObjectId }) | null;
+}
+
+// Reads waiting boards until the time budget is spent, adding companies with enough US/Canada jobs, until the
+// target number of active companies is reached.
+export async function verifyCandidates(opts: { budgetMs: number; concurrency?: number; deps?: Deps; now?: Date }): Promise<VerifyReport> {
+  await connectDB();
+  const deps = opts.deps ?? defaultDeps;
+  const started = Date.now();
+  const report: VerifyReport = { checked: 0, added: 0, names: [], tooFew: 0, unreadable: 0, exists: 0, deferred: 0, activeCompanies: 0 };
+  report.activeCompanies = await MonitoredCompany.countDocuments({ status: "active" });
+
+  const skipTypes = new Set<string>();
+  async function worker() {
+    while (Date.now() - started < opts.budgetMs && report.activeCompanies < DISCOVERY_TARGET) {
+      const board = await claimNext(opts.now ?? new Date(), skipTypes);
+      if (!board) return;
+      report.checked++;
+      const settle = (set: Record<string, unknown>) => DiscoveredBoard.updateOne({ _id: board._id }, { $set: set });
+      const url = boardUrl(board.type as CareerPageType, board.token);
+      const checked = url ? validateCompany({ name: board.name, careerPageUrl: url }) : null;
+      if (!checked?.ok) {
+        await settle({ status: "unreadable", note: checked ? checked.error : "No board address for this system." });
+        report.unreadable++;
+        continue;
+      }
+      const v = checked.value;
+      const nameRe = new RegExp(`^${v.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+      const already = (await MonitoredCompany.findOne({
+        $or: [{ careerPageUrl: v.careerPageUrl }, { careerPageType: v.careerPageType, atsToken: v.atsToken }, { name: nameRe }],
+      })
+        .select("_id")
+        .lean()) as { _id: mongoose.Types.ObjectId } | null;
+      if (already) {
+        await settle({ status: "exists", company: already._id });
+        report.exists++;
+        continue;
+      }
+      const x = await extractJobs({ ...v, scrapingMethod: "auto", etag: "", lastModified: "", contentHash: "" }, deps);
+      if (NOT_NOW.has(x.outcome)) {
+        skipTypes.add(board.type);
+        await settle({ status: "candidate", note: `Not now: ${x.outcome}` });
+        report.deferred++;
+        continue;
+      }
+      if (x.outcome !== "ok" || !x.jobs) {
+        await settle({ status: "unreadable", note: x.error || x.outcome });
+        report.unreadable++;
+        continue;
+      }
+      const ours = x.jobs.filter(inRegion).length;
+      if (ours < MIN_REGION_JOBS) {
+        await settle({ status: "too_few", regionJobs: ours, note: `${ours} US/Canada jobs open` });
+        report.tooFew++;
+        continue;
+      }
+      try {
+        const doc = await MonitoredCompany.create({ ...v, source: "discovered", nextCheckAt: new Date(), notes: `Found in ${board.source}.` });
+        await settle({ status: "added", regionJobs: ours, addedAt: new Date(), company: doc._id, note: "" });
+        report.added++;
+        report.activeCompanies++;
+        report.names.push(v.name);
+      } catch (err) {
+        if ((err as { code?: number })?.code === 11000) {
+          await settle({ status: "exists" });
+          report.exists++;
+        } else {
+          await settle({ status: "candidate" });
+          throw err;
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: opts.concurrency ?? 4 }, worker));
+  return report;
+}
+
+// One discovery step, for the hourly run: refresh the lists once a day, then check boards with the time given.
+export async function discover(opts: { budgetMs: number; deps?: Deps }) {
+  const { enabled } = await getDiscovery();
+  if (!enabled) return { enabled, refresh: null, verify: null };
+  const started = Date.now();
+  const refresh = await refreshCandidates(opts.deps);
+  const verify = await verifyCandidates({ budgetMs: Math.max(0, opts.budgetMs - (Date.now() - started)), deps: opts.deps });
+  return { enabled, refresh, verify };
+}
+
+export async function discoveryStats(now = new Date()) {
+  await connectDB();
+  const [settingsDoc, byStatus, added24h, discovered] = await Promise.all([
+    getDiscovery(),
+    DiscoveredBoard.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+    DiscoveredBoard.countDocuments({ addedAt: { $gte: new Date(now.getTime() - DAY) } }),
+    MonitoredCompany.countDocuments({ source: "discovered" }),
+  ]);
+  const by = Object.fromEntries(byStatus.map((s) => [s._id, s.n]));
+  return {
+    enabled: settingsDoc.enabled,
+    target: settingsDoc.target,
+    refreshedAt: settingsDoc.refreshedAt ? settingsDoc.refreshedAt.toISOString() : null,
+    boardsFound: byStatus.reduce((a, s) => a + s.n, 0),
+    waiting: (by.candidate ?? 0) + (by.checking ?? 0),
+    added24h,
+    companiesFound: discovered,
+    tooFew: by.too_few ?? 0,
+    unreadable: by.unreadable ?? 0,
+  };
+}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
+import { setDiscovery } from "@/lib/career-pages/discovery";
 import { setPublishing } from "@/lib/career-pages/jobs";
 import { engineStats } from "@/lib/career-pages/stats";
 
@@ -9,11 +10,14 @@ export async function GET() {
   return NextResponse.json(await engineStats());
 }
 
-// Turns publishing new jobs on or off: { publishing: boolean }.
+// Turns publishing new jobs, or finding new companies, on or off: { publishing?: boolean, discovery?: boolean }.
 export async function PATCH(req: NextRequest) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => null);
-  if (typeof body?.publishing !== "boolean") return NextResponse.json({ error: "Send { publishing: true | false }." }, { status: 400 });
-  await setPublishing(body.publishing);
+  const pub = body?.publishing;
+  const disc = body?.discovery;
+  if (typeof pub !== "boolean" && typeof disc !== "boolean") return NextResponse.json({ error: "Send { publishing } or { discovery } as true or false." }, { status: 400 });
+  if (typeof pub === "boolean") await setPublishing(pub);
+  if (typeof disc === "boolean") await setDiscovery(disc);
   return NextResponse.json(await engineStats());
 }

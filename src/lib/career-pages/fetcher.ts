@@ -94,6 +94,14 @@ export type PoliteOptions = {
 const nextSlot = new Map<string, number>();
 const DEFAULT_INTERVAL_MS = 1_000;
 
+// Hosts that share one rate limiter are spaced as one site: every company's Workday board sits behind the same
+// protection, which shows a bot check when it sees a burst across companies.
+const SHARED_HOSTS: { suffix: string; key: string; minIntervalMs: number }[] = [{ suffix: ".myworkdayjobs.com", key: "myworkdayjobs.com", minIntervalMs: 2_000 }];
+export function spacingFor(host: string) {
+  const shared = SHARED_HOSTS.find((h) => host.endsWith(h.suffix));
+  return shared ? { key: shared.key, minIntervalMs: shared.minIntervalMs } : { key: host, minIntervalMs: 0 };
+}
+
 async function waitForHost(host: string, intervalMs: number, deps: Deps) {
   const now = Date.now();
   const slot = Math.max(nextSlot.get(host) ?? 0, now);
@@ -128,8 +136,9 @@ export async function politeFetch(url: string, opts: PoliteOptions = {}, deps: D
     return done({ outcome: "unsafe_target", error: "Not a web address." });
   }
   if (!robots.allowed) return done({ outcome: robots.reason, error: robots.error });
-  const host = new URL(url).host;
-  const interval = Math.max((robots.crawlDelaySec ?? 0) * 1000, opts.minIntervalMs ?? deps.minIntervalMs ?? DEFAULT_INTERVAL_MS);
+  const spacing = spacingFor(new URL(url).host);
+  const host = spacing.key;
+  const interval = Math.max((robots.crawlDelaySec ?? 0) * 1000, opts.minIntervalMs ?? deps.minIntervalMs ?? DEFAULT_INTERVAL_MS, deps.minIntervalMs === 0 ? 0 : spacing.minIntervalMs);
 
   const headers: Record<string, string> = { ...opts.headers };
   if (opts.conditional !== false) {

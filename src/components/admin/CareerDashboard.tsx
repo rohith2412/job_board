@@ -55,10 +55,10 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
     return () => clearTimeout(t);
   }, [load, refresh]);
 
-  async function togglePublishing() {
+  async function toggle(what: "publishing" | "discovery") {
     if (!stats) return;
-    setBusy("publishing");
-    const res = await fetch("/api/admin/career-pages/stats", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publishing: !stats.publishing.enabled }) });
+    setBusy(what);
+    const res = await fetch("/api/admin/career-pages/stats", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [what]: !stats[what].enabled }) });
     setBusy("");
     if (res.ok) setStats(await res.json());
   }
@@ -77,7 +77,7 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
   }
 
   if (!stats) return <div className={`${card} h-40 animate-pulse`} aria-label="Loading engine stats" />;
-  const { companies, last24h, jobs, publishing, attention } = stats;
+  const { companies, last24h, jobs, publishing, discovery, attention } = stats;
   const successRate = last24h.checks ? Math.round((last24h.succeeded / last24h.checks) * 100) : 0;
   const goalShare = Math.min(100, Math.round((jobs.monthlyPace / jobs.goal) * 100));
   const outcomes = Object.entries(last24h.outcomes).sort((a, b) => b[1] - a[1]);
@@ -90,7 +90,7 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
             Monitoring
           </h2>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
-            Checked every hour. Publishing new jobs is{" "}
+            Runs by itself every hour: checks companies, publishes new jobs, closes gone ones and adds new companies. Publishing is{" "}
             <span className={publishing.enabled ? "font-semibold text-green-700 dark:text-green-400" : "font-semibold text-red-700 dark:text-red-400"}>
               {publishing.enabled ? "on" : "off"}
             </span>
@@ -101,10 +101,30 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
           <button className={button} disabled={busy === "run" || !companies.due} onClick={runNow} title={companies.due ? "" : "No company is due"}>
             {busy === "run" ? "Checking…" : `Run due checks (${n(companies.due)})`}
           </button>
-          <button className={button} disabled={busy === "publishing"} onClick={togglePublishing}>
+          <button className={button} disabled={busy === "publishing"} onClick={() => toggle("publishing")}>
             {publishing.enabled ? "Pause publishing" : "Resume publishing"}
           </button>
         </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 dark:bg-zinc-800/60 px-3 py-2.5 text-[11px] text-gray-600 dark:text-zinc-300">
+        <p>
+          <span className="font-semibold text-gray-900 dark:text-zinc-100">Finding companies automatically: </span>
+          {discovery.enabled ? (
+            companies.active >= discovery.target ? (
+              `paused at the target of ${n(discovery.target)} active companies`
+            ) : (
+              <>
+                {n(discovery.companiesFound)} added so far ({n(discovery.added24h)} in 24 h) · {n(discovery.waiting)} boards waiting to be checked · adds companies with 3+ US/Canada jobs until {n(discovery.target)} are monitored
+              </>
+            )
+          ) : (
+            "off"
+          )}
+        </p>
+        <button className={button} disabled={busy === "discovery"} onClick={() => toggle("discovery")}>
+          {discovery.enabled ? "Stop finding companies" : "Find companies automatically"}
+        </button>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">

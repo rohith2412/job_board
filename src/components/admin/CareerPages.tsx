@@ -522,7 +522,7 @@ export default function CareerPages() {
                         </span>
                       )}
                       {c.lastOutcome && good(c.lastOutcome) && ` · ${c.lastJobCount} jobs, ${c.lastRegionJobCount} in US/Canada`}
-                      {c.source === "csv" ? " · from CSV" : ""}
+                      {c.source === "csv" ? " · from CSV" : c.source === "discovered" ? " · found automatically" : ""}
                     </p>
                     {c.lastError && !good(c.lastOutcome) && <p className="mt-1 text-[11px] text-red-700 dark:text-red-400">{c.lastError}</p>}
                   </div>

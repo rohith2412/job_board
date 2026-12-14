@@ -61,3 +61,30 @@ export function detectFromUrl(address: string): Detected {
 export function isJobBoardSystem(type: CareerPageType) {
   return !["unknown", "jsonld", "html", "unsupported"].includes(type);
 }
+
+// The address of a company's board on its job-board system, from its id there.
+export function boardUrl(type: CareerPageType, token: string): string | null {
+  if (!token) return null;
+  switch (type) {
+    case "greenhouse":
+      return `https://boards.greenhouse.io/${token}`;
+    case "lever":
+      return `https://jobs.lever.co/${token}`;
+    case "ashby":
+      return `https://jobs.ashbyhq.com/${token}`;
+    case "workable":
+      return `https://apply.workable.com/${token}`;
+    case "recruitee":
+      return `https://${token}.recruitee.com`;
+    case "bamboohr":
+      return `https://${token}.bamboohr.com/careers`;
+    case "personio":
+      return `https://${token}.jobs.personio.de`;
+    case "workday": {
+      const [host, site] = token.split("/");
+      return host && site ? `https://${host}.myworkdayjobs.com/${site}` : null;
+    }
+    default:
+      return null;
+  }
+}

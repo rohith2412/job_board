@@ -74,7 +74,8 @@ export interface IMonitoredCompany {
   lastSuccessfulCheckAt?: Date;
   status: CompanyStatus;
   consecutiveFailures: number;
-  source: "manual" | "csv";
+  // Added by an admin, from a CSV, or found automatically (lib/career-pages/discovery.ts).
+  source: "manual" | "csv" | "discovered";
   notes: string;
   // The last check's result, and what the next check sends so an unchanged page isn't downloaded again.
   lastOutcome?: FetchOutcome;
@@ -111,7 +112,7 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     lastSuccessfulCheckAt: { type: Date },
     status: { type: String, enum: COMPANY_STATUSES, default: "active" },
     consecutiveFailures: { type: Number, default: 0 },
-    source: { type: String, enum: ["manual", "csv"], default: "manual" },
+    source: { type: String, enum: ["manual", "csv", "discovered"], default: "manual" },
     notes: { type: String, default: "" },
     lastOutcome: { type: String, enum: FETCH_OUTCOMES },
     lastStatusCode: { type: Number },

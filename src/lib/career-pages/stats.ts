@@ -2,6 +2,7 @@ import { connectDB } from "@/lib/mongodb";
 import { MonitoredCompany } from "@/models/MonitoredCompany";
 import { ScrapeLog } from "@/models/ScrapeLog";
 import { TrackedJob } from "@/models/TrackedJob";
+import { discoveryStats } from "./discovery";
 import { getPublishing } from "./jobs";
 
 const DAY = 86_400_000;
@@ -12,6 +13,7 @@ export type EngineStats = {
   last24h: { checks: number; succeeded: number; outcomes: Record<string, number>; avgMs: number; jobsFound: number; newJobs: number; closedJobs: number; published: number; duplicates: number };
   jobs: { open: number; queued: number; published30d: number; published7d: number; monthlyPace: number; goal: number };
   publishing: { enabled: boolean; perDay: number; leftToday: number };
+  discovery: Awaited<ReturnType<typeof discoveryStats>>;
   attention: { id: string; name: string; status: string; outcome: string | null; error: string; failures: number; lastCheckedAt: string | null }[];
 };
 
@@ -20,7 +22,7 @@ export async function engineStats(now = new Date()): Promise<EngineStats> {
   await connectDB();
   const t = now.getTime();
   const since = (days: number) => new Date(t - days * DAY);
-  const [statusCounts, unsupported, due, logs, open, queued, pub30, pub7, pub1, publishing, attention] = await Promise.all([
+  const [statusCounts, unsupported, due, logs, open, queued, pub30, pub7, pub1, publishing, discovery, attention] = await Promise.all([
     MonitoredCompany.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
     MonitoredCompany.countDocuments({ careerPageType: "unsupported" }),
     MonitoredCompany.countDocuments({ status: "active", nextCheckAt: { $lte: now } }),
@@ -45,6 +47,7 @@ export async function engineStats(now = new Date()): Promise<EngineStats> {
     TrackedJob.countDocuments({ publishedAt: { $gte: since(7) } }),
     TrackedJob.countDocuments({ publishedAt: { $gte: since(1) } }),
     getPublishing(),
+    discoveryStats(now),
     MonitoredCompany.find({ $or: [{ status: "failed" }, { status: "active", consecutiveFailures: { $gt: 0 } }] })
       .sort({ status: 1, consecutiveFailures: -1 })
       .limit(15)
@@ -83,6 +86,7 @@ export async function engineStats(now = new Date()): Promise<EngineStats> {
       monthlyPace: Math.round((pub7 / 7) * 30),
       goal: MONTHLY_GOAL,
     },
+    discovery,
     publishing: { enabled: publishing.enabled, perDay: publishing.perDay, leftToday: Math.max(0, publishing.perDay - pub1) },
     attention: attention.map((c) => ({
       id: String(c._id),
