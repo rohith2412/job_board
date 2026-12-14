@@ -1,5 +1,6 @@
 "use client";
 
+import { prettyLocation } from "@/lib/place-names";
 import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -558,7 +559,7 @@ function JobsFilterInner({
                           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                           <circle cx="12" cy="10" r="3" />
                         </svg>
-                        <span className="truncate">{job.location}</span>
+                        <span className="truncate">{prettyLocation(job.location)}</span>
                       </span>
                       {job.salary && (
                         <span className="text-sm font-semibold text-gray-900 dark:text-zinc-100">{formatSalary(job.salary)}</span>
@@ -612,7 +613,7 @@ function JobsFilterInner({
                                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                                   <circle cx="12" cy="10" r="3" />
                                 </svg>
-                                {job.location}
+                                {prettyLocation(job.location)}
                               </span>
                             )}
                             {job.salary && (
@@ -700,7 +701,7 @@ function JobsFilterInner({
                               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                               <circle cx="12" cy="10" r="3" />
                             </svg>
-                            {job.location}
+                            {prettyLocation(job.location)}
                           </span>
                           {job.location?.toLowerCase().includes("remote") && (
                             <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:text-emerald-400 dark:bg-emerald-500/15">

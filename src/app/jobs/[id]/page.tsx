@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getJobBySlug, getAllFeaturedJobs, getAdjacentJobs, getCompanyLogos, getRelatedJobs } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
+import { prettyLocation } from "@/lib/place-names";
 import PostedTime from "@/components/PostedTime";
 import ApplyButton from "@/components/ApplyButton";
 import JobDescription from "@/components/JobDescription";
@@ -96,7 +97,7 @@ export default async function JobDetailPage({
     );
   const companySlug = slugifyCompany(job.company);
 
-  const parsedLocation = parseJobLocation(job.location);
+  const parsedLocation = parseJobLocation(prettyLocation(job.location));
 
   const postedDate = job.createdAt
     ? new Date(job.createdAt).toISOString().split("T")[0]
@@ -235,7 +236,7 @@ export default async function JobDetailPage({
                             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
                             <circle cx="12" cy="10" r="3" />
                           </svg>
-                          {job.location}
+                          {prettyLocation(job.location)}
                         </span>
                       )}
                       {job.createdAt && <PostedTime date={job.createdAt} />}
@@ -308,7 +309,7 @@ export default async function JobDetailPage({
                 <dl className="flex flex-col divide-y divide-gray-100 text-sm dark:divide-white/10">
                   {job.salary && <Fact label="Pay" value={formatSalary(job.salary)} />}
                   {jobType && <Fact label="Type" value={jobType} />}
-                  {job.location && <Fact label="Location" value={job.location} />}
+                  {job.location && <Fact label="Location" value={prettyLocation(job.location)} />}
                   {parsedLocation.remote && <Fact label="Work" value="Remote" />}
                   {job.createdAt && <Fact label="Posted" value={<PostedTime date={job.createdAt} bare />} />}
                 </dl>

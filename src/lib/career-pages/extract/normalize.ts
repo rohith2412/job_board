@@ -1,3 +1,4 @@
+import { prettyLocation } from "@/lib/place-names";
 import { createHash } from "node:crypto";
 import { htmlToText, inUsOrCanada } from "@/lib/job-feeds";
 
@@ -120,6 +121,8 @@ export function roleKey(title: string) {
 
 // Some boards write places as codes: "US-CA-Menlo Park" or "USA - New York, NY" read better as "Menlo Park, CA".
 export function tidyPlace(p: string) {
+  const office = prettyLocation(p);
+  if (office !== p) return office;
   const coded = p.match(/^(?:US|USA|CA|CAN)\s*-\s*([A-Z]{2})\s*-\s*(.+)$/);
   if (coded) return `${coded[2].trim()}, ${coded[1]}`;
   return p.replace(/^(?:US|USA)\s+-\s+(?=.+,\s*[A-Z]{2}$)/, "");
