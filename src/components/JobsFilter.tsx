@@ -313,7 +313,7 @@ function JobsFilterInner({
 
   useEffect(() => {
     function updateView() {
-      setViewMode(window.innerWidth >= 640 ? "grid" : "list");
+      setViewMode("grid");
     }
     updateView();
     window.addEventListener("resize", updateView);
@@ -554,7 +554,7 @@ function JobsFilterInner({
           ) : (
             <>
             {viewMode === "grid" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
               {jobs.map((job) => (
                 <div
                   key={job.slug}
@@ -565,7 +565,7 @@ function JobsFilterInner({
                     onKeyDown={(e) => e.key === "Enter" && router.push(`/jobs/${job.slug}`)}
                     tabIndex={0}
                     role="link"
-                    className={`group block p-4 sm:p-5 h-full transition-all cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50`}
+                    className={`group block p-3 sm:p-5 h-full transition-all cursor-pointer hover:border-gray-200 dark:hover:border-white/15 hover:shadow-md hover:shadow-gray-100/50`}
                   >
                     <div className="flex flex-col gap-3 h-full">
                       <div className="flex items-center justify-between gap-2">
