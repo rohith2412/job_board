@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getJobBySlug, getAllFeaturedJobs, getAdjacentJobs, getCompanyLogos, getRelatedJobs } from "@/lib/data";
+import { getJobBySlug, getNewestFeaturedSlugs, getAdjacentJobs, getCompanyLogos, getRelatedJobs } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
 import { prettyLocation } from "@/lib/place-names";
@@ -12,9 +12,11 @@ import SharePrompt from "@/components/SharePrompt";
 import ShareButton from "@/components/ShareButton";
 import { jobSeoTitle, jobSeoDescription } from "@/lib/job-seo";
 
+// Build only the newest jobs ahead of time; building every job page made deploys slow and fail at thousands of jobs.
+// Any other job page is built on its first visit and cached.
 export async function generateStaticParams() {
-  const jobs = await getAllFeaturedJobs();
-  return jobs.map((job: { slug: string }) => ({ id: job.slug }));
+  const slugs = await getNewestFeaturedSlugs(200);
+  return slugs.map((id) => ({ id }));
 }
 
 export async function generateMetadata({

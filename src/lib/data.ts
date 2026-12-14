@@ -78,14 +78,26 @@ export async function getJobBySlug(slug: string) {
   return JSON.parse(JSON.stringify(job));
 }
 
+// Every published job, without the long fields (full description etc.): only what lists, counts and the sitemap
+// need. With thousands of jobs, loading full descriptions made this too slow and too large to cache.
 export async function getAllFeaturedJobs() {
   "use cache";
   cacheLife("minutes");
   await connectDB();
   const jobs = await SavedJob.find({ featured: true })
+    .select("slug title company location snippet salary experienceType createdAt updatedAt")
     .sort({ company: 1, title: 1 })
     .lean();
   return JSON.parse(JSON.stringify(jobs));
+}
+
+// The newest published jobs' slugs: the job pages built ahead of time. The rest are built on their first visit.
+export async function getNewestFeaturedSlugs(limit: number): Promise<string[]> {
+  "use cache";
+  cacheLife("minutes");
+  await connectDB();
+  const jobs = await SavedJob.find({ featured: true }).select("slug").sort({ createdAt: -1 }).limit(limit).lean();
+  return jobs.map((j) => String(j.slug));
 }
 
 // Employer-uploaded logos win over the logos saved for feed companies.

@@ -20,7 +20,13 @@ export async function connectDB() {
   }
 
   if (!cached.mongoose.promise) {
-    cached.mongoose.promise = mongoose.connect(MONGODB_URI);
+    cached.mongoose.promise = mongoose.connect(MONGODB_URI, {
+      // Each running copy of the site on Vercel keeps its own pool. The driver's default of 100 per copy let a burst
+      // of traffic (many copies at once) reach the free cluster's 500-connection limit, so keep each pool small...
+      maxPoolSize: 5,
+      // ...and close connections that sit unused, so idle copies give theirs back.
+      maxIdleTimeMS: 10_000,
+    });
   }
 
   cached.mongoose.conn = await cached.mongoose.promise;
