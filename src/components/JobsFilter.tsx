@@ -588,7 +588,7 @@ function JobsFilterInner({
                               className="w-7 h-7 rounded-md object-contain bg-white dark:bg-[#09090b] p-0.5 border border-gray-200 dark:border-white/15 flex-shrink-0"
                             />
                           ) : (
-                            <span className="w-7 h-7 rounded-md bg-green-200 dark:bg-green-500/20 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-xs flex-shrink-0" aria-hidden="true">
+                            <span className="w-7 h-7 rounded-md bg-gray-900 dark:bg-white flex items-center justify-center text-white dark:text-black font-bold text-xs flex-shrink-0" aria-hidden="true">
                               {job.company.charAt(0)}
                             </span>
                           )}
@@ -645,7 +645,7 @@ function JobsFilterInner({
                               className="w-10 h-10 rounded-lg object-contain bg-white dark:bg-[#09090b] p-0.5 border border-gray-200 dark:border-white/15 flex-shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-lg bg-green-200 dark:bg-green-500/20 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0">
+                            <div className="w-10 h-10 rounded-lg bg-gray-900 dark:bg-white flex items-center justify-center text-white dark:text-black font-bold text-sm flex-shrink-0">
                               {job.company.charAt(0)}
                             </div>
                           )}
@@ -731,7 +731,7 @@ function JobsFilterInner({
                                 className="w-7 h-7 rounded-md object-contain bg-white dark:bg-[#09090b] p-0.5 border border-gray-200 dark:border-white/15 flex-shrink-0"
                               />
                             ) : (
-                              <span className="w-7 h-7 rounded-md bg-green-200 dark:bg-green-500/20 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-xs flex-shrink-0" aria-hidden="true">
+                              <span className="w-7 h-7 rounded-md bg-gray-900 dark:bg-white flex items-center justify-center text-white dark:text-black font-bold text-xs flex-shrink-0" aria-hidden="true">
                                 {job.company.charAt(0)}
                               </span>
                             )}

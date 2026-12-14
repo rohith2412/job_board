@@ -92,6 +92,8 @@ export interface IMonitoredCompany {
   jobsSyncedAt?: Date;
   // Held by the scheduler run checking it, so overlapping runs never check it twice.
   leaseUntil?: Date;
+  // When the company's website and logo were last looked for on its job board (when the website wasn't known).
+  logoCheckedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -124,6 +126,7 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     lastRegionJobCount: { type: Number, default: 0 },
     jobsSyncedAt: { type: Date },
     leaseUntil: { type: Date },
+    logoCheckedAt: { type: Date },
   },
   { timestamps: true, collection: "monitored_companies" }
 );

@@ -1,6 +1,6 @@
 import mongoose, { type Types } from "mongoose";
+import { ensureMonitoredCompanyLogo } from "./identity";
 import { revalidatePath } from "next/cache";
-import { ensureCompanyLogo } from "@/lib/company-logos";
 import { slugify, uniqueSlug } from "@/lib/job-review";
 import { connectDB } from "@/lib/mongodb";
 import { MonitoredCompany, type CareerPageType, type IMonitoredCompany } from "@/models/MonitoredCompany";
@@ -341,9 +341,10 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
     counts.published++;
     counts.slugs.push(slug);
     budget--;
-    if (opts.logos !== false && company.domain && !logoDone.has(company.name)) {
+    // The logo, from the company's website or, when that isn't known yet, from its job board page.
+    if (opts.logos !== false && !logoDone.has(company.name)) {
       logoDone.add(company.name);
-      await ensureCompanyLogo(company.name, company.domain, { revalidate: false }).catch(() => "");
+      await ensureMonitoredCompanyLogo(company, deps).catch(() => "");
     }
   }
   counts.leftToday = Math.max(0, counts.leftToday - counts.published);

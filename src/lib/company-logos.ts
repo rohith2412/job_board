@@ -119,6 +119,8 @@ async function fetchLogo(domain: string, name: string, hint = "") {
     const given = await tryImage(hint);
     if (given) return given;
   }
+  // Without the company's website, the logo it gave is all there is to try.
+  if (!domain) return null;
   const direct = (await tryImage(`https://${domain}/apple-touch-icon.png`)) ?? (await tryImage(`https://www.${domain}/apple-touch-icon.png`));
   if (direct) return direct;
   for (const icon of (await declaredIcons(domain)).slice(0, 4)) {
@@ -141,7 +143,9 @@ export async function ensureCompanyLogo(name: string, domain: string, { revalida
   const image = await fetchLogo(domain, name, hint);
   if (!image) return "";
   const ext = { "image/png": "png", "image/webp": "webp", "image/svg+xml": "svg" }[image.type] ?? "jpg";
-  const url = await uploadToR2(`company-logos/${domain.replace(/[^a-z0-9.-]/gi, "")}.${ext}`, image.buf, image.type);
+  // Stored under the website's domain, or the company's name when the logo came from its job board alone.
+  const key = domain.replace(/[^a-z0-9.-]/gi, "") || `name-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  const url = await uploadToR2(`company-logos/${key}.${ext}`, image.buf, image.type);
   await CompanyLogo.updateOne({ name }, { $set: { name, domain, logo: url } }, { upsert: true });
   if (revalidate) revalidateTag(COMPANY_LOGOS_TAG, "max");
   return url;
