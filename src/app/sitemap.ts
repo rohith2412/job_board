@@ -31,12 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "hourly",
       priority: 1,
     },
-    {
-      url: "https://www.reblet.com/jobs",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
+    // /jobs itself needs sign-in, so it isn't listed; each job and the internship, new-grad, remote and city lists are.
     {
       url: "https://www.reblet.com/companies",
       lastModified: new Date(),

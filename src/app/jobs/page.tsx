@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
 import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
@@ -30,6 +33,13 @@ export default async function JobsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const params = await searchParams;
+  // Browsing the job list needs an account; each job's own page (/jobs/[id]) stays public, so search engines still
+  // list every job.
+  await connection();
+  if (!(await getViewer())) {
+    const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
+    redirect(`/login?callbackUrl=${encodeURIComponent(`/jobs${qs ? `?${qs}` : ""}`)}`);
+  }
   const pageSize = 10;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
