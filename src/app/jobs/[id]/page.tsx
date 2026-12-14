@@ -8,7 +8,6 @@ import { prettyLocation } from "@/lib/place-names";
 import PostedTime from "@/components/PostedTime";
 import ApplyButton from "@/components/ApplyButton";
 import JobDescription from "@/components/JobDescription";
-import SharePrompt from "@/components/SharePrompt";
 import ShareButton from "@/components/ShareButton";
 import { jobSeoTitle, jobSeoDescription } from "@/lib/job-seo";
 
@@ -265,7 +264,6 @@ export default async function JobDetailPage({
 
                 {applyCta("lg")}
               </article>
-              <SharePrompt title={job.title} company={job.company} slug={id} />
 
               {/* Previous and next roles, with their titles */}
               {(adjacent.prev || adjacent.next) && (
