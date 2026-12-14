@@ -524,7 +524,7 @@ function JobsFilterInner({
             {jobs.map((job) => (
               <div
                 key={job.slug}
-                className="relative rounded-2xl bg-gray-100 dark:bg-white/[0.03] overflow-hidden"
+                className="relative bg-gray-100 dark:bg-white/[0.015] overflow-hidden"
               >
                 <div
                   onClick={() => router.push(`/jobs/${job.slug}`)}
@@ -582,7 +582,7 @@ function JobsFilterInner({
               job.source === "company" ? (
                 <div
                   key={job.slug}
-                  className="relative rounded-2xl bg-gray-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:bg-white/[0.03] dark:shadow-none overflow-hidden"
+                  className="relative bg-gray-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:bg-white/[0.015] dark:shadow-none overflow-hidden"
                 >
                   <div
                     onClick={() => router.push(`/jobs/${job.slug}`)}
@@ -665,7 +665,7 @@ function JobsFilterInner({
               ) : (
                 <div
                   key={job.slug}
-                  className="relative rounded-2xl bg-gray-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:bg-white/[0.03] dark:shadow-none overflow-hidden"
+                  className="relative bg-gray-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:bg-white/[0.015] dark:shadow-none overflow-hidden"
                 >
                   <div
                     onClick={() => router.push(`/jobs/${job.slug}`)}
