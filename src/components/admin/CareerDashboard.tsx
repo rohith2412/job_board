@@ -39,7 +39,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-// The engine at a glance: what was checked and published in the last day, progress to the monthly goal, and the
+// The engine at a glance: what was checked and published in the last day, the monthly pace, and the
 // companies that need a look.
 export default function CareerDashboard({ refresh, onRan }: { refresh: number; onRan: (message: string) => void }) {
   const [stats, setStats] = useState<EngineStats | null>(null);
@@ -79,7 +79,6 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
   if (!stats) return <div className={`${card} h-40 animate-pulse`} aria-label="Loading engine stats" />;
   const { companies, last24h, jobs, publishing, discovery, attention } = stats;
   const successRate = last24h.checks ? Math.round((last24h.succeeded / last24h.checks) * 100) : 0;
-  const goalShare = Math.min(100, Math.round((jobs.monthlyPace / jobs.goal) * 100));
   const outcomes = Object.entries(last24h.outcomes).sort((a, b) => b[1] - a[1]);
 
   const nextRun = new Date();
@@ -104,19 +103,9 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Tile label="Jobs published today" value={n(last24h.published)} note="last 24 hours" />
-        <Tile label="Jobs published this month" value={n(jobs.published30d)} note={`goal ${n(jobs.goal)}`} />
+        <Tile label="Jobs published this month" value={n(jobs.published30d)} note={`on pace for ${n(jobs.monthlyPace)} a month`} />
         <Tile label="Companies watched" value={n(companies.active)} note={`${n(discovery.added24h)} added today`} />
         <Tile label="Open US/Canada jobs" value={n(jobs.open)} note="at those companies" />
-      </div>
-
-      <div className="mt-3">
-        <div className="flex justify-between text-[11px] text-gray-500 dark:text-zinc-400">
-          <span>On pace for {n(jobs.monthlyPace)} jobs a month</span>
-          <span className="tabular-nums">{goalShare}% of {n(jobs.goal)}</span>
-        </div>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-zinc-800" role="progressbar" aria-valuenow={goalShare} aria-valuemin={0} aria-valuemax={100} aria-label="Monthly pace toward the goal">
-          <div className="h-full rounded-full bg-gray-900 dark:bg-zinc-100" style={{ width: `${goalShare}%` }} />
-        </div>
       </div>
 
       <details className="mt-3 border-t border-gray-100 dark:border-zinc-800 pt-3 text-[11px] text-gray-600 dark:text-zinc-300">
@@ -127,7 +116,7 @@ export default function CareerDashboard({ refresh, onRan }: { refresh: number; o
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Tile label="New jobs seen in 24 h" value={n(last24h.newJobs)} note={`${n(last24h.closedJobs)} closed · ${n(last24h.duplicates)} duplicates skipped`} />
           <Tile label="Checks in 24 h" value={n(last24h.checks)} note={last24h.checks ? `${successRate}% read · avg ${(last24h.avgMs / 1000).toFixed(1)} s` : "None yet"} />
-          <Tile label="Waiting to publish" value={n(jobs.queued)} note={`${n(publishing.leftToday)} of ${n(publishing.perDay)} left today`} />
+          <Tile label="Waiting to publish" value={n(jobs.queued)} note={publishing.perDay === null ? "no daily limit" : `${n(publishing.leftToday ?? 0)} of ${n(publishing.perDay)} left today`} />
           <Tile label="Boards to look at" value={n(discovery.waiting)} note={`${n(discovery.companiesFound)} companies found so far`} />
         </div>
 

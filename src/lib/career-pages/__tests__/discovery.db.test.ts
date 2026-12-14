@@ -43,7 +43,7 @@ describe.skipIf(!enabled)("finding companies in the demo database", () => {
     const api = (t: string) => `https://boards-api.greenhouse.io/v1/boards/${t}${RUN}/jobs`;
     const { deps } = fakeDeps({
       [api("big")]: () => json({ jobs: [job(1, "Austin, TX"), job(2, "Toronto, ON"), job(3, "Remote - US"), job(4, "Berlin")] }),
-      [api("small")]: () => json({ jobs: [job(1, "Austin, TX"), job(2, "Paris")] }),
+      [api("small")]: () => json({ jobs: [job(1, "London, UK"), job(2, "Paris")] }),
       [api("busy")]: () => json({ error: "slow down" }, { status: 429, headers: { "retry-after": "60" } }),
     });
     const { verifyCandidates } = await import("../discovery");

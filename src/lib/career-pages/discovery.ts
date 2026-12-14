@@ -22,10 +22,10 @@ export const DISCOVERY_SOURCES = [
   { name: "SimplifyJobs new grad", url: "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json" },
   { name: "SimplifyJobs internships", url: "https://raw.githubusercontent.com/SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json" },
 ];
-// Stop adding once this many companies are active (about 20,000 jobs a month at the trial's rate).
-export const DISCOVERY_TARGET = 1_500;
+// No cap on how many companies are monitored: every qualifying board found is added.
+export const DISCOVERY_TARGET = Number.POSITIVE_INFINITY;
 // A company is added when its board has at least this many US/Canada jobs open.
-export const MIN_REGION_JOBS = 3;
+export const MIN_REGION_JOBS = 1;
 // Boards that didn't qualify are read again after this long.
 const RECHECK_DAYS = 30;
 const DAY = 86_400_000;
@@ -246,7 +246,8 @@ export async function discoveryStats(now = new Date()) {
   const by = Object.fromEntries(byStatus.map((s) => [s._id, s.n]));
   return {
     enabled: settingsDoc.enabled,
-    target: settingsDoc.target,
+    // null: no limit on how many companies are added.
+    target: Number.isFinite(settingsDoc.target) ? settingsDoc.target : null,
     refreshedAt: settingsDoc.refreshedAt ? settingsDoc.refreshedAt.toISOString() : null,
     boardsFound: byStatus.reduce((a, s) => a + s.n, 0),
     waiting: (by.candidate ?? 0) + (by.checking ?? 0),

@@ -44,7 +44,7 @@ export async function runDueChecks(
   opts: { budgetMs?: number; discoverMs?: number; publishGraceMs?: number; concurrency?: number; publishLimit?: number; logos?: boolean; only?: string[] } = {},
   deps: Deps = defaultDeps
 ): Promise<RunReport> {
-  const { budgetMs = 150_000, discoverMs = 50_000, publishGraceMs = 40_000, concurrency = 6, publishLimit = 100, logos = true } = opts;
+  const { budgetMs = 150_000, discoverMs = 50_000, publishGraceMs = 40_000, concurrency = 6, publishLimit = 5_000, logos = true } = opts;
   await connectDB();
   const started = Date.now();
   const deadline = started + budgetMs + discoverMs + publishGraceMs;

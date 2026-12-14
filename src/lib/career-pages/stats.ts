@@ -6,13 +6,13 @@ import { discoveryStats } from "./discovery";
 import { getPublishing } from "./jobs";
 
 const DAY = 86_400_000;
-export const MONTHLY_GOAL = 20_000;
 
 export type EngineStats = {
   companies: { total: number; active: number; paused: number; failed: number; unsupported: number; due: number };
   last24h: { checks: number; succeeded: number; outcomes: Record<string, number>; avgMs: number; jobsFound: number; newJobs: number; closedJobs: number; published: number; duplicates: number };
-  jobs: { open: number; queued: number; published30d: number; published7d: number; monthlyPace: number; goal: number };
-  publishing: { enabled: boolean; perDay: number; leftToday: number };
+  jobs: { open: number; queued: number; published30d: number; published7d: number; monthlyPace: number };
+  // perDay and leftToday are null when there is no daily limit.
+  publishing: { enabled: boolean; perDay: number | null; leftToday: number | null };
   discovery: Awaited<ReturnType<typeof discoveryStats>>;
   attention: { id: string; name: string; status: string; outcome: string | null; error: string; failures: number; lastCheckedAt: string | null }[];
 };
@@ -84,10 +84,13 @@ export async function engineStats(now = new Date()): Promise<EngineStats> {
       published7d: pub7,
       // This week's rate, over a month.
       monthlyPace: Math.round((pub7 / 7) * 30),
-      goal: MONTHLY_GOAL,
     },
     discovery,
-    publishing: { enabled: publishing.enabled, perDay: publishing.perDay, leftToday: Math.max(0, publishing.perDay - pub1) },
+    publishing: {
+      enabled: publishing.enabled,
+      perDay: Number.isFinite(publishing.perDay) ? publishing.perDay : null,
+      leftToday: Number.isFinite(publishing.perDay) ? Math.max(0, publishing.perDay - pub1) : null,
+    },
     attention: attention.map((c) => ({
       id: String(c._id),
       name: c.name,

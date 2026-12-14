@@ -12,16 +12,16 @@ import { experienceType, fingerprint, inRegion, locationLabel, roleKey, type Ext
 import { defaultDeps, type Deps } from "./http";
 
 const DAY = 86_400_000;
-// On a company's first read, only jobs posted this recently count as new.
-const BASELINE_NEW_DAYS = 7;
+// On a company's first read, jobs posted this recently are published too (older ones are likely filled).
+const BASELINE_NEW_DAYS = 30;
 // A job that appears now but was posted this long ago is an old listing resurfacing, not a new one.
 const STALE_POSTING_DAYS = 45;
 // Queued jobs not published within this long are dropped.
 const QUEUE_DAYS = 14;
-// At most this many jobs go on Reblet per 24 hours (20k a month is about 670 a day).
-export const PUBLISH_PER_DAY = 1000;
-// And at most this many per company per check, so one big employer can't crowd out the rest.
-export const PUBLISH_PER_CHECK = 25;
+// No daily limit: every new US/Canada job is published, as fast as each run's time allows.
+export const PUBLISH_PER_DAY = Number.POSITIVE_INFINITY;
+// Per company per check; the run's deadline is the real bound. Leftovers are published by the next run.
+export const PUBLISH_PER_CHECK = 500;
 
 // ---- Settings ----
 
