@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
@@ -7,6 +6,7 @@ import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
 import NewRoleToast from "@/components/NewRoleToast";
+import JobsSignInWall from "@/components/JobsSignInWall";
 
 export const instant = false;
 
@@ -33,25 +33,24 @@ export default async function JobsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const params = await searchParams;
-  // Browsing the job list needs an account; each job's own page (/jobs/[id]) stays public, so search engines still
-  // list every job.
+  // Browsing the job list needs an account: signed out, the first page shows blurred under a sign-in panel. Each
+  // job's own page (/jobs/[id]) stays public, so search engines still list every job.
   await connection();
-  if (!(await getViewer())) {
-    const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
-    redirect(`/login?callbackUrl=${encodeURIComponent(`/jobs${qs ? `?${qs}` : ""}`)}`);
-  }
+  const signedIn = Boolean(await getViewer());
   const pageSize = 10;
-  const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
+  const requestedPage = signedIn ? Math.max(1, parseInt(params.page || "1", 10) || 1) : 1;
 
   const filters: JobFilters = {};
-  if (params.q) filters.search = params.q;
-  if (params.location) filters.location = params.location;
-  if (params.company) filters.company = params.company;
-  if (params.type) filters.experienceType = params.type;
-  if (params.remote === "true") filters.remote = true;
-  if (params.date) {
-    const d = parseInt(params.date, 10);
-    if (d > 0) filters.dateDays = d;
+  if (signedIn) {
+    if (params.q) filters.search = params.q;
+    if (params.location) filters.location = params.location;
+    if (params.company) filters.company = params.company;
+    if (params.type) filters.experienceType = params.type;
+    if (params.remote === "true") filters.remote = true;
+    if (params.date) {
+      const d = parseInt(params.date, 10);
+      if (d > 0) filters.dateDays = d;
+    }
   }
 
   const hasFilters = Object.keys(filters).length > 0;
@@ -104,16 +103,21 @@ export default async function JobsPage({
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         {currentPage === 1 && !hasFilters && <FeaturedStudentsStrip />}
-        <JobsFilter
-          jobs={serialized}
-          locations={filterOptions.countries}
-          companies={filterOptions.companies}
-          experienceTypes={filterOptions.types}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalJobs={totalCount}
-          hasFilters={hasFilters}
-        />
+        <div className="relative flex flex-1 flex-col">
+          <div className={signedIn ? "contents" : "pointer-events-none select-none blur-[5px]"} aria-hidden={!signedIn || undefined} inert={!signedIn || undefined}>
+            <JobsFilter
+              jobs={serialized}
+              locations={filterOptions.countries}
+              companies={filterOptions.companies}
+              experienceTypes={filterOptions.types}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalJobs={totalCount}
+              hasFilters={hasFilters}
+            />
+          </div>
+          {!signedIn && <JobsSignInWall />}
+        </div>
       </div>
       <NewRoleToast />
     </main>
