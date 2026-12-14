@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import CareerDashboard from "./CareerDashboard";
 
 type Company = {
   id: string;
@@ -205,6 +206,7 @@ export default function CareerPages() {
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [logsFor, setLogsFor] = useState<string | null>(null);
   const [logs, setLogs] = useState<Log[] | null>(null);
+  const [statsKey, setStatsKey] = useState(0);
 
   const load = useCallback(async () => {
     const qs = new URLSearchParams({ q: query, status, page: String(page) });
@@ -280,6 +282,7 @@ export default function CareerPages() {
     setMessage(`${c.name}: ${describe(r)}${r.error ? `. ${r.error}` : ""}.${sample}`);
     if (logsFor === c.id) loadLogs(c.id);
     load();
+    setStatsKey((k) => k + 1);
   }
 
   function toggleLogs(id: string) {
@@ -320,6 +323,13 @@ export default function CareerPages() {
 
   return (
     <div className="flex flex-col gap-3 px-4 py-4 pb-24 sm:px-6">
+      <CareerDashboard
+        refresh={statsKey}
+        onRan={(m) => {
+          setMessage(m);
+          load();
+        }}
+      />
       <div className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

@@ -57,5 +57,11 @@ describe.skipIf(!enabled)("scheduled checks in the demo database", () => {
     expect(after.every((c) => !c.leaseUntil)).toBe(true);
     expect(after[0].nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 23 * 3_600_000);
     expect(after[0].lastJobCount).toBe(1);
+
+    const { engineStats } = await import("../stats");
+    const stats = await engineStats();
+    expect(stats.companies.total).toBeGreaterThanOrEqual(4);
+    expect(stats.last24h.checks).toBeGreaterThanOrEqual(2);
+    expect(stats.last24h.outcomes.ok).toBeGreaterThanOrEqual(2);
   });
 });
