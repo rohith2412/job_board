@@ -523,7 +523,7 @@ function JobsFilterInner({
             {jobs.map((job) => (
               <div
                 key={job.slug}
-                className="relative rounded-2xl border border-gray-100 bg-white dark:border-white/10 dark:bg-[#0f1113] overflow-hidden"
+                className="relative rounded-2xl border border-gray-100 bg-gray-100 dark:border-white/10 dark:bg-white/10 overflow-hidden"
               >
                 <div
                   onClick={() => router.push(`/jobs/${job.slug}`)}
@@ -563,7 +563,7 @@ function JobsFilterInner({
                       {job.salary && (
                         <span className="text-sm font-semibold text-gray-900 dark:text-zinc-100">{formatSalary(job.salary)}</span>
                       )}
-                      <div className="flex items-center justify-between pt-2 mt-1 border-t border-gray-100 dark:border-white/10">
+                      <div className="flex items-center justify-between pt-2 mt-1 border-t border-gray-200 dark:border-white/10">
                         <p className="text-xs text-gray-400 dark:text-zinc-500">
                           {now ? timeAgo(job.createdAt, now) : ""}
                         </p>
@@ -581,7 +581,7 @@ function JobsFilterInner({
               job.source === "company" ? (
                 <div
                   key={job.slug}
-                  className="relative rounded-2xl border border-gray-100 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:border-white/10 dark:bg-[#0f1113] dark:shadow-none overflow-hidden"
+                  className="relative rounded-2xl border border-gray-100 bg-gray-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:border-white/10 dark:bg-white/10 dark:shadow-none overflow-hidden"
                 >
                   <div
                     onClick={() => router.push(`/jobs/${job.slug}`)}
@@ -664,7 +664,7 @@ function JobsFilterInner({
               ) : (
                 <div
                   key={job.slug}
-                  className="relative rounded-2xl border border-gray-100 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:border-white/10 dark:bg-[#0f1113] dark:shadow-none overflow-hidden"
+                  className="relative rounded-2xl border border-gray-100 bg-gray-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md hover:shadow-gray-100/60 dark:border-white/10 dark:bg-white/10 dark:shadow-none overflow-hidden"
                 >
                   <div
                     onClick={() => router.push(`/jobs/${job.slug}`)}
