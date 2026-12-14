@@ -48,6 +48,7 @@ export default async function JobsPage({
     if (params.type) filters.experienceType = params.type;
     if (params.remote === "true") filters.remote = true;
     if (params.pay === "1") filters.withPay = true;
+    if (params.roles) filters.roles = params.roles;
     if (params.date) {
       const d = parseInt(params.date, 10);
       if (d > 0) filters.dateDays = d;

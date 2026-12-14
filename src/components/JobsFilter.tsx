@@ -275,6 +275,7 @@ function JobsFilterInner({
   const selectedType = searchParams.get("type");
   const remoteOnly = searchParams.get("remote") === "true";
   const withPay = searchParams.get("pay") === "1";
+  const selectedRoles = searchParams.get("roles");
   const dateFilter = searchParams.get("date") ? parseInt(searchParams.get("date")!, 10) : null;
   const searchParam = searchParams.get("q") || "";
   const [searchInput, setSearchInput] = useState(searchParam);
@@ -343,7 +344,7 @@ function JobsFilterInner({
 
   // Each Level and Location choice counts on its own.
   const activeCount =
-    splitMulti(selectedLocation).length + splitMulti(selectedType).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
+    splitMulti(selectedLocation).length + splitMulti(selectedType).length + splitMulti(selectedRoles).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
 
   const searchBox = (
     <div className="relative flex-1">
@@ -483,6 +484,7 @@ function JobsFilterInner({
         location={selectedLocation}
         remote={remoteOnly}
         withPay={withPay}
+        roles={selectedRoles}
         update={updateFilters}
       />
 

@@ -13,6 +13,8 @@ export interface JobFilters {
   company?: string;
   experienceType?: string;
   remote?: boolean;
+  // Role words chosen from the suggestions (joined with "|"): a job matches if its title has any of them.
+  roles?: string;
   // Only jobs that state their pay.
   withPay?: boolean;
   dateDays?: number;
@@ -63,6 +65,12 @@ async function buildFilterQuery(filters: JobFilters) {
   // Several levels can be chosen together.
   const levels = splitMulti(filters.experienceType);
   if (levels.length) query.experienceType = levels.length === 1 ? levels[0] : { $in: levels };
+
+  const roles = splitMulti(filters.roles);
+  if (roles.length) {
+    const anyRole = roles.map((r) => ({ title: { $regex: r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }));
+    query.$and = [...(query.$and ?? []), { $or: anyRole }];
+  }
 
   if (filters.withPay) {
     query.salary = { $nin: ["", null] };

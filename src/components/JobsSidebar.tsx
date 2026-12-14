@@ -59,6 +59,7 @@ export default function JobsSidebar({
   location,
   remote,
   withPay,
+  roles,
   update,
 }: {
   search: string;
@@ -73,6 +74,7 @@ export default function JobsSidebar({
   location: string | null;
   remote: boolean;
   withPay: boolean;
+  roles: string | null;
   update: (u: Record<string, string | null>) => void;
 }) {
   // Level and Location take several choices at once.
@@ -118,9 +120,10 @@ export default function JobsSidebar({
         </div>
         <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Suggested searches">
           {SUGGESTIONS.map((s) => {
-            const on = search.trim().toLowerCase() === s.q.toLowerCase();
+            // Several can be chosen at once; a job matches any of them. The search box narrows them further.
+            const on = splitMulti(roles).includes(s.q);
             return (
-              <button key={s.label} onClick={() => onSearch(on ? "" : s.q)} className={chip(on)} aria-pressed={on}>
+              <button key={s.label} onClick={() => update({ roles: toggleMulti(roles, s.q) })} className={chip(on)} aria-pressed={on}>
                 {s.label}
               </button>
             );
