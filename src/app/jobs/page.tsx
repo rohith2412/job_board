@@ -3,6 +3,7 @@ import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, ge
 import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
+import NewRoleToast from "@/components/NewRoleToast";
 
 export const instant = false;
 
@@ -104,6 +105,7 @@ export default async function JobsPage({
           hasFilters={hasFilters}
         />
       </div>
+      <NewRoleToast />
     </main>
   );
 }
