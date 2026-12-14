@@ -68,7 +68,7 @@ export default function JobsSidebar({
   return (
     <aside
       aria-label="Search and filters"
-      className="hidden lg:block lg:sticky lg:top-[calc(var(--header-h)+20px)] w-72 shrink-0 bg-gray-100 dark:bg-white/[0.015] max-h-[calc(100vh-var(--header-h)-40px)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="hidden lg:block lg:sticky lg:top-[calc(var(--header-h)+20px)] w-72 shrink-0 bg-gray-50 dark:bg-white/[0.015] max-h-[calc(100vh-var(--header-h)-40px)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div className="px-5 pt-5 pb-4">
         <div className="flex items-center justify-between">
