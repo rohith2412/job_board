@@ -558,7 +558,7 @@ function JobsFilterInner({
               {jobs.map((job) => (
                 <div
                   key={job.slug}
-                  className="relative  dark:bg-white/[0.015] overflow-hidden"
+                  className="relative bg-gray-50 dark:bg-white/[0.015] overflow-hidden"
                 >
                   <div
                     onClick={() => router.push(`/jobs/${job.slug}`)}
