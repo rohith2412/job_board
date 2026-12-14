@@ -89,6 +89,8 @@ export interface IMonitoredCompany {
   lastRegionJobCount: number;
   // When its jobs were first recorded: jobs already listed then aren't news, so only recent ones are published.
   jobsSyncedAt?: Date;
+  // Held by the scheduler run checking it, so overlapping runs never check it twice.
+  leaseUntil?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -120,6 +122,7 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     lastJobCount: { type: Number, default: 0 },
     lastRegionJobCount: { type: Number, default: 0 },
     jobsSyncedAt: { type: Date },
+    leaseUntil: { type: Date },
   },
   { timestamps: true, collection: "monitored_companies" }
 );

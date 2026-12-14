@@ -14,4 +14,5 @@ const uri = new URL(env.MONGODB_URI);
 uri.pathname = "/job_board_demo";
 env.MONGODB_URI = uri.toString();
 env.DEMO_DB_TESTS = "1";
-spawn("npx", ["vitest", "run", ...process.argv.slice(2)], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));
+// One file at a time: the database tests share one database and count what's in it.
+spawn("npx", ["vitest", "run", "--no-file-parallelism", "--hook-timeout=30000", "--test-timeout=30000", ...process.argv.slice(2)], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));
