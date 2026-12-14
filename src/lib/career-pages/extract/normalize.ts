@@ -118,10 +118,17 @@ export function roleKey(title: string) {
   return cleanTitle(title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+// Some boards write places as codes: "US-CA-Menlo Park" or "USA - New York, NY" read better as "Menlo Park, CA".
+export function tidyPlace(p: string) {
+  const coded = p.match(/^(?:US|USA|CA|CAN)\s*-\s*([A-Z]{2})\s*-\s*(.+)$/);
+  if (coded) return `${coded[2].trim()}, ${coded[1]}`;
+  return p.replace(/^(?:US|USA)\s+-\s+(?=.+,\s*[A-Z]{2}$)/, "");
+}
+
 export function finish(job: ExtractedJob): ExtractedJob {
   const seen = new Set<string>();
   const locations = job.locations
-    .map((l) => decodeEntities(l).replace(/\s+/g, " ").trim())
+    .map((l) => tidyPlace(decodeEntities(l).replace(/\s+/g, " ").trim()))
     .filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
   return {
     ...job,

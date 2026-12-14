@@ -3,7 +3,7 @@ import { extractJobs } from "../extract";
 import { workdayPostedOn } from "../extract/ats";
 import { detectEmbedded } from "../extract/embedded";
 import { readJsonLd } from "../extract/jsonld";
-import { cleanTitle, experienceType, inRegion, locationLabel, salaryText } from "../extract/normalize";
+import { cleanTitle, experienceType, inRegion, locationLabel, salaryText, tidyPlace } from "../extract/normalize";
 import { resetHostSpacing } from "../fetcher";
 import { clearRobotsCache } from "../robots";
 import { fakeDeps, html, json } from "./fakes";
@@ -43,6 +43,14 @@ describe("normalize", () => {
   it("labels places, US and Canada first", () => {
     expect(locationLabel({ locations: ["London", "Austin, TX", "Vancouver, BC", "Seattle, WA"], remote: false })).toBe("Austin, TX; Vancouver, BC; Seattle, WA");
     expect(locationLabel({ locations: ["Remote - US"], remote: true })).toBe("Remote - US");
+  });
+
+  it("tidies coded places", () => {
+    expect(tidyPlace("US-CA-Menlo Park")).toBe("Menlo Park, CA");
+    expect(tidyPlace("CA-ON-Toronto")).toBe("Toronto, ON");
+    expect(tidyPlace("USA - New York, NY")).toBe("New York, NY");
+    expect(tidyPlace("Berlin")).toBe("Berlin");
+    expect(inRegion({ locations: [tidyPlace("US-CA-Menlo Park")], remote: false })).toBe(true);
   });
 
   it("maps job types and pay", () => {
