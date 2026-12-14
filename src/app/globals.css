@@ -125,18 +125,6 @@ body {
   }
 }
 
-/* The "just posted a new role" notice slides up into the corner. */
-@keyframes toast-in {
-  from {
-    transform: translateY(16px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

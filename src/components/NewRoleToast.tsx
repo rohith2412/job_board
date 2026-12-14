@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-// A small notice in the bottom right when a job drops: "Stripe just posted a new role" with the title. It shows the
-// newest job a visitor hasn't been told about (posted in the last 3 days), then checks every 2 minutes for newer
-// ones. Each job is announced once per browser.
+// A small notice in the bottom right that keeps cycling through the newest jobs: "Stripe posted a new role" with the
+// title. Each shows for a few seconds, then the next slides in; the list is refreshed every 2 minutes so new drops
+// join the rotation.
 
 type Latest = { slug: string; title: string; company: string; logo: string; createdAt: string };
 
-const SEEN_KEY = "reblet:last-role-notice";
-const FRESH_MS = 3 * 86_400_000;
-const POLL_MS = 120_000;
-const SHOW_MS = 9_000;
+const SHOW_MS = 5_000;
+const GAP_MS = 1_500;
+const REFRESH_MS = 120_000;
 
 function ago(iso: string) {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -25,55 +24,55 @@ function ago(iso: string) {
 }
 
 export default function NewRoleToast() {
-  const [job, setJob] = useState<Latest | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [jobs, setJobs] = useState<Latest[]>([]);
+  const [index, setIndex] = useState(0);
+  const [visible, setVisible] = useState(false);
   const hovering = useRef(false);
-
-  const close = useCallback(() => {
-    setLeaving(true);
-    setTimeout(() => {
-      setJob(null);
-      setLeaving(false);
-    }, 250);
-  }, []);
 
   useEffect(() => {
     let stopped = false;
-    async function check() {
+    async function load() {
       try {
         const res = await fetch("/api/jobs/latest");
         if (!res.ok || stopped) return;
-        const { jobs } = (await res.json()) as { jobs: Latest[] };
-        const newest = jobs[0];
-        if (!newest) return;
-        const at = new Date(newest.createdAt).getTime();
-        const seen = Number(localStorage.getItem(SEEN_KEY) ?? 0);
-        if (at <= seen || Date.now() - at > FRESH_MS) return;
-        localStorage.setItem(SEEN_KEY, String(at));
-        setLeaving(false);
-        setJob(newest);
+        const data = (await res.json()) as { jobs: Latest[] };
+        if (data.jobs.length) setJobs(data.jobs);
       } catch {
-        // Offline or the server is busy: try again next time.
+        // Offline or the server is busy: keep the list we have.
       }
     }
-    const first = setTimeout(check, 2_500);
-    const poll = setInterval(check, POLL_MS);
+    load();
+    const t = setInterval(load, REFRESH_MS);
     return () => {
       stopped = true;
-      clearTimeout(first);
-      clearInterval(poll);
+      clearInterval(t);
     };
   }, []);
 
-  // Hide after a few seconds, unless the pointer is on it.
+  // Show one, hide it, move to the next, and go round again; a hovered notice stays until the pointer leaves.
   useEffect(() => {
-    if (!job) return;
-    const t = setInterval(() => {
-      if (!hovering.current) close();
-    }, SHOW_MS);
-    return () => clearInterval(t);
-  }, [job, close]);
+    if (!jobs.length) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const show = () => {
+      setVisible(true);
+      timer = setTimeout(hide, SHOW_MS);
+    };
+    const hide = () => {
+      if (hovering.current) {
+        timer = setTimeout(hide, 1_000);
+        return;
+      }
+      setVisible(false);
+      timer = setTimeout(() => {
+        setIndex((i) => i + 1);
+        show();
+      }, GAP_MS);
+    };
+    timer = setTimeout(show, 2_000);
+    return () => clearTimeout(timer);
+  }, [jobs.length]);
 
+  const job = jobs.length ? jobs[index % jobs.length] : null;
   if (!job) return null;
   return (
     <div
@@ -81,40 +80,30 @@ export default function NewRoleToast() {
       aria-live="polite"
       onMouseEnter={() => (hovering.current = true)}
       onMouseLeave={() => (hovering.current = false)}
-      className={`above-tabbar fixed bottom-4 right-4 left-4 z-50 sm:left-auto sm:w-[360px] transition-all duration-300 ${leaving ? "translate-y-3 opacity-0" : "animate-[toast-in_0.35s_ease-out]"}`}
+      className={`above-tabbar fixed bottom-4 right-4 z-50 w-[280px] max-w-[calc(100vw-32px)] transition-all duration-300 ${
+        visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
+      }`}
     >
-      <div className="relative flex gap-3 border border-gray-200 bg-white p-3.5 pr-9 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#111214] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)]">
-        <div className="relative h-10 w-10 shrink-0">
+      <Link
+        href={`/jobs/${job.slug}`}
+        className="group flex items-center gap-2.5 border border-gray-200 bg-white px-3 py-2.5 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#111214] dark:shadow-[0_14px_32px_-12px_rgba(0,0,0,0.8)]"
+      >
+        <span className="relative h-7 w-7 shrink-0">
           {job.logo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={job.logo} alt="" className="h-10 w-10 border border-gray-200 bg-white object-contain p-1 dark:border-white/10" />
+            <img src={job.logo} alt="" className="h-7 w-7 border border-gray-200 bg-white object-contain p-0.5 dark:border-white/10" />
           ) : (
-            <span className="flex h-10 w-10 items-center justify-center bg-gray-900 text-sm font-bold text-white dark:bg-white dark:text-black">{job.company.slice(0, 1)}</span>
+            <span className="flex h-7 w-7 items-center justify-center bg-gray-900 text-xs font-bold text-white dark:bg-white dark:text-black">{job.company.slice(0, 1)}</span>
           )}
-          <span className="absolute -right-1 -top-1 flex h-3 w-3">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-60" />
-            <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white bg-green-400 dark:border-[#111214]" />
+          <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-white bg-green-400 dark:border-[#111214]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[11px] text-gray-500 dark:text-zinc-400">
+            <span className="font-semibold text-gray-900 dark:text-zinc-100">{job.company}</span> posted a new role · {ago(job.createdAt)}
           </span>
-        </div>
-        <Link href={`/jobs/${job.slug}`} onClick={close} className="min-w-0 flex-1 group">
-          <p className="text-[12px] text-gray-500 dark:text-zinc-400">
-            <span className="font-semibold text-gray-900 dark:text-zinc-100">{job.company}</span> just posted a new role
-          </p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-gray-900 group-hover:underline underline-offset-2 dark:text-zinc-100">{job.title}</p>
-          <p className="mt-1 text-[11px] text-gray-400 dark:text-zinc-500">
-            {ago(job.createdAt)} · <span className="text-gray-700 dark:text-zinc-300">View role →</span>
-          </p>
-        </Link>
-        <button
-          onClick={close}
-          aria-label="Dismiss"
-          className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center text-gray-400 hover:text-gray-900 dark:text-zinc-500 dark:hover:text-zinc-100 cursor-pointer"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
+          <span className="block truncate text-[13px] font-medium text-gray-900 group-hover:underline underline-offset-2 dark:text-zinc-100">{job.title}</span>
+        </span>
+      </Link>
     </div>
   );
 }

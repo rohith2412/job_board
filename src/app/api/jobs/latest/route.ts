@@ -8,7 +8,7 @@ export async function GET() {
   await connection();
   await connectDB();
   const [jobs, logos] = await Promise.all([
-    SavedJob.find({ featured: true }).sort({ createdAt: -1 }).limit(5).select("slug title company createdAt").lean() as unknown as Promise<
+    SavedJob.find({ featured: true }).sort({ createdAt: -1 }).limit(12).select("slug title company createdAt").lean() as unknown as Promise<
       { slug: string; title: string; company: string; createdAt: Date }[]
     >,
     getCompanyLogos(),
