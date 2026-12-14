@@ -78,16 +78,42 @@ export async function getJobBySlug(slug: string) {
   return JSON.parse(JSON.stringify(job));
 }
 
-// Every published job, without the long fields (full description etc.): only what lists, counts and the sitemap
-// need. With thousands of jobs, loading full descriptions made this too slow and too large to cache.
-export async function getAllFeaturedJobs() {
+// The build and the sitemap must not download every job: at thousands of jobs that is megabytes from the database,
+// slow enough to fail deploys. These return only what each page needs.
+
+// One row per company with published jobs: its name, how many and where.
+export async function getCompanySummaries(): Promise<{ company: string; count: number; locations: string[] }[]> {
   "use cache";
   cacheLife("minutes");
   await connectDB();
-  const jobs = await SavedJob.find({ featured: true })
-    .select("slug title company location snippet salary experienceType createdAt updatedAt")
-    .sort({ company: 1, title: 1 })
+  const rows = await SavedJob.aggregate<{ _id: string; count: number; locations: string[] }>([
+    { $match: { featured: true } },
+    { $group: { _id: "$company", count: { $sum: 1 }, locations: { $addToSet: "$location" } } },
+    { $sort: { _id: 1 } },
+  ]);
+  return rows
+    .filter((r) => r._id)
+    .map((r) => ({ company: r._id, count: r.count, locations: r.locations.filter(Boolean).sort().slice(0, 8) }));
+}
+
+// One company's published jobs, for its page.
+export async function getCompanyJobs(company: string) {
+  "use cache";
+  cacheLife("minutes");
+  await connectDB();
+  const jobs = await SavedJob.find({ featured: true, company })
+    .select("slug title company location salary snippet experienceType createdAt")
+    .sort({ title: 1 })
     .lean();
+  return JSON.parse(JSON.stringify(jobs));
+}
+
+// Every published job's address and date, for the sitemap.
+export async function getSitemapJobs(): Promise<{ slug: string; createdAt?: string }[]> {
+  "use cache";
+  cacheLife("hours");
+  await connectDB();
+  const jobs = await SavedJob.find({ featured: true }).select("slug createdAt -_id").lean();
   return JSON.parse(JSON.stringify(jobs));
 }
 
@@ -156,19 +182,20 @@ export async function getJobFilterOptions() {
   }));
 }
 
+// The jobs posted just before and after this one (newest first), for the job page's previous/next links.
 export async function getAdjacentJobs(slug: string) {
   "use cache";
   cacheLife("minutes");
   await connectDB();
-  const allSlugs = await SavedJob.find({ featured: true })
-    .sort({ createdAt: -1 })
-    .select("slug title")
-    .lean();
-  const idx = allSlugs.findIndex((j) => j.slug === slug);
-  if (idx === -1) return { prev: null, next: null };
-  const prev = idx > 0 ? { slug: allSlugs[idx - 1].slug, title: allSlugs[idx - 1].title } : null;
-  const next = idx < allSlugs.length - 1 ? { slug: allSlugs[idx + 1].slug, title: allSlugs[idx + 1].title } : null;
-  return JSON.parse(JSON.stringify({ prev, next }));
+  const job = await SavedJob.findOne({ slug, featured: true }).select("createdAt").lean();
+  if (!job?.createdAt) return { prev: null, next: null };
+  const at = job.createdAt;
+  const [newer, older] = await Promise.all([
+    SavedJob.findOne({ featured: true, createdAt: { $gt: at } }).sort({ createdAt: 1 }).select("slug title -_id").lean(),
+    SavedJob.findOne({ featured: true, createdAt: { $lt: at } }).sort({ createdAt: -1 }).select("slug title -_id").lean(),
+  ]);
+  const pick = (j: { slug: string; title: string } | null) => (j ? { slug: j.slug, title: j.title } : null);
+  return JSON.parse(JSON.stringify({ prev: pick(newer), next: pick(older) }));
 }
 
 export type RelatedJob = { slug: string; title: string; company: string; location: string; salary: string; createdAt: string };

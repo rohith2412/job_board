@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAllFeaturedJobs } from "@/lib/data";
+import { getCompanySummaries } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "About Reblet | SWE Jobs Board for Interns & New Grads",
@@ -18,8 +18,9 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const jobs = await getAllFeaturedJobs();
-  const companies = [...new Set(jobs.map((j: { company: string }) => j.company))];
+  const summaries = await getCompanySummaries();
+  const companies = summaries.map((c) => c.company);
+  const jobCount = summaries.reduce((n, c) => n + c.count, 0);
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
@@ -83,7 +84,7 @@ export default async function AboutPage() {
             <h2 className="text-xl font-semibold text-gray-800 mb-3 dark:text-zinc-200">By the Numbers</h2>
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-gray-50 rounded-xl p-5 text-center dark:bg-white/[0.03]">
-                <p className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{jobs.length}+</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-zinc-100">{jobCount}+</p>
                 <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">Active jobs</p>
               </div>
               <div className="bg-gray-50 rounded-xl p-5 text-center dark:bg-white/[0.03]">

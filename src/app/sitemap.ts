@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getAllFeaturedJobs, getJobFilterOptions } from "@/lib/data";
+import { getCompanySummaries, getJobFilterOptions, getSitemapJobs } from "@/lib/data";
 import { slugifyCompany } from "@/lib/utils";
 import { getAllPosts } from "@/lib/blog";
 import { getIndexablePosts, getIndexableTopics, postUrl, profileUrl, topicUrl, SITE_URL } from "@/lib/post-seo";
@@ -12,16 +12,15 @@ function slugify(text: string): string {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [jobs, filterOptions, posts, topics] = await Promise.all([
-    getAllFeaturedJobs(),
+  const [jobs, companySummaries, filterOptions, posts, topics] = await Promise.all([
+    getSitemapJobs(),
+    getCompanySummaries(),
     getJobFilterOptions(),
     getIndexablePosts(),
     getIndexableTopics(),
   ]);
 
-  const companies = [
-    ...new Set(jobs.map((j: { company: string }) => j.company)),
-  ] as string[];
+  const companies = companySummaries.map((c) => c.company);
 
   const staticPages: MetadataRoute.Sitemap = [
     // reblet.com redirects to the feed, so the feed is the home page search engines should list.

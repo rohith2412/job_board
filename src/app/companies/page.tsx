@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAllFeaturedJobs } from "@/lib/data";
+import { getCompanySummaries } from "@/lib/data";
 import { slugifyCompany } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -21,30 +21,8 @@ export const metadata: Metadata = {
 };
 
 export default async function CompaniesPage() {
-  const jobs = await getAllFeaturedJobs();
-
-  const companyMap = new Map<
-    string,
-    { count: number; locations: Set<string> }
-  >();
-
-  for (const job of jobs) {
-    const existing = companyMap.get(job.company) || {
-      count: 0,
-      locations: new Set<string>(),
-    };
-    existing.count++;
-    if (job.location) existing.locations.add(job.location);
-    companyMap.set(job.company, existing);
-  }
-
-  const companies = Array.from(companyMap.entries())
-    .map(([name, data]) => ({
-      name,
-      slug: slugifyCompany(name),
-      count: data.count,
-      locations: Array.from(data.locations),
-    }))
+  const companies = (await getCompanySummaries())
+    .map((c) => ({ name: c.company, slug: slugifyCompany(c.company), count: c.count, locations: c.locations }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (

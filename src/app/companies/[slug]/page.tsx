@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAllFeaturedJobs } from "@/lib/data";
+import { getCompanyJobs, getCompanySummaries } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { companySeo } from "@/lib/job-seo";
 
 export async function generateStaticParams() {
-  const jobs = await getAllFeaturedJobs();
-  const companies = [
-    ...new Set(jobs.map((j: { company: string }) => j.company)),
-  ] as string[];
-  return companies.map((c) => ({ slug: slugifyCompany(c) }));
+  const companies = await getCompanySummaries();
+  return companies.map((c) => ({ slug: slugifyCompany(c.company) }));
+}
+
+// The company whose page this is, from the address.
+async function companyFor(slug: string): Promise<string | undefined> {
+  return (await getCompanySummaries()).find((c) => slugifyCompany(c.company) === slug)?.company;
 }
 
 export async function generateMetadata({
@@ -19,20 +21,13 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const jobs = await getAllFeaturedJobs();
-
-  const companyName = jobs.find(
-    (j: { company: string }) => slugifyCompany(j.company) === slug
-  )?.company;
+  const companyName = await companyFor(slug);
 
   if (!companyName) {
     return { title: "Company Not Found | Reblet" };
   }
 
-  const { title, description } = companySeo(
-    companyName,
-    jobs.filter((j: { company: string }) => j.company === companyName)
-  );
+  const { title, description } = companySeo(companyName, await getCompanyJobs(companyName));
 
   return {
     title: `${title} | Reblet`,
@@ -65,11 +60,8 @@ export default async function CompanyPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const allJobs = await getAllFeaturedJobs();
-
-  const companyJobs = allJobs.filter(
-    (j: Job) => slugifyCompany(j.company) === slug
-  );
+  const name = await companyFor(slug);
+  const companyJobs: Job[] = name ? await getCompanyJobs(name) : [];
 
   if (companyJobs.length === 0) {
     notFound();

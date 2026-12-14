@@ -15,7 +15,7 @@ import { jobSeoTitle, jobSeoDescription } from "@/lib/job-seo";
 // Build only the newest jobs ahead of time; building every job page made deploys slow and fail at thousands of jobs.
 // Any other job page is built on its first visit and cached.
 export async function generateStaticParams() {
-  const slugs = await getNewestFeaturedSlugs(200);
+  const slugs = await getNewestFeaturedSlugs(50);
   return slugs.map((id) => ({ id }));
 }
 
