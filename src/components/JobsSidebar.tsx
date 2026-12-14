@@ -1,6 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { splitMulti, toggleMulti } from "@/lib/multi-filter";
+
+// Searches offered under the search box: label shown, words searched. Each search matches job titles, so the words are
+// chosen to catch the role's usual titles ("Software Engineer" also finds "Software Engineering").
+const SUGGESTIONS = [
+  { label: "Software Engineering", q: "Software Engineer" },
+  { label: "Data", q: "Data" },
+  { label: "Machine Learning", q: "Machine Learning" },
+  { label: "Product Manager", q: "Product Manager" },
+  { label: "Design", q: "Designer" },
+  { label: "Hardware", q: "Hardware" },
+  { label: "Mechanical", q: "Mechanical" },
+  { label: "Sales", q: "Sales" },
+  { label: "Marketing", q: "Marketing" },
+  { label: "Finance", q: "Finance" },
+];
 
 // The jobs page's left column on wide screens: search, then each filter as its own section, picked with one click.
 
@@ -63,6 +79,9 @@ export default function JobsSidebar({
   update: (u: Record<string, string | null>) => void;
 }) {
   const [companyQuery, setCompanyQuery] = useState("");
+  // Level and Location take several choices at once.
+  const levels = splitMulti(type);
+  const places = splitMulti(location);
   const shownCompanies = companies.filter((c) => c.toLowerCase().includes(companyQuery.trim().toLowerCase()));
 
   return (
@@ -102,6 +121,16 @@ export default function JobsSidebar({
             className="h-10 w-full border border-gray-300 bg-white pl-9 pr-3 text-sm text-gray-800 placeholder-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/10 dark:bg-[#09090b] dark:text-zinc-200 dark:placeholder-zinc-600 dark:focus:border-zinc-400 [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Suggested searches">
+          {SUGGESTIONS.map((s) => {
+            const on = search.trim().toLowerCase() === s.q.toLowerCase();
+            return (
+              <button key={s.label} onClick={() => onSearch(on ? "" : s.q)} className={chip(on)} aria-pressed={on}>
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
       </Section>
 
       <Section title="Posted">
@@ -118,7 +147,7 @@ export default function JobsSidebar({
         <Section title="Level">
           <div className="flex flex-wrap gap-1.5">
             {types.map((t) => (
-              <button key={t} onClick={() => update({ type: type === t ? null : t })} className={chip(type === t)} aria-pressed={type === t}>
+              <button key={t} onClick={() => update({ type: toggleMulti(type, t) })} className={chip(levels.includes(t))} aria-pressed={levels.includes(t)}>
                 {t}
               </button>
             ))}
@@ -133,7 +162,7 @@ export default function JobsSidebar({
               Remote
             </button>
             {locations.map((l) => (
-              <button key={l} onClick={() => update({ location: location === l ? null : l })} className={chip(location === l)} aria-pressed={location === l}>
+              <button key={l} onClick={() => update({ location: toggleMulti(location, l) })} className={chip(places.includes(l))} aria-pressed={places.includes(l)}>
                 {l}
               </button>
             ))}

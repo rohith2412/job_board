@@ -1,6 +1,7 @@
 "use client";
 
 import { prettyLocation } from "@/lib/place-names";
+import { splitMulti, toggleMulti } from "@/lib/multi-filter";
 import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -36,13 +37,17 @@ function Dropdown({
   value,
   options,
   onChange,
+  multi = false,
 }: {
   label: string;
   icon: React.ReactNode;
   value: string | null;
   options: string[];
   onChange: (v: string | null) => void;
+  // Several options can be ticked; the menu stays open while choosing.
+  multi?: boolean;
 }) {
+  const chosen = multi ? splitMulti(value) : value ? [value] : [];
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -65,7 +70,7 @@ function Dropdown({
         }`}
       >
         {icon}
-        <span className="truncate flex-1 text-left">{value || label}</span>
+        <span className="truncate flex-1 text-left">{chosen.length ? chosen.join(", ") : label}</span>
         <svg
           width="14"
           height="14"
@@ -100,16 +105,18 @@ function Dropdown({
             <button
               key={opt}
               onClick={() => {
-                onChange(opt);
-                setOpen(false);
+                onChange(multi ? toggleMulti(value, opt) : opt);
+                if (!multi) setOpen(false);
               }}
-              className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
-                value === opt
+              aria-pressed={multi ? chosen.includes(opt) : undefined}
+              className={`w-full flex items-center justify-between gap-2 text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
+                chosen.includes(opt)
                   ? "text-gray-900 dark:text-zinc-100 font-medium bg-gray-50 dark:bg-white/5"
                   : "text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-800 dark:hover:text-zinc-200"
               }`}
             >
-              {opt}
+              <span className="truncate">{opt}</span>
+              {multi && chosen.includes(opt) && <span aria-hidden>✓</span>}
             </button>
           ))}
         </div>
@@ -334,7 +341,9 @@ function JobsFilterInner({
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => { setNow(Date.now()); }, []);
 
-  const activeCount = [selectedLocation, selectedCompany, selectedType, remoteOnly, dateFilter].filter(Boolean).length;
+  // Each Level and Location choice counts on its own.
+  const activeCount =
+    splitMulti(selectedLocation).length + splitMulti(selectedType).length + [selectedCompany, remoteOnly, dateFilter].filter(Boolean).length;
 
   const searchBox = (
     <div className="relative flex-1">
@@ -392,6 +401,7 @@ function JobsFilterInner({
         value={selectedLocation}
         options={locations}
         onChange={(v) => updateFilters({ location: v })}
+        multi
       />
 
       <Dropdown
@@ -419,6 +429,7 @@ function JobsFilterInner({
         value={selectedType}
         options={experienceTypes}
         onChange={(v) => updateFilters({ type: v })}
+        multi
       />
 
       <button

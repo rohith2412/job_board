@@ -5,6 +5,7 @@ import { Company } from "@/models/Company";
 import { CompanyLogo } from "@/models/CompanyLogo";
 import { COMPANY_LOGOS_TAG } from "@/lib/company-logos";
 import { jobCountries, locationSearchTerms } from "@/lib/job-location";
+import { splitMulti } from "@/lib/multi-filter";
 
 export interface JobFilters {
   search?: string;
@@ -41,25 +42,25 @@ async function buildFilterQuery(filters: JobFilters) {
     ];
   }
 
-  if (filters.location) {
-    if (filters.location.startsWith("^")) {
-      query.location = { $regex: filters.location, $options: "i" };
-    } else if (byCountry?.has(filters.location)) {
-      query.location = { $in: byCountry.get(filters.location) };
-    } else {
-      query.location = filters.location;
-    }
-  } else if (filters.remote) {
-    query.location = { $regex: /remote/i };
-  }
+  // Several locations (and Remote) can be chosen together: a job matches if it is in any of them.
+  const places: Record<string, unknown>[] = splitMulti(filters.location).map((place) =>
+    place.startsWith("^")
+      ? { location: { $regex: place, $options: "i" } }
+      : byCountry?.has(place)
+        ? { location: { $in: byCountry.get(place) } }
+        : { location: place },
+  );
+  if (filters.remote) places.push({ location: { $regex: /remote/i } });
+  if (places.length === 1) Object.assign(query, places[0]);
+  else if (places.length > 1) query.$and = [...(query.$and ?? []), { $or: places }];
 
   if (filters.company) {
     query.company = filters.company;
   }
 
-  if (filters.experienceType) {
-    query.experienceType = filters.experienceType;
-  }
+  // Several levels can be chosen together.
+  const levels = splitMulti(filters.experienceType);
+  if (levels.length) query.experienceType = levels.length === 1 ? levels[0] : { $in: levels };
 
   if (filters.dateDays) {
     const cutoff = new Date(Date.now() - filters.dateDays * 24 * 60 * 60 * 1000);
@@ -178,7 +179,8 @@ export async function getJobFilterOptions() {
     // What the Location filter offers: whole countries rather than every raw location string.
     countries: [...new Set((locations as string[]).flatMap(jobCountries))].sort(),
     companies: (companies as string[]).sort(),
-    types: (types as string[]).filter(Boolean).sort(),
+    // Co-op isn't offered as a Level choice (those jobs still show under every other filter).
+    types: (types as string[]).filter((t) => t && t !== "Co-op").sort(),
   }));
 }
 
