@@ -126,18 +126,12 @@ export default function JobsSidebar({
         </Section>
       )}
 
-      <Section title="Workplace">
-        <button onClick={() => update({ remote: remote ? null : "true" })} role="switch" aria-checked={remote} className="flex w-full items-center justify-between text-sm text-gray-700 dark:text-zinc-300 cursor-pointer">
-          Remote only
-          <span className={`relative h-5 w-9 transition-colors ${remote ? "bg-gray-900 dark:bg-white" : "bg-gray-300 dark:bg-white/10"}`}>
-            <span className={`absolute top-0.5 h-4 w-4 transition-all ${remote ? "left-[18px] bg-white dark:bg-black" : "left-0.5 bg-white dark:bg-zinc-500"}`} />
-          </span>
-        </button>
-      </Section>
-
       {locations.length > 0 && (
-        <Section title="Country">
+        <Section title="Location">
           <div className="flex flex-wrap gap-1.5">
+            <button onClick={() => update({ remote: remote ? null : "true" })} className={chip(remote)} aria-pressed={remote}>
+              Remote
+            </button>
             {locations.map((l) => (
               <button key={l} onClick={() => update({ location: location === l ? null : l })} className={chip(location === l)} aria-pressed={location === l}>
                 {l}
