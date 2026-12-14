@@ -213,6 +213,8 @@ type PublishOptions = {
   now?: Date;
   // Fetch logos for newly published companies (off in tests).
   logos?: boolean;
+  // Stop publishing at this time (ms since epoch); what's left stays queued for the next run.
+  deadline?: number;
 };
 
 export type PublishCounts = { published: number; duplicates: number; skipped: number; slugs: string[]; leftToday: number; enabled: boolean };
@@ -251,7 +253,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
   const logoDone = new Set<string>();
 
   for (const q of queued) {
-    if (budget <= 0) break;
+    if (budget <= 0 || (opts.deadline && Date.now() > opts.deadline)) break;
     const company = companies.get(String(q.company));
     if (!company) continue;
     // Claim it, so two runs never publish the same job.

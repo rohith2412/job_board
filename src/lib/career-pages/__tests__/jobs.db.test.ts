@@ -135,6 +135,10 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
     expect(await check()).toMatchObject({ newJobs: 1, published: 0 });
     expect(await tracked(8)).toMatchObject({ publication: "queued" });
     await setPublishing(true);
+    const { publishQueued } = await import("../jobs");
+    const late = await publishQueued({ company: new mongoose.Types.ObjectId(companyId), limit: 10, logos: false, deadline: Date.now() - 1 });
+    expect(late.published).toBe(0);
+    expect(await tracked(8)).toMatchObject({ publication: "queued" });
     expect(await check()).toMatchObject({ published: 1 });
     expect(await saved(8)).toMatchObject({ featured: true, location: "Boston, MA" });
   });

@@ -1,6 +1,8 @@
 import { isValidObjectId, type Types } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { FEED_SOURCES } from "@/lib/job-feed-sources";
+import { ScrapeLog } from "@/models/ScrapeLog";
+import { TrackedJob } from "@/models/TrackedJob";
 import { MonitoredCompany, PRIORITIES, type CareerPageType, type CompanyStatus, type IMonitoredCompany, type Priority } from "@/models/MonitoredCompany";
 import { csvToCompanies } from "./csv";
 import { detectFromUrl } from "./detect";
@@ -343,5 +345,8 @@ export async function updateCompany(id: string, patch: CompanyPatch): Promise<{ 
 export async function removeCompany(id: string) {
   if (!isValidObjectId(id)) return false;
   await connectDB();
-  return (await MonitoredCompany.deleteOne({ _id: id })).deletedCount === 1;
+  const removed = (await MonitoredCompany.deleteOne({ _id: id })).deletedCount === 1;
+  // Its check log and job tracking go with it. Jobs it already put on Reblet stay there.
+  if (removed) await Promise.all([ScrapeLog.deleteMany({ company: id }), TrackedJob.deleteMany({ company: id })]);
+  return removed;
 }

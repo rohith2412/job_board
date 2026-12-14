@@ -84,7 +84,7 @@ export function summarize(x: Extraction): CheckSummary {
 // the day's allowance), logs the result and updates the company's state.
 export async function checkCompany(
   id: string,
-  { trigger, logos = true }: { trigger: "manual" | "scheduled"; logos?: boolean },
+  { trigger, logos = true, deadline }: { trigger: "manual" | "scheduled"; logos?: boolean; deadline?: number },
   deps: Deps = defaultDeps
 ): Promise<{ company: PublicCompany; result: CheckSummary } | { error: string; status: number }> {
   if (!isValidObjectId(id)) return { error: "No such company.", status: 404 };
@@ -96,7 +96,7 @@ export async function checkCompany(
   const summary = summarize(x);
   if (x.outcome === "ok" || x.outcome === "not_modified") {
     const sync = await syncTrackedJobs(company, x);
-    const pub = await publishQueued({ company: company._id, limit: PUBLISH_PER_CHECK, deps, logos });
+    const pub = await publishQueued({ company: company._id, limit: PUBLISH_PER_CHECK, deps, logos, deadline });
     refreshJobPages([...pub.slugs, ...sync.closedSlugs]);
     Object.assign(summary, { newJobs: sync.new, changedJobs: sync.changed, closedJobs: sync.closed, published: pub.published, duplicates: pub.duplicates, suspicious: sync.suspicious });
   }
