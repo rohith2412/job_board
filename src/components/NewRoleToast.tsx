@@ -7,21 +7,11 @@ import { useEffect, useRef, useState } from "react";
 // title. Each shows for a few seconds, then the next slides in; the list is refreshed every 2 minutes so new drops
 // join the rotation.
 
-type Latest = { slug: string; title: string; company: string; logo: string; createdAt: string };
+type Latest = { slug: string; title: string; company: string; logo: string };
 
 const SHOW_MS = 5_000;
 const GAP_MS = 1_500;
 const REFRESH_MS = 120_000;
-
-function ago(iso: string) {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  const d = Math.round(h / 24);
-  return `${d} day${d === 1 ? "" : "s"} ago`;
-}
 
 export default function NewRoleToast() {
   const [jobs, setJobs] = useState<Latest[]>([]);
@@ -99,7 +89,7 @@ export default function NewRoleToast() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[11px] text-gray-500 dark:text-zinc-400">
-            <span className="font-semibold text-gray-900 dark:text-zinc-100">{job.company}</span> posted a new role · {ago(job.createdAt)}
+            <span className="font-semibold text-gray-900 dark:text-zinc-100">{job.company}</span> posted a new role
           </span>
           <span className="block truncate text-[13px] font-medium text-gray-900 group-hover:underline underline-offset-2 dark:text-zinc-100">{job.title}</span>
         </span>
