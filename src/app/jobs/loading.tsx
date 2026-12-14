@@ -1,7 +1,7 @@
 export default function JobsLoading() {
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
-      <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
+      <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         <div className="flex-1 px-4 sm:px-6 pt-6 pb-10">
           {/* Search bar skeleton */}
           <div className="mb-5">

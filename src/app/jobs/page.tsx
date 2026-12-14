@@ -91,7 +91,7 @@ export default async function JobsPage({
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
-      <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
+      <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         {currentPage === 1 && !hasFilters && <FeaturedStudentsStrip />}
         <JobsFilter
           jobs={serialized}
