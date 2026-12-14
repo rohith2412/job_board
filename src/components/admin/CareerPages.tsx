@@ -235,6 +235,7 @@ export default function CareerPages() {
     setDraft(EMPTY);
     setAdding(false);
     load();
+    setStatsKey((k) => k + 1);
   }
 
   async function save(id: string) {
@@ -245,6 +246,7 @@ export default function CareerPages() {
     setEditing(null);
     setMessage(`Saved ${json.company.name}.`);
     load();
+    setStatsKey((k) => k + 1);
   }
 
   async function setCompanyStatus(c: Company, next: "active" | "paused") {
@@ -254,6 +256,7 @@ export default function CareerPages() {
     if (!ok) return setMessage(json.error ?? "Couldn't change that.");
     setMessage(next === "paused" ? `Paused ${c.name}.` : `${c.name} will be checked at the next run.`);
     load();
+    setStatsKey((k) => k + 1);
   }
 
   async function remove(c: Company) {
@@ -264,6 +267,7 @@ export default function CareerPages() {
     if (!ok) return setMessage(json.error ?? "Couldn't remove that.");
     setMessage(`Removed ${c.name}.`);
     load();
+    setStatsKey((k) => k + 1);
   }
 
   async function loadLogs(id: string) {
@@ -309,6 +313,7 @@ export default function CareerPages() {
     setMessage(`Imported ${json.added} ${json.added === 1 ? "company" : "companies"}${json.skipped.length ? `; skipped ${json.skipped.length}` : ""}.`);
     setPage(0);
     load();
+    setStatsKey((k) => k + 1);
   }
 
   async function useFeedCompanies() {
