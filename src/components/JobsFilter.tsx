@@ -4,6 +4,7 @@ import { prettyLocation } from "@/lib/place-names";
 import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import JobsSidebar from "./JobsSidebar";
 import { formatSalary } from "@/lib/utils";
 
 interface Job {
@@ -456,14 +457,26 @@ function JobsFilterInner({
 
   return (
     <div className="lg:flex lg:items-start lg:gap-6 lg:px-6 lg:py-5">
-      <aside
-        aria-label="Search and filters"
-        className="hidden lg:flex lg:sticky lg:top-[calc(var(--header-h)+20px)] w-72 shrink-0 flex-col gap-3 bg-gray-100 dark:bg-white/[0.015] p-4"
-      >
-        <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">Filters</h2>
-        {searchBox}
-        {filterControls}
-      </aside>
+      <JobsSidebar
+        search={searchInput}
+        onSearch={setSearchInput}
+        totalJobs={totalJobs}
+        activeCount={activeCount}
+        onReset={() => {
+          setSearchInput("");
+          sentSearch.current = "";
+          router.push("/jobs");
+        }}
+        date={dateFilter}
+        types={experienceTypes}
+        type={selectedType}
+        locations={locations}
+        location={selectedLocation}
+        companies={companies}
+        company={selectedCompany}
+        remote={remoteOnly}
+        update={updateFilters}
+      />
 
       <div className="min-w-0 flex-1 flex flex-col">
         <div className="border-b border-gray-100 dark:border-white/10 lg:hidden">
