@@ -8,6 +8,7 @@ import Link from "next/link";
 import JobsSidebar from "./JobsSidebar";
 import JobsSignInWall from "./JobsSignInWall";
 import { formatSalary } from "@/lib/utils";
+import { JOB_LEVELS } from "@/lib/job-levels";
 
 interface Job {
   slug: string;
@@ -289,6 +290,7 @@ function JobsFilterInner({
   const selectedLocation = searchParams.get("location");
   const selectedCompany = searchParams.get("company");
   const selectedType = searchParams.get("type");
+  const selectedLevel = searchParams.get("level");
   const remoteOnly = searchParams.get("remote") === "true";
   const withPay = searchParams.get("pay") === "1";
   const selectedRoles = searchParams.get("roles");
@@ -362,7 +364,7 @@ function JobsFilterInner({
 
   // Each Level and Location choice counts on its own.
   const activeCount =
-    splitMulti(selectedLocation).length + splitMulti(selectedType).length + splitMulti(selectedRoles).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
+    splitMulti(selectedLocation).length + splitMulti(selectedType).length + splitMulti(selectedLevel).length + splitMulti(selectedRoles).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
 
   const searchBox = (
     <div className="relative flex-1">
@@ -424,7 +426,20 @@ function JobsFilterInner({
       />
 
       <Dropdown
-        label="Experience"
+        label="Level"
+        icon={
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
+            <path d="M4 20h4v-6H4zM10 20h4V9h-4zM16 20h4V4h-4z" />
+          </svg>
+        }
+        value={selectedLevel}
+        options={[...JOB_LEVELS]}
+        onChange={(v) => updateFilters({ level: v })}
+        multi
+      />
+
+      <Dropdown
+        label="Job type"
         icon={
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
             <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
@@ -498,6 +513,7 @@ function JobsFilterInner({
         date={dateFilter}
         types={experienceTypes}
         type={selectedType}
+        level={selectedLevel}
         locations={locations}
         location={selectedLocation}
         remote={remoteOnly}

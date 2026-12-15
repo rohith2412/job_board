@@ -49,6 +49,7 @@ export default async function JobsPage({
   if (params.location) filters.location = params.location;
   if (params.company) filters.company = params.company;
   if (params.type) filters.experienceType = params.type;
+  if (params.level) filters.level = params.level;
   if (params.remote === "true") filters.remote = true;
   if (params.pay === "1") filters.withPay = true;
   if (params.roles) filters.roles = params.roles;

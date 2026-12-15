@@ -15,6 +15,7 @@ export function trackerView(
   if (params.q) filters.search = params.q;
   if (params.roles) filters.roles = params.roles;
   if (params.type) filters.experienceType = params.type;
+  if (params.level) filters.level = params.level;
   if (params.location) filters.location = params.location;
   if (params.pay === "1") filters.withPay = true;
   const days = parseInt(params.date ?? "", 10);

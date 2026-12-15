@@ -7,12 +7,15 @@ import { CompanyLogo } from "@/models/CompanyLogo";
 import { COMPANY_LOGOS_TAG } from "@/lib/company-logos";
 import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 import { splitMulti } from "@/lib/multi-filter";
+import { levelsCondition } from "@/lib/job-levels";
 
 export interface JobFilters {
   search?: string;
   location?: string;
   company?: string;
   experienceType?: string;
+  // Seniority levels read from titles (joined with "|"), see job-levels.ts.
+  level?: string;
   remote?: boolean;
   // Role words chosen from the suggestions (joined with "|"): a job matches if its title has any of them.
   roles?: string;
@@ -76,6 +79,9 @@ async function buildFilterQuery(filters: JobFilters) {
   if (filters.withPay) {
     query.salary = { $nin: ["", null] };
   }
+
+  const byLevel = levelsCondition(splitMulti(filters.level));
+  if (byLevel) query.$and = [...(query.$and ?? []), byLevel];
 
   if (filters.dateDays) {
     const cutoff = new Date(Date.now() - filters.dateDays * 24 * 60 * 60 * 1000);

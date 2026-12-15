@@ -2,6 +2,7 @@
 
 import { splitMulti, toggleMulti } from "@/lib/multi-filter";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
+import { JOB_LEVELS } from "@/lib/job-levels";
 
 // Searches offered under the search box: label shown, words searched. Each search matches job titles, so the words are
 // chosen to catch the role's usual titles ("Software Engineer" also finds "Software Engineering").
@@ -45,6 +46,7 @@ export default function JobsSidebar({
   date,
   types,
   type,
+  level,
   locations,
   location,
   remote,
@@ -60,6 +62,7 @@ export default function JobsSidebar({
   date: number | null;
   types: string[];
   type: string | null;
+  level: string | null;
   locations: string[];
   location: string | null;
   remote: boolean;
@@ -131,8 +134,21 @@ export default function JobsSidebar({
         </div>
       </Section>
 
+      <Section title="Level">
+        <div className="flex flex-wrap gap-1.5">
+          {JOB_LEVELS.map((l) => {
+            const on = splitMulti(level).includes(l);
+            return (
+              <button key={l} onClick={() => update({ level: toggleMulti(level, l) })} className={chip(on)} aria-pressed={on}>
+                {l}
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
       {types.length > 0 && (
-        <Section title="Level">
+        <Section title="Job type">
           <div className="flex flex-wrap gap-1.5">
             {types.map((t) => (
               <button key={t} onClick={() => update({ type: toggleMulti(type, t) })} className={chip(levels.includes(t))} aria-pressed={levels.includes(t)}>

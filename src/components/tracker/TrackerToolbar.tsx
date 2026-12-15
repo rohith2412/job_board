@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
 import { splitMulti, toggleMulti } from "@/lib/multi-filter";
 import { OPTIONAL_COLUMNS, type OptionalColumn } from "./columns";
+import { JOB_LEVELS } from "@/lib/job-levels";
 
 const POSTED = [
   { label: "24 hours", value: "1" },
@@ -25,7 +26,7 @@ export const SHORTCUTS = [
   { keys: ["?"], what: "Show these shortcuts" },
 ];
 
-const FILTER_KEYS = ["q", "roles", "type", "location", "date", "pay", "starred"];
+const FILTER_KEYS = ["q", "roles", "level", "type", "location", "date", "pay", "starred"];
 
 const button = (on: boolean) =>
   `flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap border px-2.5 text-[12.5px] font-medium transition-colors cursor-pointer md:h-9 md:px-3 md:text-[13px] ${
@@ -113,6 +114,12 @@ export default function TrackerToolbar({
       />
       <FilterMenu
         label="Level"
+        picked={splitMulti(params.level)}
+        options={JOB_LEVELS.map((l) => ({ label: l, on: splitMulti(params.level).includes(l), pick: () => go({ level: toggleMulti(params.level ?? null, l) }) }))}
+        onClear={() => go({ level: null })}
+      />
+      <FilterMenu
+        label="Job type"
         picked={splitMulti(params.type)}
         options={levels.map((l) => ({ label: l, on: splitMulti(params.type).includes(l), pick: () => go({ type: toggleMulti(params.type ?? null, l) }) }))}
         onClear={() => go({ type: null })}

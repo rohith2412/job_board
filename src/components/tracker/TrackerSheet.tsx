@@ -315,7 +315,7 @@ export default function TrackerSheet({
   const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = Math.min(total, page * pageSize);
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const hasFilters = ["q", "roles", "type", "location", "date", "pay", "starred"].some((k) => params[k]);
+  const hasFilters = ["q", "roles", "level", "type", "location", "date", "pay", "starred"].some((k) => params[k]);
 
   const tabs = [
     { value: "", label: "All jobs", count: null as number | null },
@@ -386,7 +386,7 @@ export default function TrackerSheet({
 
       <div className={`mt-3 transition-opacity ${pending ? "opacity-50" : ""}`} aria-busy={pending || undefined}>
         {visible.length === 0 ? (
-          <Empty status={status} hasFilters={hasFilters} onReset={() => go({ q: null, roles: null, type: null, location: null, date: null, pay: null, starred: null })} />
+          <Empty status={status} hasFilters={hasFilters} onReset={() => go({ q: null, roles: null, level: null, type: null, location: null, date: null, pay: null, starred: null })} />
         ) : (
           <>
             {/* Wide screens: the sheet scrolls inside its frame, header row and company column pinned. */}
