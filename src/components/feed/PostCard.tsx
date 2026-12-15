@@ -155,7 +155,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
     else setDeleting(false);
   }
 
-  const iconBtn = "group/btn flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer";
+  const iconBtn = "group/btn flex items-center justify-center gap-1.5 px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer";
 
   return (
     <article
@@ -167,7 +167,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
       onFocus={linkToPost ? () => router.prefetch(postUrl) : undefined}
       className={`transition-all duration-200 ${
         linkToPost
-          ? "cursor-pointer rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-gray-300 hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)] dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]"
+          ? "cursor-pointer border border-gray-200 bg-white px-4 pt-4 pb-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-gray-300 hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)] dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]"
           : "border-b border-gray-100 px-4 pt-4 pb-1.5 dark:border-zinc-800"
       } ${deleting ? "opacity-40" : ""}`}
     >
@@ -186,7 +186,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             </Link>
             <AuthorBadge user={post.author} />
             {post.community?.byAdmin && (
-              <span title={`Admin of ${post.community.name}`} className="rounded-full bg-gray-900 px-1.5 py-px text-[10px] font-bold text-white dark:bg-white dark:text-black">
+              <span title={`Admin of ${post.community.name}`} className="bg-gray-900 px-1.5 py-px text-[10px] font-bold text-white dark:bg-white dark:text-black">
                 Admin
               </span>
             )}
@@ -213,26 +213,26 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             onClick={() => setMenu((m) => !m)}
             aria-label="Post options"
             aria-expanded={menu}
-            className="-mr-2 -mt-1 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 cursor-pointer dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+            className="-mr-2 -mt-1 p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 cursor-pointer dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-zinc-200"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
           </button>
           {menu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-              <div className="absolute right-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-xl border border-gray-200 bg-white p-1 text-sm shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-                <button onClick={() => { setMenu(false); share(); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-white/10">
+              <div className="absolute right-0 top-full z-20 mt-1 w-48 overflow-hidden border border-gray-200 bg-white p-1 text-sm shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+                <button onClick={() => { setMenu(false); share(); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-white/10">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" /></svg>
                   Copy link
                 </button>
                 {post.mine && (
-                  <button onClick={startEdit} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-white/10">
+                  <button onClick={startEdit} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-gray-700 hover:bg-gray-50 cursor-pointer dark:text-zinc-200 dark:hover:bg-white/10">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z" /></svg>
                     Edit post
                   </button>
                 )}
                 {post.canDelete && (
-                  <button onClick={remove} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50 cursor-pointer dark:text-red-400 dark:hover:bg-red-950/40">
+                  <button onClick={remove} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-red-600 hover:bg-red-50 cursor-pointer dark:text-red-400 dark:hover:bg-red-950/40">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /></svg>
                     {post.mine ? "Delete post" : "Remove post (admin)"}
                   </button>
@@ -266,21 +266,21 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
             }}
             maxLength={2000}
             aria-label="Edit post"
-            className="block w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-[15.5px] leading-[1.6] text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-white/10"
+            className="block w-full resize-none border border-gray-300 bg-white px-3 py-2 text-[15.5px] leading-[1.6] text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-white/10"
           />
           {editError && <p role="alert" className="mt-1.5 text-sm text-red-600 dark:text-red-400">{editError}</p>}
           <div className="mt-2 flex items-center justify-end gap-2">
             <span className="mr-auto text-xs tabular-nums text-gray-400 dark:text-zinc-500">{draft.length}/2000</span>
             <button
               onClick={() => setEditing(false)}
-              className="rounded-full px-4 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/10"
+              className="px-4 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/10"
             >
               Cancel
             </button>
             <button
               onClick={saveEdit}
               disabled={savingEdit}
-              className="rounded-full bg-gray-900 px-4 py-1.5 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+              className="bg-gray-900 px-4 py-1.5 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
             >
               {savingEdit ? "Saving…" : "Save"}
             </button>
@@ -297,12 +297,12 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
         <Link
           href={`/jobs/${post.job.slug}`}
           onClick={(e) => e.stopPropagation()}
-          className="mt-3 flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50/80 p-3 transition-colors hover:border-gray-300 hover:bg-gray-100/80 dark:border-zinc-800 dark:bg-white/[0.03] dark:hover:border-zinc-700 dark:hover:bg-white/[0.06]"
+          className="mt-3 flex items-center gap-3 border border-gray-200 bg-gray-50/80 p-3 transition-colors hover:border-gray-300 hover:bg-gray-100/80 dark:border-zinc-800 dark:bg-white/[0.03] dark:hover:border-zinc-700 dark:hover:bg-white/[0.06]"
         >
           {post.job.logo ? (
-            <img src={post.job.logo} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-gray-200 bg-white object-contain p-1 dark:border-zinc-700" />
+            <img src={post.job.logo} alt="" className="h-11 w-11 shrink-0 border border-gray-200 bg-white object-contain p-1 dark:border-zinc-700" />
           ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-200 font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{post.job.company[0]}</span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-gray-200 font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{post.job.company[0]}</span>
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-gray-900 dark:text-white">{post.job.title}</span>
@@ -311,7 +311,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
               {post.job.salary ? ` · ${post.job.salary}` : ""}
             </span>
           </span>
-          <span className="shrink-0 rounded-full bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-black">View</span>
+          <span className="shrink-0 bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-black">View</span>
         </Link>
       )}
 

@@ -71,7 +71,6 @@ function writeNav(collapsed: boolean) {
 }
 
 // The feed uses the device's own font, like Instagram on the web; the rest of the site keeps Anaheim.
-const FEED_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 // X-style frame for the social pages: left navigation, the page in the middle, discovery on the right,
 // and a bottom tab bar on phones.
@@ -167,7 +166,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
   return (
     // The navigation sits under the logo, the page fills the space beside it, and the discovery rail hugs
     // the right edge, so collapsing the navigation hands its width to the page instead of leaving a gutter.
-    <div className="flex w-full gap-6 px-0 sm:pl-4 sm:pr-6" style={{ fontFamily: FEED_FONT }}>
+    <div className="flex w-full gap-6 px-0 sm:pl-4 sm:pr-6">
       {/* Left navigation (tablet and up) */}
       {/* The navigation is fixed to the window, so it never scrolls away when the site footer comes into view;
           this slot keeps its width in the row, and fixed with no left offset keeps it in this slot's place. */}
@@ -187,7 +186,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
               {...(it.newTab ? { target: "_blank", rel: "noopener" } : {})}
               aria-current={active ? "page" : undefined}
               title={it.newTab ? `${it.label} (opens in a new tab)` : it.label}
-              className={`flex items-center gap-4 rounded-full p-3 text-[17px] transition-colors ${
+              className={`flex items-center gap-4 p-3 text-[17px] transition-colors ${
                 active
                   ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
@@ -204,7 +203,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
           <Link
             href="/feed"
             onClick={compose}
-            className={`flex h-12 w-12 items-center justify-center rounded-full bg-gray-900 font-bold text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 ${wide("xl:w-full")}`}
+            className={`flex h-12 w-12 items-center justify-center bg-gray-900 font-bold text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 ${wide("xl:w-full")}`}
             aria-label="New post"
           >
             <span className={`hidden ${wide("xl:inline")}`}>Post</span>
@@ -218,7 +217,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={`hidden items-center gap-4 rounded-full p-3 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 cursor-pointer xl:flex dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-white`}
+            className={`hidden items-center gap-4 p-3 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 cursor-pointer xl:flex dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-white`}
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -254,7 +253,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
           </TabLink>
         ))}
         <Link href="/feed" onClick={compose} aria-label="New post" className="press flex h-14 items-center justify-center">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-900 text-white shadow-lg shadow-black/20 ring-4 ring-white/80 dark:bg-white dark:text-black dark:shadow-black/50 dark:ring-[#09090b]/80">
+          <span className="flex h-11 w-11 items-center justify-center bg-gray-900 text-white shadow-lg shadow-black/20 ring-4 ring-white/80 dark:bg-white dark:text-black dark:shadow-black/50 dark:ring-[#09090b]/80">
             <Icon name="plus" size={22} />
           </span>
         </Link>
@@ -277,21 +276,21 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
         />
         <nav
           aria-label="Menu"
-          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col rounded-r-3xl bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] dark:bg-[#09090b] dark:ring-1 dark:ring-white/10 ${
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] dark:bg-[#09090b] dark:ring-1 dark:ring-white/10 ${
             menuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           <div className="flex items-center justify-between px-4 py-3">
             <span className="flex items-center gap-2.5 text-lg font-bold">
               {/* eslint-disable-next-line @next/next/no-img-element -- the app icon is a static file */}
-              <img src="/favicon.png" alt="" className="h-8 w-8 rounded-lg" />
+              <img src="/favicon.png" alt="" className="h-8 w-8" />
               Reblet
             </span>
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close menu"
-              className="press -mr-1 flex h-11 w-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10"
+              className="press -mr-1 flex h-11 w-11 items-center justify-center text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M18 6L6 18M6 6l12 12" />
@@ -308,7 +307,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
                   {...(it.newTab ? { target: "_blank", rel: "noopener" } : {})}
                   onClick={() => setMenuOpen(false)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex items-center gap-4 rounded-full px-4 py-3 text-[17px] transition-colors ${
+                  className={`flex items-center gap-4 px-4 py-3 text-[17px] transition-colors ${
                     active ? "bg-gray-100 font-bold text-gray-900 dark:bg-white/10 dark:text-white" : "text-gray-700 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
                   }`}
                 >
@@ -325,7 +324,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
                 setMenuOpen(false);
                 compose();
               }}
-              className="flex h-12 w-full items-center justify-center rounded-full bg-gray-900 font-bold text-white dark:bg-white dark:text-black"
+              className="flex h-12 w-full items-center justify-center bg-gray-900 font-bold text-white dark:bg-white dark:text-black"
             >
               Post
             </Link>

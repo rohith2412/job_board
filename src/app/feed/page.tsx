@@ -56,7 +56,7 @@ export default function FeedPage() {
       >
         <div className="flex items-center gap-3 px-4 pt-3">
           {(saved || q || topic) && (
-            <Link href="/feed" aria-label="Back to home" className="-ml-2 rounded-full p-1.5 hover:bg-gray-100 dark:hover:bg-white/10">
+            <Link href="/feed" aria-label="Back to home" className="-ml-2 p-1.5 hover:bg-gray-100 dark:hover:bg-white/10">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
             </Link>
           )}
@@ -70,7 +70,7 @@ export default function FeedPage() {
               }}
               aria-label="Search posts"
               aria-expanded={showSearch}
-              className="-mr-2 rounded-full p-2 text-gray-700 transition-colors hover:bg-gray-100 cursor-pointer sm:hidden dark:text-zinc-300 dark:hover:bg-white/10"
+              className="-mr-2 p-2 text-gray-700 transition-colors hover:bg-gray-100 cursor-pointer sm:hidden dark:text-zinc-300 dark:hover:bg-white/10"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
@@ -90,7 +90,7 @@ export default function FeedPage() {
               (document.activeElement as HTMLElement | null)?.blur();
             }}
           >
-            <label className="flex items-center gap-3 rounded-full bg-gray-100 px-4 py-2.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-gray-300 dark:bg-white/10 dark:focus-within:bg-[#09090b] dark:focus-within:ring-white/25">
+            <label className="flex items-center gap-3 bg-gray-100 px-4 py-2.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-gray-300 dark:bg-white/10 dark:focus-within:bg-[#09090b] dark:focus-within:ring-white/25">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-gray-500 dark:text-zinc-400" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="M20 20l-3.5-3.5" />
@@ -117,7 +117,7 @@ export default function FeedPage() {
                     document.getElementById("feed-search")?.focus();
                   }}
                   aria-label="Clear search"
-                  className="shrink-0 rounded-full bg-gray-400 p-0.5 text-white cursor-pointer dark:bg-zinc-500 dark:text-black"
+                  className="shrink-0 bg-gray-400 p-0.5 text-white cursor-pointer dark:bg-zinc-500 dark:text-black"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
                 </button>
@@ -137,7 +137,7 @@ export default function FeedPage() {
                   className="relative py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:hover:bg-white/5"
                 >
                   <span className={tab === t.key ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>{t.label}</span>
-                  {tab === t.key && <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white" />}
+                  {tab === t.key && <span className="absolute bottom-0 left-1/2 h-[3px] w-14 -translate-x-1/2 bg-gray-900 dark:bg-white" />}
                 </button>
               ))}
             </div>
@@ -160,7 +160,7 @@ export default function FeedPage() {
             <p className="font-semibold">Join the conversation</p>
             <p className="text-sm text-gray-500 dark:text-zinc-400">Share wins, ask questions and follow other students on the same hunt.</p>
           </div>
-          <Link href="/login?callbackUrl=/feed" className="shrink-0 rounded-full bg-gray-900 px-5 py-2 text-sm font-bold text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200">
+          <Link href="/login?callbackUrl=/feed" className="shrink-0 bg-gray-900 px-5 py-2 text-sm font-bold text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200">
             Sign in
           </Link>
         </div>

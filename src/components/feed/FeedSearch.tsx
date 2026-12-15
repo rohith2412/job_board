@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 
-const field = "flex h-10 w-full items-center gap-3 rounded-full bg-gray-100 px-4 dark:bg-white/10";
+const field = "flex h-10 w-full items-center gap-3 bg-gray-100 px-4 dark:bg-white/10";
 
 function SearchIcon() {
   return (
@@ -60,7 +60,7 @@ function Search() {
               input.current?.focus();
             }}
             aria-label="Clear search"
-            className="shrink-0 rounded-full bg-gray-400 p-0.5 text-white cursor-pointer dark:bg-zinc-500 dark:text-black"
+            className="shrink-0 bg-gray-400 p-0.5 text-white cursor-pointer dark:bg-zinc-500 dark:text-black"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
               <path d="M18 6L6 18M6 6l12 12" />

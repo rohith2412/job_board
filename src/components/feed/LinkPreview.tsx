@@ -36,7 +36,7 @@ export default function LinkPreview({ postId, href }: { postId: string; href: st
       target="_blank"
       rel="noopener noreferrer nofollow ugc"
       onClick={(e) => e.stopPropagation()}
-      className={`mt-3 block overflow-hidden rounded-2xl border border-gray-200 transition-colors hover:bg-gray-50 dark:border-zinc-800 dark:hover:bg-white/[0.03] ${image ? "" : "flex items-stretch"}`}
+      className={`mt-3 block overflow-hidden border border-gray-200 transition-colors hover:bg-gray-50 dark:border-zinc-800 dark:hover:bg-white/[0.03] ${image ? "" : "flex items-stretch"}`}
     >
       {image ? (
         <img

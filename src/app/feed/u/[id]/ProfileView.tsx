@@ -44,9 +44,9 @@ function Stat({ value, label, href }: { value: number; label: string; href?: str
       <span className="block text-xs font-medium text-gray-500 dark:text-zinc-400">{label}</span>
     </>
   );
-  const cls = "rounded-2xl border border-gray-200 bg-white px-3 py-3 text-center dark:border-zinc-800 dark:bg-white/[0.03]";
+  const cls = " border border-gray-200 bg-white px-3 py-3 text-center dark:border-zinc-800 dark:bg-white/[0.03]";
   return href ? (
-    <Link href={href} className={`${cls} transition-all hover:border-gray-300 hover:shadow-sm dark:hover:border-zinc-700 dark:hover:bg-white/[0.06]`}>
+    <Link href={href} className={`${cls} transition-all hover:border-gray-300 dark:hover:border-zinc-700 dark:hover:bg-white/[0.06]`}>
       {body}
     </Link>
   ) : (
@@ -134,9 +134,9 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
       {profile && (
         <>
           <section className="px-3 pt-3 sm:px-4 sm:pt-4">
-            <div className="rounded-3xl border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900/60">
               <div className="flex items-start justify-between gap-3">
-                <div className="rounded-full border border-gray-200 p-1 dark:border-zinc-800">
+                <div className="border border-gray-200 p-1 dark:border-zinc-800">
                   <Avatar name={profile.user.name} image={profile.user.image} official={profile.user.official} size={88} />
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -144,7 +144,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                     onClick={share}
                     aria-label="Share profile"
                     title={copied ? "Link copied" : "Share profile"}
-                    className="flex h-9 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-white/5"
+                    className="flex h-9 items-center gap-1.5 border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-white/5"
                   >
                     <Icon d={copied ? ICON.check : ICON.share} />
                     <span className="hidden sm:inline">{copied ? "Copied" : "Share"}</span>
@@ -155,14 +155,14 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                         href="/feed/analytics"
                         aria-label="Analytics"
                         title="Analytics"
-                        className="flex h-9 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 dark:border-zinc-700 dark:hover:bg-white/5"
+                        className="flex h-9 items-center gap-1.5 border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 dark:border-zinc-700 dark:hover:bg-white/5"
                       >
                         <Icon d={ICON.chart} />
                         <span className="hidden sm:inline">Analytics</span>
                       </Link>
                       <button
                         onClick={() => setEditing(true)}
-                        className="h-9 rounded-full bg-gray-900 px-4 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                        className="h-9 bg-gray-900 px-4 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
                       >
                         Edit profile
                       </button>
@@ -175,7 +175,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                           href={`/feed/messages/${profile.user.id}`}
                           aria-label={`Message ${profile.user.name}`}
                           title="Message"
-                          className="flex h-9 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 dark:border-zinc-700 dark:hover:bg-white/5"
+                          className="flex h-9 items-center gap-1.5 border border-gray-300 px-3 text-sm font-semibold transition-colors hover:bg-gray-50 dark:border-zinc-700 dark:hover:bg-white/5"
                         >
                           <Icon d={ICON.message} />
                           <span className="hidden sm:inline">Message</span>
@@ -184,7 +184,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                       <button
                         onClick={toggleFollow}
                         disabled={busy}
-                        className={`h-9 rounded-full px-5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                        className={`h-9 px-5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
                           profile.followedByMe
                             ? "border border-gray-300 hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:hover:border-red-500/50 dark:hover:text-red-400"
                             : "bg-gray-900 text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
@@ -202,7 +202,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                   <h2 className="text-2xl font-extrabold tracking-tight">{profile.user.name}</h2>
                   <AuthorBadge user={profile.user} />
                   {profile.followsMe && (
-                    <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-zinc-300">Follows you</span>
+                    <span className="bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-zinc-300">Follows you</span>
                   )}
                 </div>
                 {profile.user.bio ? (
@@ -268,15 +268,15 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
               const done = steps.filter((x) => x.done).length;
               if (done === steps.length) return null;
               return (
-                <div className="mt-3 rounded-3xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                <div className="mt-3 border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-bold">Finish your profile</p>
                     <p className="text-xs font-semibold tabular-nums text-gray-500 dark:text-zinc-400">
                       {done}/{steps.length}
                     </p>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
-                    <div className="h-full rounded-full bg-[#1d9bf0] transition-all" style={{ width: `${(done / steps.length) * 100}%` }} />
+                  <div className="mt-2 h-1.5 overflow-hidden bg-gray-100 dark:bg-white/10">
+                    <div className="h-full bg-[#1d9bf0] transition-all" style={{ width: `${(done / steps.length) * 100}%` }} />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {steps.map((x) => (
@@ -284,7 +284,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                         key={x.label}
                         onClick={x.action}
                         disabled={x.done}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           x.done
                             ? "border-transparent bg-gray-100 text-gray-400 line-through dark:bg-white/5 dark:text-zinc-500"
                             : "border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-white/5"
@@ -317,7 +317,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                 <span className={tab === key ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>
                   {label} <span className="font-normal tabular-nums opacity-60">{n}</span>
                 </span>
-                {tab === key && <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white" />}
+                {tab === key && <span className="absolute bottom-0 left-1/2 h-[3px] w-14 -translate-x-1/2 bg-gray-900 dark:bg-white" />}
               </button>
             ))}
           </div>
@@ -343,7 +343,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
                   {profile.isMe ? "Share an update, a win or a question and it'll show up here." : `When ${profile.user.name} posts, it'll show up here.`}
                 </p>
                 {profile.isMe && (
-                  <Link href="/feed" className="mt-4 inline-block rounded-full bg-gray-900 px-5 py-2 text-sm font-bold text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200">
+                  <Link href="/feed" className="mt-4 inline-block bg-gray-900 px-5 py-2 text-sm font-bold text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200">
                     Write a post
                   </Link>
                 )}

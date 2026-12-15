@@ -110,7 +110,7 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
           storage.update(KEYS.feedFirstPage, (page) => page && { ...page, posts: page.posts.filter((p) => p.id !== id) }, qs);
         }} />
       ))}
-      {!loading && !error && shown.length === 0 && <div className="rounded-2xl border border-dashed border-gray-200 px-6 py-14 text-center dark:border-zinc-800">{empty}</div>}
+      {!loading && !error && shown.length === 0 && <div className="border border-dashed border-gray-200 px-6 py-14 text-center dark:border-zinc-800">{empty}</div>}
       {error && (
         <div className="px-6 py-10 text-center text-sm text-gray-500 dark:text-zinc-400">
           Couldn&apos;t load posts.{" "}
@@ -122,17 +122,17 @@ export default function FeedList({ query, signedIn, fresh = [], empty }: Props) 
       {loading && !fromStorage &&
         // Placeholder cards in the shape of a post while the next page loads.
         Array.from({ length: shown.length ? 1 : 3 }, (_, i) => (
-          <div key={i} aria-hidden="true" className="animate-pulse rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div key={i} aria-hidden="true" className="animate-pulse border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-full bg-gray-200 dark:bg-zinc-800" />
+              <div className="h-11 w-11 bg-gray-200 dark:bg-zinc-800" />
               <div className="flex-1 space-y-2">
-                <div className="h-3 w-32 rounded-full bg-gray-200 dark:bg-zinc-800" />
-                <div className="h-2.5 w-16 rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+                <div className="h-3 w-32 bg-gray-200 dark:bg-zinc-800" />
+                <div className="h-2.5 w-16 bg-gray-100 dark:bg-zinc-800/70" />
               </div>
             </div>
             <div className="mt-4 space-y-2">
-              <div className="h-3 w-full rounded-full bg-gray-100 dark:bg-zinc-800/70" />
-              <div className="h-3 w-4/5 rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+              <div className="h-3 w-full bg-gray-100 dark:bg-zinc-800/70" />
+              <div className="h-3 w-4/5 bg-gray-100 dark:bg-zinc-800/70" />
             </div>
             <div className="mt-5 h-6 border-t border-gray-100 dark:border-zinc-800" />
           </div>

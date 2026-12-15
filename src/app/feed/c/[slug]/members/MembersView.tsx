@@ -52,10 +52,10 @@ export default function MembersView({ slug, name, count }: { slug: string; name:
         <ul aria-hidden="true" className="animate-pulse">
           {Array.from({ length: 6 }, (_, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-3">
-              <div className="h-11 w-11 rounded-full bg-gray-200 dark:bg-zinc-800" />
+              <div className="h-11 w-11 bg-gray-200 dark:bg-zinc-800" />
               <div className="flex-1 space-y-2">
-                <div className="h-3 w-32 rounded-full bg-gray-200 dark:bg-zinc-800" />
-                <div className="h-2.5 w-48 rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+                <div className="h-3 w-32 bg-gray-200 dark:bg-zinc-800" />
+                <div className="h-2.5 w-48 bg-gray-100 dark:bg-zinc-800/70" />
               </div>
             </li>
           ))}
@@ -77,7 +77,7 @@ export default function MembersView({ slug, name, count }: { slug: string; name:
                   {p.bio && <span className="block truncate text-sm text-gray-500 dark:text-zinc-400">{p.bio}</span>}
                 </span>
                 {p.role === "owner" && (
-                  <span className="shrink-0 rounded-full bg-gray-900 px-2.5 py-1 text-xs font-bold text-white dark:bg-white dark:text-black">Admin</span>
+                  <span className="shrink-0 bg-gray-900 px-2.5 py-1 text-xs font-bold text-white dark:bg-white dark:text-black">Admin</span>
                 )}
               </Link>
             </li>

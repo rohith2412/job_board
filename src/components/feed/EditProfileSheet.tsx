@@ -7,7 +7,7 @@ import Avatar from "./Avatar";
 export type EditableProfile = { name: string; image: string; bio: string; location: string; link: string };
 
 const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[15px] text-gray-900 placeholder-gray-400 transition-colors focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-500 dark:focus:ring-white/10";
+  "w-full border border-gray-200 bg-white px-3 py-2.5 text-[15px] text-gray-900 placeholder-gray-400 transition-colors focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-500 dark:focus:ring-white/10";
 
 function Field({ label, count, max, children }: { label: string; count?: number; max?: number; children: React.ReactNode }) {
   return (
@@ -98,17 +98,17 @@ export default function EditProfileSheet({
         aria-modal="true"
         aria-label="Edit profile"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-zinc-900"
+        className="flex max-h-[92dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:max-w-lg dark:bg-zinc-900"
       >
         <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-zinc-800">
-          <button onClick={onClose} className="rounded-full px-3 py-1.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/10">
+          <button onClick={onClose} className="px-3 py-1.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/10">
             Cancel
           </button>
           <h2 className="font-bold">Edit profile</h2>
           <button
             onClick={save}
             disabled={saving || uploading}
-            className="rounded-full bg-gray-900 px-4 py-1.5 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            className="bg-gray-900 px-4 py-1.5 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -119,7 +119,7 @@ export default function EditProfileSheet({
             <div className="relative">
               <Avatar name={form.name} image={form.image} size={80} />
               {uploading && (
-                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50">
+                <span className="absolute inset-0 flex items-center justify-center bg-black/50">
                   <span className="h-6 w-6 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 </span>
               )}
@@ -130,7 +130,7 @@ export default function EditProfileSheet({
                 type="button"
                 onClick={() => file.current?.click()}
                 disabled={uploading}
-                className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-semibold hover:bg-gray-50 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-white/5"
+                className="border border-gray-300 px-4 py-1.5 text-sm font-semibold hover:bg-gray-50 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-white/5"
               >
                 {form.image ? "Change photo" : "Upload photo"}
               </button>
@@ -138,7 +138,7 @@ export default function EditProfileSheet({
                 <button
                   type="button"
                   onClick={() => setForm((p) => ({ ...p, image: "" }))}
-                  className="rounded-full px-4 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50 cursor-pointer dark:text-red-400 dark:hover:bg-red-500/10"
+                  className="px-4 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50 cursor-pointer dark:text-red-400 dark:hover:bg-red-500/10"
                 >
                   Remove
                 </button>

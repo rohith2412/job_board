@@ -13,7 +13,7 @@ export default function YouTubeEmbed({ video, onRemove }: { video: YouTubeVideo;
 
   return (
     <div className="relative mt-3" onClick={(e) => e.stopPropagation()}>
-      <div className={`relative overflow-hidden rounded-2xl border border-gray-200 bg-black dark:border-zinc-800 ${frame}`}>
+      <div className={`relative overflow-hidden border border-gray-200 bg-black dark:border-zinc-800 ${frame}`}>
         {playing ? (
           <iframe
             src={src}
@@ -27,10 +27,10 @@ export default function YouTubeEmbed({ video, onRemove }: { video: YouTubeVideo;
           <button type="button" onClick={() => setPlaying(true)} aria-label="Play YouTube video" className="group absolute inset-0 h-full w-full cursor-pointer">
             <img src={youtubeThumbnail(video.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
             <span className="absolute inset-0 bg-black/10 transition-colors group-hover:bg-black/20" />
-            <span className="absolute left-1/2 top-1/2 flex h-12 w-[68px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-2xl bg-[#ff0033] shadow-lg transition-transform group-hover:scale-105">
+            <span className="absolute left-1/2 top-1/2 flex h-12 w-[68px] -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-[#ff0033] shadow-lg transition-transform group-hover:scale-105">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             </span>
-            <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">YouTube</span>
+            <span className="absolute bottom-2 left-2 bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">YouTube</span>
           </button>
         )}
       </div>

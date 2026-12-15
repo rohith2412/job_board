@@ -91,7 +91,7 @@ export default async function TopicPage({ params }: PageProps<"/feed/topic/[topi
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Link
             href={`/feed?topic=${topic.value}`}
-            className="rounded-full bg-gray-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            className="bg-gray-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
           >
             {CTA[topic.value]}
           </Link>
@@ -101,7 +101,7 @@ export default async function TopicPage({ params }: PageProps<"/feed/topic/[topi
             <Link
               key={t.value}
               href={`/feed/topic/${t.value}`}
-              className="rounded-full border border-gray-200 px-3 py-1 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-white/10"
+              className="border border-gray-200 px-3 py-1 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-white/10"
             >
               {t.label}
             </Link>

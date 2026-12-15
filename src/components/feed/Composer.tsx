@@ -228,7 +228,7 @@ export default function Composer({
           setDragging(false);
           addFiles(e.dataTransfer.files);
         }}
-        className={`relative rounded-2xl border p-3 transition-all duration-200 sm:p-4 ${
+        className={`relative border p-3 transition-all duration-200 sm:p-4 ${
           dragging
             ? "border-[#1d9bf0] bg-[#1d9bf0]/5"
             : open
@@ -237,14 +237,14 @@ export default function Composer({
         }`}
       >
         <div className="flex gap-3">
-          <div className="h-fit shrink-0 self-start rounded-full ring-2 ring-white shadow-sm dark:ring-zinc-900">
+          <div className="h-fit shrink-0 self-start rounded-full ring-2 ring-white dark:ring-zinc-900">
             <Avatar name={name} image={image} />
           </div>
           <div className="min-w-0 flex-1">
             {open && (
               <div className="mb-1 flex items-center gap-2">
                 <span className="truncate text-sm font-bold text-gray-900 dark:text-zinc-100">{name}</span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
+                <span className="inline-flex items-center gap-1 border border-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" />
                   </svg>
@@ -305,7 +305,7 @@ export default function Composer({
                 id="hashtag-suggestions"
                 role="listbox"
                 aria-label="Hashtag suggestions"
-                className="mb-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-[#09090b]"
+                className="mb-1 overflow-hidden border border-gray-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-[#09090b]"
               >
                 {suggestions.map((t, i) => (
                   <li key={t.tag} role="option" aria-selected={i === tagActive}>
@@ -330,7 +330,7 @@ export default function Composer({
                 {photos.map((p, i) => (
                   <div
                     key={p.preview}
-                    className={`relative overflow-hidden rounded-xl border border-gray-200 dark:border-zinc-800 ${photos.length === 1 ? "w-fit max-w-[50%] justify-self-start" : ""}`}
+                    className={`relative overflow-hidden border border-gray-200 dark:border-zinc-800 ${photos.length === 1 ? "w-fit max-w-[50%] justify-self-start" : ""}`}
                   >
                     {/* One photo shows whole, at its own shape, at most half the box wide; several show as square tiles. */}
                     <img
@@ -341,7 +341,7 @@ export default function Composer({
                     <button
                       onClick={() => removePhoto(i)}
                       aria-label="Remove photo"
-                      className="absolute right-1.5 top-1.5 rounded-full bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="absolute right-1.5 top-1.5 bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
                     </button>
@@ -370,13 +370,13 @@ export default function Composer({
                     }}
                     placeholder="Paste a YouTube link"
                     aria-label="YouTube link"
-                    className="min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-white/10"
+                    className="min-w-0 flex-1 border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-white/10"
                   />
                   <button
                     type="button"
                     onClick={addVideo}
                     disabled={!videoLink.trim()}
-                    className="rounded-full bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                    className="bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
                   >
                     Add
                   </button>
@@ -407,7 +407,7 @@ export default function Composer({
                   disabled={photos.length >= MAX_PHOTOS || busy}
                   aria-label="Add photos"
                   title={`Add up to ${MAX_PHOTOS} photos`}
-                  className="rounded-full p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                  className="p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
@@ -419,7 +419,7 @@ export default function Composer({
                   disabled={busy}
                   aria-label="Add a hashtag"
                   title="Add a hashtag"
-                  className="rounded-full p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                  className="p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" />
@@ -436,7 +436,7 @@ export default function Composer({
                   aria-label="Add a YouTube video"
                   aria-expanded={videoOpen}
                   title="Add a YouTube video"
-                  className="rounded-full p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                  className="p-2 text-[#1d9bf0] transition-colors hover:bg-[#1d9bf0]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="2.5" y="5" width="19" height="14" rx="4" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
@@ -448,8 +448,8 @@ export default function Composer({
               <div className="flex items-center gap-3">
                 {focused && !text && !photos.length && (
                   <span className="hidden text-xs text-gray-400 sm:inline dark:text-zinc-500">
-                    <kbd className="rounded border border-gray-200 px-1 font-sans dark:border-zinc-700">{shortcut}</kbd>{" "}
-                    <kbd className="rounded border border-gray-200 px-1 font-sans dark:border-zinc-700">Enter</kbd> to post
+                    <kbd className="border border-gray-200 px-1 font-sans dark:border-zinc-700">{shortcut}</kbd>{" "}
+                    <kbd className="border border-gray-200 px-1 font-sans dark:border-zinc-700">Enter</kbd> to post
                   </span>
                 )}
                 {text.length > 0 && (
@@ -466,7 +466,7 @@ export default function Composer({
                   type="button"
                   onClick={submit}
                   disabled={!canPost}
-                  className={`rounded-full px-5 py-2 text-sm font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
+                  className={`px-5 py-2 text-sm font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
                     canPost
                       ? "bg-gray-900 text-white shadow-[0_4px_14px_-4px_rgba(15,23,42,0.5)] hover:bg-black active:scale-[0.97] dark:bg-white dark:text-black dark:hover:bg-zinc-200"
                       : "bg-gray-200 text-gray-400 dark:bg-zinc-800 dark:text-zinc-500"

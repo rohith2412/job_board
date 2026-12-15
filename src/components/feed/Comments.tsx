@@ -269,14 +269,14 @@ function ReplyBox({
         <div className="flex items-center justify-end gap-2">
           {hint && <span className="mr-auto text-xs text-gray-400 dark:text-zinc-500">{hint}</span>}
           {onCancel && (
-            <button onClick={onCancel} className="rounded-full px-3 py-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 cursor-pointer dark:text-zinc-400 dark:hover:text-white">
+            <button onClick={onCancel} className="px-3 py-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 cursor-pointer dark:text-zinc-400 dark:hover:text-white">
               Cancel
             </button>
           )}
           <button
             onClick={submit}
             disabled={!text.trim() || busy}
-            className="rounded-full bg-gray-900 px-4 py-1.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-40 dark:bg-white dark:text-black"
+            className="bg-gray-900 px-4 py-1.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-40 dark:bg-white dark:text-black"
           >
             {busy ? "Posting…" : onCancel ? "Reply" : "Comment"}
           </button>

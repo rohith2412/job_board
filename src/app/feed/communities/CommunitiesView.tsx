@@ -17,7 +17,7 @@ const IDEAS = ["Summer 2027 Interns", "LeetCode Daily", "Data Science", "New Gra
 
 const count = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 const field =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[15px] outline-none transition-colors placeholder:text-gray-400 focus:border-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300";
+  "w-full border border-gray-200 bg-white px-3 py-2.5 text-[15px] outline-none transition-colors placeholder:text-gray-400 focus:border-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300";
 
 // Discover every community (biggest first) or the ones you're in, and start your own.
 export default function CommunitiesView() {
@@ -61,7 +61,7 @@ export default function CommunitiesView() {
         action={
           <button
             onClick={() => startNew()}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-gray-900 pl-3 pr-4 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            className="flex h-9 items-center gap-1.5 bg-gray-900 pl-3 pr-4 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             New
@@ -78,7 +78,7 @@ export default function CommunitiesView() {
               className="relative py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:hover:bg-white/5"
             >
               <span className={tab === t ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>{t === "discover" ? "Discover" : "Joined"}</span>
-              {tab === t && <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white" />}
+              {tab === t && <span className="absolute bottom-0 left-1/2 h-[3px] w-14 -translate-x-1/2 bg-gray-900 dark:bg-white" />}
             </button>
           ))}
         </div>
@@ -88,7 +88,7 @@ export default function CommunitiesView() {
         {shown === null ? (
           <div aria-hidden="true" className="grid animate-pulse gap-3 sm:grid-cols-2">
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="h-44 rounded-2xl bg-gray-100 dark:bg-zinc-800/60" />
+              <div key={i} className="h-44 bg-gray-100 dark:bg-zinc-800/60" />
             ))}
           </div>
         ) : shown.length === 0 ? (
@@ -103,28 +103,28 @@ export default function CommunitiesView() {
             {shown.map((c) => {
               const tone = communityTone(c.name);
               return (
-                <li key={c.id} className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white transition-shadow hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:shadow-none dark:hover:border-zinc-700">
+                <li key={c.id} className="group relative overflow-hidden border border-gray-200 bg-white transition-shadow hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:shadow-none dark:hover:border-zinc-700">
                   <div className={`h-14 ${c.banner ? "bg-gray-100 dark:bg-zinc-800" : tone.cover}`}>
                     {c.banner && <img src={c.banner} alt="" loading="lazy" className="h-full w-full object-cover" />}
                   </div>
                   <div className="px-4 pb-4">
                     <div className="-mt-6 flex items-start justify-between gap-3">
                       {c.image ? (
-                        <img src={c.image} alt="" loading="lazy" className="h-12 w-12 rounded-xl object-cover ring-4 ring-white dark:ring-zinc-900" />
+                        <img src={c.image} alt="" loading="lazy" className="h-12 w-12 object-cover ring-4 ring-white dark:ring-zinc-900" />
                       ) : (
-                        <span className={`flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold ring-4 ring-white dark:ring-zinc-900 ${tone.tile}`}>
+                        <span className={`flex h-12 w-12 items-center justify-center text-lg font-extrabold ring-4 ring-white dark:ring-zinc-900 ${tone.tile}`}>
                           {communityInitial(c.name)}
                         </span>
                       )}
                       <div className="mt-9 shrink-0">
                       {c.joined ? (
-                        <span className="relative z-10 rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
+                        <span className="relative z-10 border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-600 dark:border-zinc-700 dark:text-zinc-300">
                           {c.isOwner ? "Yours" : "Joined"}
                         </span>
                       ) : (
                         <button
                           onClick={() => join(c)}
-                          className="relative z-10 rounded-full bg-gray-900 px-4 py-1.5 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                          className="relative z-10 bg-gray-900 px-4 py-1.5 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer dark:bg-white dark:text-black dark:hover:bg-zinc-200"
                         >
                           Join
                         </button>
@@ -158,7 +158,7 @@ export default function CommunitiesView() {
                 <button
                   key={idea}
                   onClick={() => startNew(idea)}
-                  className="flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-1.5 text-sm font-medium transition-colors hover:border-gray-900 cursor-pointer dark:border-zinc-700 dark:hover:border-zinc-300"
+                  className="flex items-center gap-1.5 border border-gray-200 px-3.5 py-1.5 text-sm font-medium transition-colors hover:border-gray-900 cursor-pointer dark:border-zinc-700 dark:hover:border-zinc-300"
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" aria-hidden="true" className="text-gray-400"><path d="M12 5v14M5 12h14" /></svg>
                   {idea}
@@ -229,15 +229,15 @@ function CreateSheet({ initialName, onClose, onCreated }: { initialName: string;
         role="dialog"
         aria-modal="true"
         aria-label="New community"
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-zinc-900"
+        className="max-h-[92dvh] w-full overflow-y-auto bg-white shadow-2xl sm:max-w-lg dark:bg-zinc-900"
       >
         <div className={`h-16 ${tone.cover} transition-colors`} />
         <div className="px-5 pb-5">
           <div className="-mt-7 flex items-end justify-between">
-            <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-2xl font-extrabold ring-4 ring-white transition-colors dark:ring-zinc-900 ${tone.tile}`}>
+            <span className={`flex h-14 w-14 items-center justify-center text-2xl font-extrabold ring-4 ring-white transition-colors dark:ring-zinc-900 ${tone.tile}`}>
               {communityInitial(name || "?")}
             </span>
-            <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2 text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10">
+            <button type="button" onClick={onClose} aria-label="Close" className="p-2 text-gray-500 hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
           </div>
@@ -272,14 +272,14 @@ function CreateSheet({ initialName, onClose, onCreated }: { initialName: string;
             </label>
           </div>
 
-          <p className="mt-4 rounded-xl bg-gray-50 px-3 py-2.5 text-[13px] text-gray-600 dark:bg-white/[0.04] dark:text-zinc-300">
+          <p className="mt-4 bg-gray-50 px-3 py-2.5 text-[13px] text-gray-600 dark:bg-white/[0.04] dark:text-zinc-300">
             As the creator, you can remove any post or comment in your community.
           </p>
           {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
           <button
             type="submit"
             disabled={busy || name.trim().length < 3}
-            className="mt-4 w-full rounded-full bg-gray-900 py-2.5 text-[15px] font-bold text-white transition-colors hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            className="mt-4 w-full bg-gray-900 py-2.5 text-[15px] font-bold text-white transition-colors hover:bg-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
           >
             {busy ? "Creating…" : "Create community"}
           </button>

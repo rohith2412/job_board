@@ -15,7 +15,7 @@ import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 const field =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-[15px] outline-none transition-colors focus:border-gray-400 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-500";
+  "w-full border border-gray-200 bg-white px-3 py-2 text-[15px] outline-none transition-colors focus:border-gray-400 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-500";
 
 // One community: what it's about, its rules, Join/Leave, the post box for members, and its posts, newest first.
 // The creator can edit the description and rules here, and remove any post or comment from its menu.
@@ -91,7 +91,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
       <FeedHeader title={community.name} back backHref="/feed/communities" />
 
       <section className="px-3 pt-3 sm:px-4 sm:pt-4">
-        <div className="overflow-hidden rounded-3xl border border-gray-200 dark:border-zinc-800">
+        <div className="overflow-hidden border border-gray-200 dark:border-zinc-800">
           <div className={`relative aspect-[3/1] max-h-44 w-full ${community.banner ? "bg-gray-100 dark:bg-zinc-800" : tone.cover}`}>
             {community.banner && <img src={community.banner} alt="" className="h-full w-full object-cover" />}
             {community.isOwner && (
@@ -100,7 +100,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
                 <button
                   onClick={() => bannerInput.current?.click()}
                   disabled={uploading !== null}
-                  className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-black/70 cursor-pointer disabled:opacity-60"
+                  className="absolute right-3 top-3 flex items-center gap-1.5 bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-black/70 cursor-pointer disabled:opacity-60"
                 >
                   <CameraIcon />
                   {uploading === "banner" ? "Uploading…" : community.banner ? "Change banner" : "Add banner"}
@@ -112,9 +112,9 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
           <div className="-mt-8 flex items-start justify-between gap-3">
             <span className="relative shrink-0">
               {community.image ? (
-                <img src={community.image} alt="" className="h-16 w-16 rounded-2xl object-cover ring-4 ring-white dark:ring-[#09090b]" />
+                <img src={community.image} alt="" className="h-16 w-16 object-cover ring-4 ring-white dark:ring-[#09090b]" />
               ) : (
-                <span aria-hidden="true" className={`flex h-16 w-16 items-center justify-center rounded-2xl text-3xl font-extrabold ring-4 ring-white dark:ring-[#09090b] ${tone.tile}`}>
+                <span aria-hidden="true" className={`flex h-16 w-16 items-center justify-center text-3xl font-extrabold ring-4 ring-white dark:ring-[#09090b] ${tone.tile}`}>
                   {communityInitial(community.name)}
                 </span>
               )}
@@ -137,7 +137,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
             {community.isOwner ? (
               <button
                 onClick={() => setEditing((v) => !v)}
-                className="h-9 shrink-0 rounded-full border border-gray-300 px-4 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-white/5"
+                className="h-9 shrink-0 border border-gray-300 px-4 text-sm font-semibold transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-white/5"
               >
                 {editing ? "Close" : "Edit"}
               </button>
@@ -145,7 +145,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
               <button
                 onClick={toggleJoin}
                 disabled={busy}
-                className={`h-9 shrink-0 rounded-full px-5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`h-9 shrink-0 px-5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
                   community.joined
                     ? "border border-gray-300 hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:hover:border-red-500/50 dark:hover:text-red-400"
                     : "bg-gray-900 text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
@@ -180,12 +180,12 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
               {(community.banner || community.image) && (
                 <div className="flex flex-wrap gap-2 text-sm">
                   {community.banner && (
-                    <button type="button" onClick={() => removeMedia("banner")} disabled={uploading !== null} className="rounded-full border border-gray-300 px-3 py-1 font-medium hover:border-red-300 hover:text-red-600 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:text-red-400">
+                    <button type="button" onClick={() => removeMedia("banner")} disabled={uploading !== null} className="border border-gray-300 px-3 py-1 font-medium hover:border-red-300 hover:text-red-600 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:text-red-400">
                       Remove banner
                     </button>
                   )}
                   {community.image && (
-                    <button type="button" onClick={() => removeMedia("image")} disabled={uploading !== null} className="rounded-full border border-gray-300 px-3 py-1 font-medium hover:border-red-300 hover:text-red-600 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:text-red-400">
+                    <button type="button" onClick={() => removeMedia("image")} disabled={uploading !== null} className="border border-gray-300 px-3 py-1 font-medium hover:border-red-300 hover:text-red-600 cursor-pointer disabled:opacity-50 dark:border-zinc-700 dark:hover:text-red-400">
                       Remove picture
                     </button>
                   )}
@@ -195,7 +195,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-full bg-gray-900 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                  className="bg-gray-900 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-black cursor-pointer disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
                 >
                   {busy ? "Saving…" : "Save"}
                 </button>
@@ -205,7 +205,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
             <>
               {community.about && <p className="mt-4 text-[15px] leading-relaxed">{community.about}</p>}
               {community.rules && (
-                <div className="mt-4 rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.04]">
+                <div className="mt-4 bg-gray-50 p-4 dark:bg-white/[0.04]">
                   <p className="text-sm font-semibold">Rules</p>
                   <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-zinc-300">{community.rules}</p>
                 </div>
@@ -231,7 +231,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
           }}
         />
       ) : (
-        <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-gray-300 px-4 py-3 sm:mx-4 dark:border-zinc-700">
+        <div className="mx-3 mt-3 flex items-center justify-between gap-3 border border-dashed border-gray-300 px-4 py-3 sm:mx-4 dark:border-zinc-700">
           <p className="text-sm text-gray-600 dark:text-zinc-300">Join {community.name} to post here.</p>
           <button onClick={toggleJoin} disabled={busy} className="shrink-0 text-sm font-bold hover:underline cursor-pointer disabled:opacity-50">
             {signedIn ? "Join" : "Sign in to join"}

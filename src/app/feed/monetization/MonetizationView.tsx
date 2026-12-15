@@ -20,7 +20,7 @@ function Icon({ d, size = 18, className = "" }: { d: string; size?: number; clas
   );
 }
 
-const card = "rounded-2xl border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60";
+const card = " border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60";
 
 // The payout page: two steps to qualify, and a calendar of the days you posted.
 export default function MonetizationView() {
@@ -45,7 +45,7 @@ export default function MonetizationView() {
     return (
       <main className="min-h-screen w-full px-6 py-20 text-center">
         <h1 className="text-2xl font-bold">Get paid for your posts</h1>
-        <Link href="/login?callbackUrl=/feed/monetization" className="mt-6 inline-block rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black">
+        <Link href="/login?callbackUrl=/feed/monetization" className="mt-6 inline-block bg-gray-900 px-6 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black">
           Sign in
         </Link>
       </main>
@@ -63,8 +63,8 @@ export default function MonetizationView() {
 
       {!data && !error && (
         <div className="mt-6 flex flex-col gap-3" aria-hidden="true">
-          <div className="h-56 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
-          <div className="h-48 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
+          <div className="h-56 animate-pulse bg-gray-100 dark:bg-white/5" />
+          <div className="h-48 animate-pulse bg-gray-100 dark:bg-white/5" />
         </div>
       )}
 
@@ -73,7 +73,7 @@ export default function MonetizationView() {
           <section className={card} aria-label="What you need">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3.5 dark:border-zinc-800">
               <span
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${
+                className={`flex items-center gap-1.5 px-3 py-1 text-sm font-bold ${
                   data.eligible ? "bg-[#1d9bf0] text-white" : "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-zinc-200"
                 }`}
               >
@@ -115,7 +115,7 @@ function Step({ n, title, note, value, target }: { n: number; title: string; not
   return (
     <li className="flex gap-3.5 py-4">
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold ${
           done ? "bg-[#1d9bf0] text-white" : "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-zinc-300"
         }`}
         aria-label={done ? "Done" : `Step ${n}`}
@@ -136,9 +136,9 @@ function Step({ n, title, note, value, target }: { n: number; title: string; not
           aria-valuemin={0}
           aria-valuemax={target}
           aria-valuenow={Math.min(value, target)}
-          className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10"
+          className="mt-3 h-2 overflow-hidden bg-gray-100 dark:bg-white/10"
         >
-          <div className="h-full rounded-full bg-[#1d9bf0] transition-[width] duration-700" style={{ width: `${Math.max(share * 100, value ? 1.5 : 0)}%` }} />
+          <div className="h-full bg-[#1d9bf0] transition-[width] duration-700" style={{ width: `${Math.max(share * 100, value ? 1.5 : 0)}%` }} />
         </div>
       </div>
     </li>
@@ -206,7 +206,7 @@ function PostingCalendar({ calendar, today, current }: { calendar: Record<string
                 <span
                   key={day}
                   title={`${n ? `${n} ${n === 1 ? "post" : "posts"}` : "No posts"} on ${dayLabel(day, { month: "short", day: "numeric", year: "numeric" })}`}
-                  className={`block aspect-square rounded-[3px] ${LEVELS[level(n)]} ${day === today ? "ring-1 ring-inset ring-gray-900/50 dark:ring-white/60" : ""}`}
+                  className={`block aspect-square ${LEVELS[level(n)]} ${day === today ? "ring-1 ring-inset ring-gray-900/50 dark:ring-white/60" : ""}`}
                 />
               );
             })}
@@ -217,7 +217,7 @@ function PostingCalendar({ calendar, today, current }: { calendar: Record<string
       <div className="mt-3 flex items-center justify-end gap-1 text-xs text-gray-500 dark:text-zinc-400">
         Less
         {LEVELS.map((c, i) => (
-          <span key={i} className={`h-2.5 w-2.5 rounded-[2px] ${c}`} />
+          <span key={i} className={`h-2.5 w-2.5 ${c}`} />
         ))}
         More
       </div>

@@ -92,7 +92,7 @@ export default function FollowPage({
               <span className={tab === t ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-zinc-500"}>
                 {counts[t].toLocaleString("en-US")} {t === "following" ? "Following" : counts[t] === 1 ? "Follower" : "Followers"}
               </span>
-              {tab === t && <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white" />}
+              {tab === t && <span className="absolute bottom-0 left-1/2 h-[3px] w-14 -translate-x-1/2 bg-gray-900 dark:bg-white" />}
             </Link>
           ))}
         </nav>
@@ -102,10 +102,10 @@ export default function FollowPage({
             <ul aria-hidden="true" className="animate-pulse">
               {Array.from({ length: 5 }, (_, i) => (
                 <li key={i} className="flex items-center gap-3 px-4 py-3">
-                  <div className="h-11 w-11 rounded-full bg-gray-200 dark:bg-zinc-800" />
+                  <div className="h-11 w-11 bg-gray-200 dark:bg-zinc-800" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-3 w-32 rounded-full bg-gray-200 dark:bg-zinc-800" />
-                    <div className="h-2.5 w-48 rounded-full bg-gray-100 dark:bg-zinc-800/70" />
+                    <div className="h-3 w-32 bg-gray-200 dark:bg-zinc-800" />
+                    <div className="h-2.5 w-48 bg-gray-100 dark:bg-zinc-800/70" />
                   </div>
                 </li>
               ))}
@@ -132,7 +132,7 @@ export default function FollowPage({
                     <button
                       onClick={() => toggle(p)}
                       disabled={busy === p.id}
-                      className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`shrink-0 px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                         p.followedByMe
                           ? "border border-gray-300 hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:hover:border-red-500/50 dark:hover:text-red-400"
                           : "bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"

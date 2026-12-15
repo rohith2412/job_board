@@ -62,19 +62,19 @@ export default function SignInPrompt() {
     // On phones it rises from the bottom like a native sheet, within thumb reach; wider screens get a centered card.
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:px-4" role="dialog" aria-modal="true" aria-labelledby="signin-prompt-title">
       <div className="animate-fade-in absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setAsked(false)} />
-      <div className="animate-sheet-up sm:animate-pop-in relative w-full rounded-t-[28px] bg-white px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] text-center shadow-2xl sm:max-w-sm sm:rounded-3xl sm:p-6 dark:bg-zinc-900 dark:ring-1 dark:ring-white/10">
+      <div className="animate-sheet-up sm:animate-pop-in relative w-full bg-white px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] text-center shadow-2xl sm:max-w-sm sm:p-6 dark:bg-zinc-900 dark:ring-1 dark:ring-white/10">
         <button
           type="button"
           onClick={() => setAsked(false)}
           aria-label="Close"
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-800 cursor-pointer dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-800 cursor-pointer dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-zinc-200"
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
         <div aria-hidden="true" className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-gray-200 sm:hidden dark:bg-white/15" />
-        <img src="/favicon.png" alt="" className="mx-auto h-14 w-14 rounded-2xl shadow-md shadow-black/10 sm:h-12 sm:w-12 sm:rounded-xl" />
+        <img src="/favicon.png" alt="" className="mx-auto h-14 w-14 shadow-md shadow-black/10 sm:h-12 sm:w-12" />
         <h2 id="signin-prompt-title" className="mt-4 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white">
           Join the conversation
         </h2>
@@ -84,7 +84,7 @@ export default function SignInPrompt() {
           type="button"
           autoFocus
           onClick={() => signIn("google", { callbackUrl: window.location.href })}
-          className="press mt-6 flex h-12 w-full items-center justify-center gap-3 rounded-full border border-gray-300 bg-white font-semibold text-gray-800 shadow-sm transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:bg-white dark:text-gray-900 dark:hover:bg-zinc-100"
+          className="press mt-6 flex h-12 w-full items-center justify-center gap-3 border border-gray-300 bg-white font-semibold text-gray-800 transition-colors hover:bg-gray-50 cursor-pointer dark:border-zinc-700 dark:bg-white dark:text-gray-900 dark:hover:bg-zinc-100"
         >
           <GoogleLogo />
           Continue with Google

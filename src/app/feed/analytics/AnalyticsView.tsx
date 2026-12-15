@@ -28,12 +28,12 @@ type Sort = "impressions" | "engagement" | "newest";
 function Delta({ value, previous }: { value: number; previous: number }) {
   if (!value && !previous) return null;
   const c = change(value, previous);
-  if (c === null) return <span className="rounded-full bg-[#1d9bf0]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#1d9bf0]">New</span>;
-  if (c === 0) return <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-white/10 dark:text-zinc-400">0%</span>;
+  if (c === null) return <span className="bg-[#1d9bf0]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#1d9bf0]">New</span>;
+  if (c === 0) return <span className="bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-white/10 dark:text-zinc-400">0%</span>;
   const up = c > 0;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
         up ? "bg-[#1d9bf0]/10 text-[#1a8cd8] dark:text-[#4db4f5]" : "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
       }`}
     >
@@ -55,13 +55,13 @@ function Icon({ d, size = 16 }: { d: string; size?: number }) {
 function Skeleton() {
   return (
     <div className="animate-pulse space-y-4 p-4" aria-hidden="true">
-      <div className="h-40 rounded-3xl bg-gray-100 dark:bg-zinc-900" />
+      <div className="h-40 bg-gray-100 dark:bg-zinc-900" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="h-32 rounded-2xl bg-gray-100 dark:bg-zinc-900" />
+          <div key={i} className="h-32 bg-gray-100 dark:bg-zinc-900" />
         ))}
       </div>
-      <div className="h-80 rounded-2xl bg-gray-100 dark:bg-zinc-900" />
+      <div className="h-80 bg-gray-100 dark:bg-zinc-900" />
     </div>
   );
 }
@@ -105,7 +105,7 @@ export default function AnalyticsView() {
       <main className="min-h-screen w-full px-6 py-20 text-center">
         <h1 className="text-2xl font-extrabold">Your analytics</h1>
         <p className="mt-2 text-gray-500 dark:text-zinc-400">Sign in to see who&apos;s seeing your posts.</p>
-        <Link href="/login?callbackUrl=/feed/analytics" className="mt-6 inline-block rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200">
+        <Link href="/login?callbackUrl=/feed/analytics" className="mt-6 inline-block bg-gray-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200">
           Sign in
         </Link>
       </main>
@@ -133,15 +133,15 @@ export default function AnalyticsView() {
           <h1 className="truncate text-lg font-bold">Analytics</h1>
           <p className="text-xs text-gray-500 dark:text-zinc-400">Last {days} days</p>
         </div>
-        <div role="radiogroup" aria-label="Time range" className="flex rounded-full bg-gray-100 p-1 dark:bg-white/10">
+        <div role="radiogroup" aria-label="Time range" className="flex bg-gray-100 p-1 dark:bg-white/10">
           {RANGES.map((r) => (
             <button
               key={r.days}
               role="radio"
               aria-checked={days === r.days}
               onClick={() => setDays(r.days)}
-              className={`rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                days === r.days ? "bg-white text-gray-900 shadow-sm dark:bg-zinc-700 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-zinc-100"
+              className={`px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                days === r.days ? "bg-white text-gray-900 dark:bg-zinc-700 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-zinc-100"
               }`}
             >
               {r.label}
@@ -163,7 +163,7 @@ export default function AnalyticsView() {
       {data && t && (
         <div className={`flex flex-col gap-4 p-3 transition-opacity sm:p-4 ${stale ? "opacity-60" : ""}`}>
           {/* Audience */}
-          <section className="rounded-3xl bg-gray-900 p-5 text-white sm:p-6 dark:border dark:border-zinc-800 dark:bg-zinc-900">
+          <section className="bg-gray-900 p-5 text-white sm:p-6 dark:border dark:border-zinc-800 dark:bg-zinc-900">
             <div className="relative flex items-center gap-3">
               <div className="rounded-full ring-2 ring-white/20">
                 <Avatar name={session?.user?.name ?? "You"} image={session?.user?.image ?? ""} size={44} />
@@ -198,7 +198,7 @@ export default function AnalyticsView() {
           </section>
 
           {trackingNote && (
-            <p className="flex items-start gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600 dark:border-zinc-800 dark:bg-white/[0.03] dark:text-zinc-400">
+            <p className="flex items-start gap-2 border border-gray-200 bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600 dark:border-zinc-800 dark:bg-white/[0.03] dark:text-zinc-400">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mt-0.5 shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
               <span>{trackingNote} Only real people count: bots and your own views are left out.</span>
             </p>
@@ -206,10 +206,10 @@ export default function AnalyticsView() {
 
           <Link
             href="/feed/monetization"
-            className="group flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 transition-colors hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
+            className="group flex items-center justify-between gap-3 border border-gray-200 bg-white px-4 py-3 transition-colors hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
           >
             <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-white/10">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-gray-100 dark:bg-white/10">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
                 </svg>
@@ -232,7 +232,7 @@ export default function AnalyticsView() {
                   onClick={() => setMetric(c.metric)}
                   aria-pressed={active}
                   title={c.hint}
-                  className={`group flex flex-col rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                  className={`group flex flex-col border p-4 text-left transition-all cursor-pointer ${
                     active
                       ? "border-[#1d9bf0] bg-white ring-1 ring-[#1d9bf0] dark:bg-zinc-900"
                       : "border-gray-200 bg-white hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
@@ -259,7 +259,7 @@ export default function AnalyticsView() {
           </section>
 
           {/* Trend */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <section className="border border-gray-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-gray-500 dark:text-zinc-400">{card.label}</h2>
@@ -271,7 +271,7 @@ export default function AnalyticsView() {
                     key={c.metric}
                     onClick={() => setMetric(c.metric)}
                     aria-pressed={metric === c.metric}
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                       metric === c.metric ? "bg-gray-900 text-white dark:bg-white dark:text-black" : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15"
                     }`}
                   >
@@ -287,7 +287,7 @@ export default function AnalyticsView() {
 
           {/* Highlights */}
           <section className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
               <p className="text-[13px] font-medium text-gray-500 dark:text-zinc-400">Engagement rate</p>
               <p className="mt-1 flex items-baseline gap-2">
                 <span className="text-2xl font-extrabold tabular-nums">{rate === null ? "—" : pct(rate)}</span>
@@ -295,14 +295,14 @@ export default function AnalyticsView() {
               </p>
               <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">Likes, comments and saves per impression</p>
             </div>
-            <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
               <p className="text-[13px] font-medium text-gray-500 dark:text-zinc-400">Posts published</p>
               <p className="mt-1 text-2xl font-extrabold tabular-nums">{fmt(data.postsInRange)}</p>
               <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">In the last {days} days</p>
             </div>
             <Link
               href={best && best.impressions ? `/feed/post/${best.id}` : "/feed"}
-              className="group rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
+              className="group border border-gray-200 bg-white p-4 transition-colors hover:border-gray-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
             >
               <p className="text-[13px] font-medium text-gray-500 dark:text-zinc-400">Top post</p>
               {best && best.impressions ? (
@@ -317,10 +317,10 @@ export default function AnalyticsView() {
           </section>
 
           {/* Posts */}
-          <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
+          <section className="overflow-hidden border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-zinc-800">
               <h2 className="font-bold">Your posts</h2>
-              <div role="radiogroup" aria-label="Sort posts" className="flex rounded-full bg-gray-100 p-0.5 dark:bg-white/10">
+              <div role="radiogroup" aria-label="Sort posts" className="flex bg-gray-100 p-0.5 dark:bg-white/10">
                 {(
                   [
                     ["impressions", "Top"],
@@ -333,8 +333,8 @@ export default function AnalyticsView() {
                     role="radio"
                     aria-checked={sort === k}
                     onClick={() => setSort(k)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
-                      sort === k ? "bg-white text-gray-900 shadow-sm dark:bg-zinc-700 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    className={`px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                      sort === k ? "bg-white text-gray-900 dark:bg-zinc-700 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-zinc-100"
                     }`}
                   >
                     {label}
@@ -346,7 +346,7 @@ export default function AnalyticsView() {
               <div className="px-6 py-12 text-center">
                 <p className="font-semibold">No posts yet</p>
                 <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">Share an update and watch the numbers come in.</p>
-                <Link href="/feed" className="mt-4 inline-block rounded-full bg-gray-900 px-5 py-2 text-sm font-bold text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200">
+                <Link href="/feed" className="mt-4 inline-block bg-gray-900 px-5 py-2 text-sm font-bold text-white hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200">
                   Write a post
                 </Link>
               </div>
@@ -356,9 +356,9 @@ export default function AnalyticsView() {
                   <li key={p.id}>
                     <Link href={`/feed/post/${p.id}`} className="flex gap-3 px-4 py-3.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
                       {p.image ? (
-                        <img src={p.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                        <img src={p.image} alt="" className="h-14 w-14 shrink-0 object-cover" />
                       ) : (
-                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-400 dark:bg-white/5 dark:text-zinc-500">
+                        <span className="flex h-14 w-14 shrink-0 items-center justify-center bg-gray-100 text-gray-400 dark:bg-white/5 dark:text-zinc-500">
                           <Icon d="M4 6h16M4 12h16M4 18h10" size={18} />
                         </span>
                       )}
@@ -367,8 +367,8 @@ export default function AnalyticsView() {
                           <span className="line-clamp-1 text-sm font-medium text-gray-900 dark:text-zinc-100">{p.text || "Photo post"}</span>
                           <span className="shrink-0 text-xs text-gray-400 dark:text-zinc-500">{new Date(p.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
                         </span>
-                        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
-                          <span className="block h-full rounded-full bg-[#1d9bf0]" style={{ width: `${(p.impressions / maxImpressions) * 100}%` }} />
+                        <span className="mt-2 block h-1.5 overflow-hidden bg-gray-100 dark:bg-white/5">
+                          <span className="block h-full bg-[#1d9bf0]" style={{ width: `${(p.impressions / maxImpressions) * 100}%` }} />
                         </span>
                         <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 tabular-nums dark:text-zinc-400">
                           <span><b className="font-semibold text-gray-900 dark:text-white">{fmt(p.impressions)}</b> impressions</span>

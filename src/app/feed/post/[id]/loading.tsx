@@ -1,7 +1,7 @@
 import FeedHeader from "@/components/feed/FeedHeader";
 
-const bar = "rounded-full bg-gray-200 dark:bg-zinc-800";
-const soft = "rounded-full bg-gray-100 dark:bg-zinc-800/70";
+const bar = " bg-gray-200 dark:bg-zinc-800";
+const soft = " bg-gray-100 dark:bg-zinc-800/70";
 
 // Shown the moment a post is tapped, in the shape of the post page, while the post and its comments load.
 export default function PostLoading() {
@@ -12,7 +12,7 @@ export default function PostLoading() {
         {/* The post */}
         <div className="border-b border-gray-100 px-4 pt-4 pb-3 dark:border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 shrink-0 rounded-full bg-gray-200 dark:bg-zinc-800" />
+            <div className="h-11 w-11 shrink-0 bg-gray-200 dark:bg-zinc-800" />
             <div className="flex-1 space-y-2">
               <div className={`h-3 w-36 ${bar}`} />
               <div className={`h-2.5 w-24 ${soft}`} />
@@ -35,13 +35,13 @@ export default function PostLoading() {
         {/* The comment box and a few comments */}
         <div className="px-4 py-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 shrink-0 rounded-full bg-gray-200 dark:bg-zinc-800" />
-            <div className="h-10 flex-1 rounded-2xl bg-gray-100 dark:bg-zinc-800/70" />
+            <div className="h-9 w-9 shrink-0 bg-gray-200 dark:bg-zinc-800" />
+            <div className="h-10 flex-1 bg-gray-100 dark:bg-zinc-800/70" />
           </div>
           <div className="mt-6 space-y-6">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex gap-3">
-                <div className="h-8 w-8 shrink-0 rounded-full bg-gray-200 dark:bg-zinc-800" />
+                <div className="h-8 w-8 shrink-0 bg-gray-200 dark:bg-zinc-800" />
                 <div className="flex-1 space-y-2">
                   <div className={`h-2.5 w-28 ${bar}`} />
                   <div className={`h-2.5 w-full ${soft}`} />

@@ -16,7 +16,7 @@ type Sidebar = {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-100 dark:border-zinc-800">
+    <section className="overflow-hidden border border-gray-100 dark:border-zinc-800">
       <h2 className="px-4 pb-1 pt-3 text-lg font-extrabold">{title}</h2>
       {children}
     </section>
@@ -79,7 +79,7 @@ export default function RightRail({ guides }: { guides?: React.ReactNode }) {
                 </Link>
                 <button
                   onClick={() => follow(u.id)}
-                  className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold cursor-pointer ${
+                  className={`shrink-0 px-4 py-1.5 text-sm font-bold cursor-pointer ${
                     following.has(u.id) ? "border border-gray-300 dark:border-zinc-700" : "bg-gray-900 text-white dark:bg-white dark:text-black"
                   }`}
                 >
@@ -98,9 +98,9 @@ export default function RightRail({ guides }: { guides?: React.ReactNode }) {
               <li key={j.slug}>
                 <Link href={`/jobs/${j.slug}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
                   {j.logo ? (
-                    <img src={j.logo} alt="" className="h-9 w-9 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-0.5 dark:border-zinc-700" />
+                    <img src={j.logo} alt="" className="h-9 w-9 shrink-0 border border-gray-200 bg-white object-contain p-0.5 dark:border-zinc-700" />
                   ) : (
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-sm font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{j.company[0]}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-gray-200 text-sm font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{j.company[0]}</span>
                   )}
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{j.title}</span>

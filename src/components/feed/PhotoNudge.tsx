@@ -39,8 +39,8 @@ export default function PhotoNudge() {
 
   return (
     <div className="px-3 pt-3 sm:px-4 sm:pt-4">
-      <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-zinc-300">
+      <div className="flex items-center gap-4 border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-zinc-300">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
             <circle cx="12" cy="13" r="4" />
@@ -56,11 +56,11 @@ export default function PhotoNudge() {
         <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:flex-row sm:items-center sm:gap-2">
           <Link
             href={`/feed/u/${me.id}?edit=1`}
-            className="rounded-full bg-gray-900 px-4 py-2 text-center text-sm font-bold text-white transition-colors hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            className="bg-gray-900 px-4 py-2 text-center text-sm font-bold text-white transition-colors hover:bg-black dark:bg-white dark:text-black dark:hover:bg-zinc-200"
           >
             Add photo
           </Link>
-          <button onClick={snooze} className="rounded-full px-3 py-1.5 text-sm font-semibold text-gray-500 transition-colors hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10">
+          <button onClick={snooze} className="px-3 py-1.5 text-sm font-semibold text-gray-500 transition-colors hover:bg-gray-100 cursor-pointer dark:text-zinc-400 dark:hover:bg-white/10">
             Not now
           </button>
         </div>

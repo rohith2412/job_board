@@ -6,7 +6,7 @@ export default function FeedGuides({ count = 6 }: { count?: number }) {
   const posts = getAllPosts().slice(0, count);
   if (!posts.length) return null;
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-100 dark:border-zinc-800">
+    <section className="overflow-hidden border border-gray-100 dark:border-zinc-800">
       <h2 className="px-4 pb-1 pt-3 text-lg font-extrabold">Guides</h2>
       <ul>
         {posts.map((p) => (
