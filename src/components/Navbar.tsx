@@ -75,32 +75,13 @@ function NavbarContent() {
         )}
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          {onJobPages && (
+          {/* The job tracker isn't linked from Jobs yet (it will be a paid feature); on the tracker itself, a way back. */}
+          {onTracker && (
             <Link
-              href={onTracker ? "/jobs" : "/tracker"}
-              className="press hidden h-9 items-center gap-1.5 px-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900 sm:inline-flex dark:text-zinc-300 dark:hover:text-white"
+              href="/jobs"
+              className="press inline-flex h-9 items-center px-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900 dark:text-zinc-300 dark:hover:text-white"
             >
-              {onTracker ? "Browse jobs" : "Job tracker"}
-            </Link>
-          )}
-          {onJobPages && (
-            <Link
-              href={onTracker ? "/jobs" : "/tracker"}
-              aria-label={onTracker ? "Browse jobs" : "Job tracker"}
-              title={onTracker ? "Browse jobs" : "Job tracker"}
-              className="press flex h-9 w-9 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900 sm:hidden dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
-            >
-              {onTracker ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="7" width="18" height="13" rx="1" />
-                  <path d="M8 7V4h8v3" />
-                </svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="16" rx="1" />
-                  <path d="M3 9h18M3 14.5h18M9 4v16" />
-                </svg>
-              )}
+              Browse jobs
             </Link>
           )}
           {/* The job pages have no other way to the community, so a globe takes you to the feed. */}
