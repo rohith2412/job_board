@@ -73,6 +73,21 @@ function NavbarContent() {
         )}
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          {/* The job pages have no other way to the community, so a globe takes you to the feed. */}
+          {FEED_ENABLED && onJobPages && (
+            <Link
+              href="/feed"
+              aria-label="Go to the feed"
+              title="Feed"
+              className="press flex h-9 w-9 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18" />
+                <path d="M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z" />
+              </svg>
+            </Link>
+          )}
           {status === "loading" ? (
             <div className="w-8 h-8 rounded-full bg-gray-100 animate-pulse dark:bg-white/10" />
           ) : session?.user ? (
