@@ -1,10 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { clientIp, isBlockedIp } from "@/lib/blocked-ips";
+import { clientIp } from "@/lib/blocked-ips";
+import { refuse } from "@/lib/firewall";
 
-// Runs before every page and API route: refuses blocked scrapers before any work is done for them.
+// Runs before every page and API route: refuses scrapers (see src/lib/firewall.ts) before any work is done for them.
 export function proxy(request: NextRequest) {
-  if (isBlockedIp(clientIp(request.headers))) {
-    return new NextResponse("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+  const reason = refuse({
+    path: request.nextUrl.pathname,
+    ip: clientIp(request.headers),
+    // Set by Vercel from the visitor's address; absent when running locally.
+    country: request.headers.get("x-vercel-ip-country") ?? "",
+    userAgent: request.headers.get("user-agent") ?? "",
+  });
+  if (reason) {
+    return new NextResponse("Forbidden", { status: 403, headers: { "Cache-Control": "no-store", "X-Blocked": reason } });
   }
   return NextResponse.next();
 }
