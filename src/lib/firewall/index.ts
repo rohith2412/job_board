@@ -1,6 +1,7 @@
 // Reblet's firewall. src/proxy.ts asks it about every page and API request before any work is done; it answers
 // with a reason to refuse, or null. Layers, in order:
-//   1. Never refused: scheduled jobs, Stripe's payment notices and sign-in callbacks.
+//   1. Never refused: scheduled jobs, Stripe's payment notices, sign-in callbacks, and addresses on the admin
+//      panel's "always allow" list.
 //   2. Bans: addresses caught earlier by the bot trap or the page limits.
 //   3. Fixed rules (rules.ts): blocked addresses and countries, scraping tools, made-up browsers.
 //   4. Crawlers that claim to be Google or Bing must come from Google's or Bing's published addresses. Only that
@@ -9,6 +10,7 @@
 //   6. Page limits: too many full page loads from one neighbourhood of addresses in a minute or an hour.
 // FIREWALL_MODE=log (in Vercel's environment variables) only logs what would be refused; FIREWALL_MODE=off turns
 // the firewall off. Refusals show in Vercel's logs as lines starting with "[firewall]".
+import { matches } from "./admin-rules";
 import { claimedCrawler, isRealCrawler } from "./crawlers";
 import { neighbourhood } from "./ip";
 import { bannedReason, banFor, overLimit, type Limits } from "./memory";
@@ -41,6 +43,7 @@ export type Request = Visit & {
 export async function inspect(r: Request, options: Parameters<typeof isRealCrawler>[2] = {}): Promise<string | null> {
   const now = r.now ?? Date.now();
   if (alwaysAllowed(r.path)) return null;
+  if (r.rules && matches(r.ip, r.rules.allow)) return null;
 
   const area = neighbourhood(r.ip);
   const banned = bannedReason(r.ip, now) ?? bannedReason(area, now);

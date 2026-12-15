@@ -406,10 +406,14 @@ function JourneyPanel({ email, onClose }: { email: string; onClose: () => void }
   );
 }
 
+// The last numbers for each range, kept while the admin page is open: coming back to this tab (or to a range)
+// shows them at once while fresh ones load, instead of a spinner for the 2–3 seconds the numbers take.
+const recent = new Map<number, Data>();
+
 export default function AnalyticsDashboard() {
   const [range, setRange] = useState(30);
-  const [data, setData] = useState<Data | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<Data | null>(() => recent.get(30) ?? null);
+  const [loading, setLoading] = useState(() => !recent.has(30));
   const [error, setError] = useState("");
   const [metric, setMetric] = useState<MetricKey>("visitors");
   const [compare, setCompare] = useState(true);
@@ -425,7 +429,9 @@ export default function AnalyticsDashboard() {
     try {
       const res = await fetch(`/api/admin/analytics?range=${days}`, { cache: "no-store" });
       if (!res.ok) throw new Error();
-      setData(await res.json());
+      const d = await res.json();
+      recent.set(days, d);
+      setData(d);
     } catch {
       setError("Couldn't load analytics. Try refreshing.");
     }
@@ -438,6 +444,7 @@ export default function AnalyticsDashboard() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => {
         if (!cancelled) {
+          recent.set(range, d);
           setData(d);
           setError("");
         }
@@ -506,8 +513,11 @@ export default function AnalyticsDashboard() {
             value={String(range)}
             options={RANGES.map((r) => ({ value: String(r.days), label: r.label }))}
             onChange={(v) => {
-              setLoading(true);
-              setRange(Number(v));
+              const days = Number(v);
+              const known = recent.get(days);
+              if (known) setData(known);
+              else setLoading(true);
+              setRange(days);
             }}
           />
           <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 dark:bg-green-500/10 px-2.5 py-1 text-xs font-medium text-green-700 dark:text-green-400">

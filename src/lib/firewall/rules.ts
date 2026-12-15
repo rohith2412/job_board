@@ -1,15 +1,19 @@
 // The firewall's fixed rules: what a request says about itself (its address, country, user agent and the headers
 // every real browser sends) and whether that is enough to refuse it. No memory and no network here.
 import { isBlockedIp } from "@/lib/blocked-ips";
+import { compileRules, DEFAULT_RULES, matches, type CompiledRules } from "./admin-rules";
 
-// Countries whose visits were nearly all scrapers (December 2026: about 72% of "visitors" came from China, with
-// no referrer, Windows desktop, one job page per visit). The jobs are in the US and Canada.
-const BLOCKED_COUNTRIES = new Set(["CN", "HK"]);
+const DEFAULTS = compileRules(DEFAULT_RULES);
 
 // Called by servers, not browsers, so they are never refused: the hourly job search and other scheduled jobs,
-// Stripe's payment notices and the sign-in callbacks.
+// Stripe's payment notices, the sign-in callbacks and the firewall's own reports (which need its key).
 export function alwaysAllowed(path: string): boolean {
-  return path.startsWith("/api/cron/") || path.startsWith("/api/auth/") || /^\/api\/[^/]+\/webhook\/?$/.test(path);
+  return (
+    path.startsWith("/api/cron/") ||
+    path.startsWith("/api/auth/") ||
+    path.startsWith("/api/firewall/") ||
+    /^\/api\/[^/]+\/webhook\/?$/.test(path)
+  );
 }
 
 // Scraping tools, headless browsers, and crawlers that ignore robots.txt or only resell the content.
@@ -38,13 +42,15 @@ export type Visit = {
   secChUa?: string;
   acceptLanguage?: string;
   now?: number;
+  // Blocked addresses and countries from the admin panel (admin-rules.ts); China and Hong Kong until set.
+  rules?: CompiledRules;
 };
 
 // Why to refuse the request, or null to let it through (as far as these rules can tell).
-export function refuse({ path, ip, country, userAgent, secFetchMode = "", secChUa = "", acceptLanguage = "", now = Date.now() }: Visit): string | null {
+export function refuse({ path, ip, country, userAgent, secFetchMode = "", secChUa = "", acceptLanguage = "", now = Date.now(), rules = DEFAULTS }: Visit): string | null {
   if (alwaysAllowed(path)) return null;
-  if (isBlockedIp(ip)) return "blocked address";
-  if (BLOCKED_COUNTRIES.has(country.toUpperCase())) return "country";
+  if (isBlockedIp(ip) || matches(ip, rules.block)) return "blocked address";
+  if (rules.blockCountries.has(country.toUpperCase())) return "country";
   if (!userAgent.trim()) return "no user agent";
   if (TOOLS.test(userAgent) || /headless/i.test(secChUa)) return "tool";
 

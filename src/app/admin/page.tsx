@@ -7,6 +7,7 @@ import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import JobReview from "@/components/admin/JobReview";
 import CareerPages from "@/components/admin/CareerPages";
 import AiContentToggle from "@/components/admin/AiContentToggle";
+import FirewallPanel from "@/components/admin/FirewallPanel";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -80,10 +81,11 @@ const COUNTRY_NAMES: Record<string, string> = {
   NL: "Netherlands",
 };
 
-type Tab = "analytics" | "review" | "careers" | "users" | "bots" | "jobs" | "ratings" | "post" | "email";
+type Tab = "analytics" | "firewall" | "review" | "careers" | "users" | "bots" | "jobs" | "ratings" | "post" | "email";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "analytics", label: "Analytics", icon: "chart" },
+  { key: "firewall", label: "Firewall", icon: "shield" },
   { key: "review", label: "Review", icon: "inbox" },
   { key: "careers", label: "Career pages", icon: "globe" },
   { key: "users", label: "Users", icon: "users" },
@@ -122,6 +124,8 @@ function TabIcon({ icon }: { icon: string }) {
       return <svg {...props}><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>;
     case "globe":
       return <svg {...props}><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" /></svg>;
+    case "shield":
+      return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>;
     case "mail":
       return <svg {...props}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 01-2.06 0L2 7" /></svg>;
     default:
@@ -131,13 +135,26 @@ function TabIcon({ icon }: { icon: string }) {
 
 export default function AdminPage() {
   const { data: session, status } = useSession();
-  const [tab, setTab] = useState<Tab>("analytics");
+  // The open tab is kept in the address (#firewall), so a reload or bookmark opens it again; Users otherwise.
+  const [tab, setTab] = useState<Tab>(() => {
+    const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
+    return TABS.some((t) => t.key === hash) ? (hash as Tab) : "users";
+  });
+  function go(next: Tab) {
+    setTab(next);
+    window.history.replaceState(null, "", `#${next}`);
+  }
   const [moreOpen, setMoreOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [bots, setBots] = useState<(User & { bot: "official" | "ai" | "team" | "demo" })[]>([]);
+  // Jobs are searched on the server, 50 at a time (there are over 13,000).
   const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [jobsTotal, setJobsTotal] = useState<number | null>(null);
+  const [jobsMatching, setJobsMatching] = useState<number | null>(null);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [usersLoaded, setUsersLoaded] = useState(false);
+  const [ratingsLoaded, setRatingsLoaded] = useState(false);
   const [ratings, setRatings] = useState<RatingItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
   const [deletingUser, setDeletingUser] = useState<string | null>(null);
@@ -173,30 +190,62 @@ export default function AdminPage() {
       .catch(() => {});
   }, [isAdmin]);
 
+  // Everything loads in the background: the page shows at once and each list fills in when it arrives.
   useEffect(() => {
-    if (status === "loading") return;
-    if (!isAdmin) {
-      setLoading(false);
-      return;
-    }
-
-    Promise.all([
-      fetch("/api/admin/users").then((r) => r.ok ? r.json() : Promise.reject()),
-      fetch("/api/admin/jobs").then((r) => r.ok ? r.json() : Promise.reject()),
-      fetch("/api/admin/ratings").then((r) => r.ok ? r.json() : Promise.reject()),
-    ])
-      .then(([userData, jobsData, ratingsData]) => {
-        setUsers(userData.users || []);
-        setBots(userData.bots || []);
-        setJobs(jobsData.jobs || []);
-        setRatings(ratingsData.ratings || []);
-        setLoading(false);
+    if (!isAdmin) return;
+    fetch("/api/admin/users")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        setUsers(d.users || []);
+        setBots(d.bots || []);
       })
-      .catch(() => {
-        setError("Failed to load data");
-        setLoading(false);
-      });
-  }, [status, isAdmin]);
+      .catch(() => setError("Couldn't load users. Refresh to try again."))
+      .finally(() => setUsersLoaded(true));
+    fetch("/api/admin/ratings")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setRatings(d.ratings || []))
+      .catch(() => setError("Couldn't load ratings. Refresh to try again."))
+      .finally(() => setRatingsLoaded(true));
+  }, [isAdmin]);
+
+  // The Jobs tab searches on the server as you type (a moment after you stop). Elsewhere only the total is fetched.
+  const jobsQuery = tab === "jobs" ? searchQuery.trim() : null;
+  useEffect(() => {
+    if (!isAdmin) return;
+    let alive = true;
+    const id = window.setTimeout(
+      () => {
+        if (jobsQuery !== null) setJobsLoading(true);
+        fetch(`/api/admin/jobs?limit=${jobsQuery === null ? 0 : 50}&q=${encodeURIComponent(jobsQuery ?? "")}`)
+          .then((r) => (r.ok ? r.json() : Promise.reject()))
+          .then((d) => {
+            if (!alive) return;
+            if (jobsQuery !== null) setJobs(d.jobs || []);
+            if (!jobsQuery) setJobsTotal(d.total ?? null);
+            else setJobsMatching(d.total ?? null);
+          })
+          .catch(() => alive && jobsQuery !== null && setError("Couldn't load jobs. Refresh to try again."))
+          .finally(() => alive && setJobsLoading(false));
+      },
+      jobsQuery ? 250 : 0,
+    );
+    return () => {
+      alive = false;
+      window.clearTimeout(id);
+    };
+  }, [isAdmin, jobsQuery]);
+
+  async function loadMoreJobs() {
+    setJobsLoading(true);
+    try {
+      const r = await fetch(`/api/admin/jobs?limit=50&skip=${jobs.length}&q=${encodeURIComponent(searchQuery.trim())}`);
+      if (r.ok) {
+        const d = await r.json();
+        setJobs((prev) => [...prev, ...(d.jobs || []).filter((j: JobItem) => !prev.some((p) => p.slug === j.slug))]);
+      }
+    } catch {}
+    setJobsLoading(false);
+  }
 
   async function handleDeleteJob(slug: string) {
     if (!confirm(`Delete job "${slug}"? This cannot be undone.`)) return;
@@ -207,7 +256,10 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug }),
       });
-      if (res.ok) setJobs((prev) => prev.filter((j) => j.slug !== slug));
+      if (res.ok) {
+        setJobs((prev) => prev.filter((j) => j.slug !== slug));
+        setJobsTotal((t) => (t === null ? t : t - 1));
+      }
     } catch {}
     setDeletingSlug(null);
   }
@@ -374,7 +426,7 @@ export default function AdminPage() {
     setPosting(false);
   }
 
-  if (status === "loading" || loading) {
+  if (status === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f1113]">
         <div className="w-8 h-8 border-2 border-gray-200 dark:border-zinc-800 border-t-gray-800 rounded-full animate-spin" />
@@ -399,14 +451,6 @@ export default function AdminPage() {
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f1113]">
-        <p className="text-red-500 dark:text-red-400">{error}</p>
-      </div>
-    );
-  }
-
   const searchedUsers = searchQuery
     ? users.filter((u) => u.name?.toLowerCase().includes(searchQuery.toLowerCase()) || u.email?.toLowerCase().includes(searchQuery.toLowerCase()))
     : users;
@@ -417,16 +461,13 @@ export default function AdminPage() {
   };
   const filteredUsers =
     userSource === "all" ? searchedUsers : searchedUsers.filter((u) => (u.signupSource === "feed" ? "feed" : "jobs") === userSource);
-  const filteredJobs = searchQuery
-    ? jobs.filter((j) => j.title?.toLowerCase().includes(searchQuery.toLowerCase()) || j.company?.toLowerCase().includes(searchQuery.toLowerCase()))
-    : jobs;
   const filteredRatings = searchQuery
     ? ratings.filter((r) => r.userEmail?.toLowerCase().includes(searchQuery.toLowerCase()))
     : ratings;
 
   return (
     <main className="min-h-screen bg-gray-50/50 dark:bg-white/[0.02] pb-[calc(72px+env(safe-area-inset-bottom))] sm:pb-0">
-      <div className={`mx-auto ${tab === "analytics" ? "max-w-6xl" : "max-w-4xl"} flex flex-col min-h-screen`}>
+      <div className={`mx-auto ${tab === "analytics" || tab === "firewall" ? "max-w-6xl" : "max-w-4xl"} flex flex-col min-h-screen`}>
         {/* Header */}
         <div className="px-4 py-3 sm:px-6 sm:py-5 bg-white dark:bg-zinc-900/60 border-b border-gray-100 dark:border-zinc-800">
           <div className="flex items-center justify-between gap-3">
@@ -464,7 +505,7 @@ export default function AdminPage() {
               </button>
               <div className="hidden sm:block text-right">
                 <p className="text-xs font-medium text-gray-600 dark:text-zinc-400">{users.length} users</p>
-                <p className="text-xs text-gray-400 dark:text-zinc-500">{jobs.length} jobs</p>
+                <p className="text-xs text-gray-400 dark:text-zinc-500">{jobsTotal === null ? "…" : jobsTotal.toLocaleString("en-US")} jobs</p>
               </div>
               <div className="hidden sm:flex w-8 h-8 rounded-full bg-green-100 dark:bg-green-500/15 items-center justify-center">
                 <div className="w-2 h-2 rounded-full bg-green-500" />
@@ -479,7 +520,7 @@ export default function AdminPage() {
             {TABS.map((t) => (
               <button
                 key={t.key}
-                onClick={() => { setTab(t.key); setSearchQuery(""); }}
+                onClick={() => { go(t.key); setSearchQuery(""); }}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                   tab === t.key
                     ? "bg-gray-900 dark:bg-white text-white dark:text-black"
@@ -490,7 +531,7 @@ export default function AdminPage() {
                 {t.label}
                 {t.key === "users" && <span className="ml-0.5 text-[10px] opacity-70">{users.length}</span>}
                 {t.key === "bots" && <span className="ml-0.5 text-[10px] opacity-70">{bots.length}</span>}
-                {t.key === "jobs" && <span className="ml-0.5 text-[10px] opacity-70">{jobs.length}</span>}
+                {t.key === "jobs" && jobsTotal !== null && <span className="ml-0.5 text-[10px] opacity-70">{jobsTotal.toLocaleString("en-US")}</span>}
                 {t.key === "ratings" && <span className="ml-0.5 text-[10px] opacity-70">{ratings.length}</span>}
               </button>
             ))}
@@ -522,6 +563,9 @@ export default function AdminPage() {
           </div>
         )}
 
+        {error && <p className="mx-4 mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300 sm:mx-6">{error}</p>}
+
+        {tab === "firewall" && <FirewallPanel />}
         {tab === "review" && <JobReview />}
         {tab === "careers" && <CareerPages />}
 
@@ -532,7 +576,7 @@ export default function AdminPage() {
               Reblet&apos;s own account, the AI accounts and demo sample accounts. They aren&apos;t counted as users in the admin or analytics.
             </p>
             {bots.length === 0 ? (
-              <p className="text-sm text-gray-400 dark:text-zinc-500 py-8 text-center">No bot accounts yet</p>
+              <p className="text-sm text-gray-400 dark:text-zinc-500 py-8 text-center">{usersLoaded ? "No bot accounts yet" : "Loading…"}</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {bots.map((b) => (
@@ -577,7 +621,7 @@ export default function AdminPage() {
             </div>
             {filteredUsers.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-zinc-500 py-8 text-center">
-                {searchQuery ? "No users match your search" : userSource !== "all" ? `No users signed up from ${userSource === "feed" ? "the feed" : "jobs"}` : "No users yet"}
+                {!usersLoaded ? "Loading users…" : searchQuery ? "No users match your search" : userSource !== "all" ? `No users signed up from ${userSource === "feed" ? "the feed" : "jobs"}` : "No users yet"}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -651,15 +695,18 @@ export default function AdminPage() {
         {tab === "jobs" && (
           <div className="px-4 sm:px-6 py-4">
             <div className="flex items-center justify-between mb-3">
-              <p className="text-xs text-gray-400 dark:text-zinc-500">{filteredJobs.length} {filteredJobs.length === 1 ? "job" : "jobs"}</p>
+              <p className="text-xs text-gray-400 dark:text-zinc-500">
+                {searchQuery.trim() ? `${jobsMatching?.toLocaleString("en-US") ?? "…"} matching, newest first` : `${jobsTotal?.toLocaleString("en-US") ?? "…"} jobs, newest first`}
+              </p>
+              {jobsLoading && <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-200 border-t-gray-700 dark:border-zinc-800 dark:border-t-zinc-300" />}
             </div>
-            {filteredJobs.length === 0 ? (
+            {jobs.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-zinc-500 py-8 text-center">
-                {searchQuery ? "No jobs match your search" : "No jobs yet"}
+                {jobsLoading ? "Loading jobs…" : searchQuery ? "No jobs match your search" : "No jobs yet"}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
-                {filteredJobs.map((job) => (
+                {jobs.map((job) => (
                   <div key={job.slug} className="flex items-center gap-3 p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-gray-100 dark:border-zinc-800 hover:border-gray-200 dark:hover:border-zinc-700 transition-colors">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-gray-800 dark:text-zinc-200 truncate">{job.title}</p>
@@ -706,6 +753,15 @@ export default function AdminPage() {
                     </button>
                   </div>
                 ))}
+                {jobs.length < ((searchQuery.trim() ? jobsMatching : jobsTotal) ?? 0) && (
+                  <button
+                    onClick={loadMoreJobs}
+                    disabled={jobsLoading}
+                    className="mt-1 rounded-xl border border-gray-200 bg-white py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300"
+                  >
+                    {jobsLoading ? "Loading…" : "Show 50 more"}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -719,7 +775,7 @@ export default function AdminPage() {
             </div>
             {filteredRatings.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-zinc-500 py-8 text-center">
-                {searchQuery ? "No ratings match your search" : "No ratings yet"}
+                {!ratingsLoaded ? "Loading ratings…" : searchQuery ? "No ratings match your search" : "No ratings yet"}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -1086,7 +1142,7 @@ export default function AdminPage() {
             {MORE_TABS.map((t) => (
               <button
                 key={t.key}
-                onClick={() => { setTab(t.key); setSearchQuery(""); setMoreOpen(false); }}
+                onClick={() => { go(t.key); setSearchQuery(""); setMoreOpen(false); }}
                 className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium cursor-pointer ${tab === t.key ? "bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-zinc-100" : "text-gray-700 dark:text-zinc-300"}`}
               >
                 <TabIcon icon={t.icon} />
@@ -1125,7 +1181,7 @@ export default function AdminPage() {
             return (
               <button
                 key={t.key}
-                onClick={() => { setTab(t.key); setSearchQuery(""); setMoreOpen(false); window.scrollTo({ top: 0 }); }}
+                onClick={() => { go(t.key); setSearchQuery(""); setMoreOpen(false); window.scrollTo({ top: 0 }); }}
                 className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium cursor-pointer ${active ? "text-gray-900 dark:text-zinc-100" : "text-gray-400 dark:text-zinc-500"}`}
               >
                 <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? "bg-green-200 dark:bg-green-500/25" : ""}`}>
