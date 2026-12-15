@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import type { PipelineStage } from "mongoose";
 import { connectDB } from "./mongodb";
 import { SavedJob } from "@/models/SavedJob";
 import { Company } from "@/models/Company";
@@ -175,56 +176,102 @@ export type TrackerSort = "new" | "old" | "company" | "-company";
 
 export type TrackerJob = {
   slug: string;
+  // Every job in this row: one role posted in several cities is one row when grouped.
+  slugs: string[];
   title: string;
   company: string;
-  location: string;
+  locations: string[];
   salary: string;
   experienceType: string;
   createdAt: string;
   link: string;
-  applyUrl: string;
   closed: boolean;
+  starred: boolean;
 };
 
-// One page of the job tracker's sheet. `only` limits it to these jobs (a status view) and then includes jobs that
-// have closed since, so a person's applications don't disappear; `except` leaves these jobs out ("Not applied").
-// Not cached: status views differ for every person.
-export async function getTrackerJobs(
-  filters: JobFilters,
-  opts: { only?: string[]; except?: string[]; sort: TrackerSort; page: number; pageSize: number },
-): Promise<{ jobs: TrackerJob[]; total: number }> {
+export type TrackerQuery = {
+  // Only these jobs (a status view). Jobs that have closed since are included, so applications don't disappear.
+  only?: string[];
+  // Leave these jobs out ("Not applied"). Grouped, the whole row goes if any of its jobs is listed.
+  except?: string[];
+  hidden?: string[];
+  starred?: string[];
+  starredOnly?: boolean;
+  // One row per role: the same title at the same company in several cities.
+  group: boolean;
+  sort: TrackerSort;
+  page: number;
+  pageSize: number;
+};
+
+// One page of the job tracker's sheet. Not cached: every person's view differs. Starred companies' roles keep
+// their place in the order and carry `starred`; the Starred filter (`starredOnly`) narrows to them.
+export async function getTrackerJobs(filters: JobFilters, opts: TrackerQuery): Promise<{ jobs: TrackerJob[]; total: number }> {
   await connectDB();
   const query = await buildFilterQuery(filters);
   if (opts.only) {
     delete query.featured;
     query.slug = { $in: opts.only };
-  } else if (opts.except?.length) {
+  } else if (!opts.group && opts.except?.length) {
     query.slug = { $nin: opts.except };
   }
-  const sort: Record<string, 1 | -1> =
+  const companyRules: Record<string, unknown>[] = [];
+  if (opts.hidden?.length) companyRules.push({ company: { $nin: opts.hidden } });
+  if (opts.starredOnly) companyRules.push({ company: { $in: opts.starred ?? [] } });
+  if (companyRules.length) query.$and = [...(query.$and ?? []), ...companyRules];
+
+  const pipeline: PipelineStage[] = [
+    { $match: query },
+    { $project: { _id: 0, slug: 1, title: 1, company: 1, location: 1, salary: 1, experienceType: 1, createdAt: 1, link: 1, featured: 1 } },
+  ];
+  if (opts.group) {
+    pipeline.push(
+      { $sort: { createdAt: -1, slug: 1 } },
+      {
+        $group: {
+          _id: { c: "$company", t: "$title" },
+          slug: { $first: "$slug" },
+          slugs: { $push: "$slug" },
+          locations: { $push: "$location" },
+          title: { $first: "$title" },
+          company: { $first: "$company" },
+          salary: { $first: "$salary" },
+          experienceType: { $first: "$experienceType" },
+          createdAt: { $first: "$createdAt" },
+          link: { $first: "$link" },
+          featured: { $max: "$featured" },
+        },
+      },
+    );
+    if (!opts.only && opts.except?.length) pipeline.push({ $match: { slugs: { $nin: opts.except } } });
+  } else {
+    pipeline.push({ $addFields: { slugs: ["$slug"], locations: ["$location"] } });
+  }
+
+  const starred = opts.starred ?? [];
+  pipeline.push({ $addFields: { starred: { $in: ["$company", starred] } } });
+  const order: Record<string, 1 | -1> =
     opts.sort === "old" ? { createdAt: 1 } : opts.sort === "company" ? { company: 1, createdAt: -1 } : opts.sort === "-company" ? { company: -1, createdAt: -1 } : { createdAt: -1 };
-  const [rows, total] = await Promise.all([
-    SavedJob.find(query)
-      .select("slug title company location salary experienceType createdAt link applyUrl featured -_id")
-      .sort(sort)
-      .skip((opts.page - 1) * opts.pageSize)
-      .limit(opts.pageSize)
-      .lean(),
-    SavedJob.countDocuments(query),
-  ]);
-  const jobs = (rows as Record<string, any>[]).map((j) => ({
+  pipeline.push(
+    { $sort: { ...order, slug: 1 } },
+    { $facet: { rows: [{ $skip: (opts.page - 1) * opts.pageSize }, { $limit: opts.pageSize }], total: [{ $count: "n" }] } },
+  );
+
+  const [result] = await SavedJob.aggregate<{ rows: Record<string, any>[]; total: { n: number }[] }>(pipeline);
+  const jobs = (result?.rows ?? []).map((j) => ({
     slug: String(j.slug),
+    slugs: (j.slugs as string[]).map(String),
     title: j.title ?? "",
     company: j.company ?? "",
-    location: j.location ?? "",
+    locations: [...new Set((j.locations as string[]).filter(Boolean))],
     salary: j.salary ?? "",
     experienceType: j.experienceType || (String(j.title).toLowerCase().includes("intern") ? "Internship" : "Full-time"),
     createdAt: j.createdAt ? new Date(j.createdAt).toISOString() : "",
     link: j.link ?? "",
-    applyUrl: j.applyUrl ?? "",
     closed: j.featured !== true,
+    starred: Boolean(j.starred),
   }));
-  return { jobs, total };
+  return { jobs, total: result?.total[0]?.n ?? 0 };
 }
 
 export async function getFeaturedJobsCount(filters: JobFilters = {}) {

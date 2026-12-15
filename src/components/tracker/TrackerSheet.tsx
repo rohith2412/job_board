@@ -4,22 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { TrackerJob } from "@/lib/data";
-import type { TrackerMark } from "@/lib/tracker";
+import type { TrackerMark, TrackerPrefsView } from "@/lib/tracker";
 import { seasonOf, TRACKER_NOTE_MAX, TRACKER_STATUSES, type TrackerStatus } from "@/lib/tracker-status";
-import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
-import { splitMulti, toggleMulti } from "@/lib/multi-filter";
 import { prettyLocation } from "@/lib/place-names";
 import { formatSalary } from "@/lib/utils";
 import { timeAgo } from "@/components/feed/time";
+import TrackerToolbar, { StarIcon } from "./TrackerToolbar";
+import { OPTIONAL_COLUMNS, useHiddenColumns, type OptionalColumn } from "./columns";
 
 type Row = TrackerJob & { logo: string };
-
-const POSTED = [
-  { label: "24 hours", value: "1" },
-  { label: "7 days", value: "7" },
-  { label: "14 days", value: "14" },
-  { label: "30 days", value: "30" },
-];
+type PrefAction = "hide" | "unhide" | "star" | "unstar";
 
 // One color per stage, shown as a small dot beside its name.
 const STATUS_DOT: Record<string, string> = {
@@ -30,7 +24,10 @@ const STATUS_DOT: Record<string, string> = {
   rejected: "bg-gray-400 dark:bg-zinc-500",
 };
 
+const NO_MARK: TrackerMark = { status: "", note: "" };
 const LAST_SEEN_KEY = "tracker:lastSeen";
+// The sheet's narrowest width with every column showing; hiding a column takes its width off.
+const SHEET_MIN_WIDTH = 1168;
 
 // When this browser last opened the tracker, read once per page load (and the visit recorded), so rows posted since
 // then get a "New" label that stays put while you filter and page through the sheet.
@@ -44,6 +41,10 @@ function readLastSeen() {
 }
 const noSubscribe = () => () => {};
 
+function typingIn(target: EventTarget | null) {
+  return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+}
+
 export default function TrackerSheet({
   rows,
   total,
@@ -52,6 +53,7 @@ export default function TrackerSheet({
   marks: initialMarks,
   counts: initialCounts,
   params,
+  prefs,
   countries,
   levels,
   now,
@@ -63,6 +65,7 @@ export default function TrackerSheet({
   marks: Record<string, TrackerMark>;
   counts: Record<string, number>;
   params: Record<string, string>;
+  prefs: TrackerPrefsView;
   countries: string[];
   levels: string[];
   now: number;
@@ -70,21 +73,49 @@ export default function TrackerSheet({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [marks, setMarks] = useState(initialMarks);
-  const [counts, setCounts] = useState(initialCounts);
+  const [starred, setStarred] = useState(() => new Set(prefs.starred));
+  const [hiddenNow, setHiddenNow] = useState<string[]>([]);
+  const [active, setActive] = useState(-1);
   const [openNote, setOpenNote] = useState<string | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
   const [error, setError] = useState("");
   // The job whose Apply link was just opened: on coming back, we ask whether they applied.
   const [askAbout, setAskAbout] = useState<Row | null>(null);
   const opened = useRef<Row | null>(null);
+  const rowEls = useRef(new Map<string, HTMLTableRowElement>());
   const lastSeen = useSyncExternalStore(noSubscribe, readLastSeen, () => null);
+  const [hiddenColumns, setColumn] = useHiddenColumns();
+  // Undo and redo: every change to statuses, notes and companies, newest last.
+  const [past, setPast] = useState<Step[]>([]);
+  const [future, setFuture] = useState<Step[]>([]);
+  const [notice, setNotice] = useState<{ text: string; at: number; undoable: boolean } | null>(null);
 
-  // A fresh page of rows from the server brings its own marks and counts.
-  const [shown, setShown] = useState({ initialMarks, initialCounts });
-  if (shown.initialMarks !== initialMarks || shown.initialCounts !== initialCounts) {
-    setShown({ initialMarks, initialCounts });
+  // A fresh page from the server brings its own rows, marks, counts and company choices.
+  const [shown, setShown] = useState({ rows, initialMarks, initialCounts, prefs });
+  if (shown.rows !== rows || shown.initialMarks !== initialMarks || shown.initialCounts !== initialCounts || shown.prefs !== prefs) {
+    setShown({ rows, initialMarks, initialCounts, prefs });
     setMarks(initialMarks);
-    setCounts(initialCounts);
+    setStarred(new Set(prefs.starred));
+    setHiddenNow([]);
+    if (shown.rows !== rows) {
+      setActive(-1);
+      setOpenNote(null);
+    }
   }
+
+  const visible = rows.filter((r) => !hiddenNow.includes(r.company));
+  // The stage counts cover every job you've marked; changes made on this page are added on top as you make them.
+  let counts = initialCounts;
+  for (const [slug, mark] of Object.entries(marks)) counts = shift(counts, initialMarks[slug]?.status ?? "", mark.status);
+  const show = (c: OptionalColumn) => !hiddenColumns.has(c);
+  const columnCount = 5 + OPTIONAL_COLUMNS.filter((c) => show(c.key)).length;
+  const minWidth = SHEET_MIN_WIDTH - OPTIONAL_COLUMNS.filter((c) => !show(c.key)).reduce((sum, c) => sum + c.width, 0);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   useEffect(() => {
     const back = () => {
@@ -112,30 +143,179 @@ export default function TrackerSheet({
     startTransition(() => router.push(qs ? `/tracker?${qs}` : "/tracker", { scroll: false }));
   }
 
-  async function save(slug: string, change: { status?: TrackerStatus; note?: string }) {
-    const before = marks[slug] ?? { status: "" as TrackerStatus, note: "" };
-    const after = { ...before, ...change };
-    setMarks((m) => ({ ...m, [slug]: after }));
-    if (change.status !== undefined && change.status !== before.status) setCounts((c) => shift(c, before.status, after.status));
+  async function post(url: string, body: unknown) {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    return Boolean(res?.ok);
+  }
+
+  const failed = () => setError("Couldn't save that change. Check your connection and try again.");
+
+  // Sets statuses (job → status) and saves them, putting back `before` if saving fails.
+  async function putStatuses(after: Record<string, TrackerStatus>, before: Record<string, TrackerStatus>) {
+    setMarks((m) => withStatuses(m, after));
     setError("");
-    const res = await fetch("/api/tracker", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, ...change }),
-    }).catch(() => null);
-    if (!res?.ok) {
-      setMarks((m) => ({ ...m, [slug]: before }));
-      if (change.status !== undefined && change.status !== before.status) setCounts((c) => shift(c, after.status, before.status));
-      setError("Couldn't save that change. Check your connection and try again.");
+    const saved = await Promise.all(
+      Object.entries(after).map(([slug, status]) => post("/api/tracker", { slug, status })),
+    );
+    if (saved.every(Boolean)) return true;
+    setMarks((m) => withStatuses(m, before));
+    failed();
+    return false;
+  }
+
+  async function putNote(slug: string, note: string, before: string) {
+    setMarks((m) => ({ ...m, [slug]: { ...(m[slug] ?? NO_MARK), note } }));
+    setError("");
+    if (await post("/api/tracker", { slug, note })) return true;
+    setMarks((m) => ({ ...m, [slug]: { ...(m[slug] ?? NO_MARK), note: before } }));
+    failed();
+    return false;
+  }
+
+  async function putCompanies(action: PrefAction, list: string[]) {
+    if (!list.length) return true;
+    const beforeStarred = starred;
+    if (action === "star") setStarred(new Set([...starred, ...list]));
+    if (action === "unstar" || action === "hide") setStarred(new Set([...starred].filter((c) => !list.includes(c))));
+    if (action === "hide") setHiddenNow((h) => [...h, ...list]);
+    if (action === "unhide") setHiddenNow((h) => h.filter((c) => !list.includes(c)));
+    setError("");
+    if (await post("/api/tracker/prefs", { action, companies: list })) {
+      // Hiding, unhiding and starring change which rows the sheet holds and their order.
+      startTransition(() => router.refresh());
+      return true;
+    }
+    setStarred(beforeStarred);
+    setHiddenNow([]);
+    failed();
+    return false;
+  }
+
+  function record(step: Step) {
+    setPast((p) => [...p.slice(-49), step]);
+    setFuture([]);
+    setNotice({ text: step.label, at: Date.now(), undoable: true });
+  }
+
+  async function setStatus(slugs: string[], status: TrackerStatus) {
+    const before = Object.fromEntries(slugs.map((s) => [s, (marks[s] ?? NO_MARK).status])) as Record<string, TrackerStatus>;
+    const after = Object.fromEntries(slugs.map((s) => [s, status])) as Record<string, TrackerStatus>;
+    if (slugs.every((s) => before[s] === status)) return;
+    const name = STATUS_NAME[status];
+    const one = slugs.length === 1 ? rows.find((r) => r.slug === slugs[0]) : null;
+    const label = one ? `“${clip(one.title)}” marked ${name}` : `${slugs.length} jobs marked ${name}`;
+    if (await putStatuses(after, before)) record({ label, undo: () => putStatuses(before, after), redo: () => putStatuses(after, before) });
+  }
+
+  async function setNote(slug: string, note: string) {
+    const before = (marks[slug] ?? NO_MARK).note;
+    if (note === before) return;
+    const label = note ? (before ? "Note updated" : "Note added") : "Note removed";
+    if (await putNote(slug, note, before)) record({ label, undo: () => putNote(slug, before, note), redo: () => putNote(slug, note, before) });
+  }
+
+  async function companies(action: PrefAction, names: string[]) {
+    const list = [...new Set(names)];
+    const wasStarred = list.filter((c) => starred.has(c));
+    const label = `${list.length === 1 ? list[0] : `${list.length} companies`} ${{ star: "starred", unstar: "unstarred", hide: "hidden", unhide: "shown again" }[action]}`;
+    if (!(await putCompanies(action, list))) return;
+    const steps: Record<PrefAction, () => Promise<boolean>> = {
+      star: () => putCompanies("unstar", list.filter((c) => !wasStarred.includes(c))),
+      unstar: () => putCompanies("star", list),
+      hide: async () => (await putCompanies("unhide", list)) && putCompanies("star", wasStarred),
+      unhide: () => putCompanies("hide", list),
+    };
+    record({ label, undo: steps[action], redo: () => putCompanies(action, list) });
+  }
+
+  async function undo() {
+    const step = past.at(-1);
+    if (!step) return;
+    setPast((p) => p.slice(0, -1));
+    if (await step.undo()) {
+      setFuture((f) => [...f, step]);
+      setNotice({ text: `Undone: ${step.label}`, at: Date.now(), undoable: false });
     }
   }
+
+  async function redo() {
+    const step = future.at(-1);
+    if (!step) return;
+    setFuture((f) => f.slice(0, -1));
+    if (await step.redo()) {
+      setPast((p) => [...p, step]);
+      setNotice({ text: `Redone: ${step.label}`, at: Date.now(), undoable: true });
+    }
+  }
+
+  function openApply(row: Row) {
+    if (!row.link || row.closed) return;
+    if (!(marks[row.slug] ?? NO_MARK).status) opened.current = row;
+    window.open(row.link, "_blank", "noopener,noreferrer");
+  }
+
+  // Keyboard control of the sheet on wide screens (the list is in the toolbar's shortcuts panel).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      // ⌘Z / Ctrl+Z undoes, ⇧⌘Z / Ctrl+Y redoes. In a text box they're left to the box.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !typingIn(e.target)) {
+        const key = e.key.toLowerCase();
+        if (key === "z" || (key === "y" && e.ctrlKey)) {
+          e.preventDefault();
+          if (key === "y" || e.shiftKey) redo();
+          else undo();
+          return;
+        }
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || typingIn(e.target)) return;
+      if (window.matchMedia("(max-width: 767px)").matches) return;
+      if (e.key === "?") {
+        setShowHelp(!showHelp);
+        return;
+      }
+      if (e.key === "Escape") {
+        setActive(-1);
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "j") {
+        e.preventDefault();
+        setActive((a) => Math.min(visible.length - 1, a + 1));
+        return;
+      }
+      if (e.key === "ArrowUp" || e.key === "k") {
+        e.preventDefault();
+        setActive((a) => Math.max(0, a - 1));
+        return;
+      }
+      const row = visible[active];
+      if (!row) return;
+      const mark = marks[row.slug] ?? NO_MARK;
+      if (e.key === "a" || e.key === " ") {
+        e.preventDefault();
+        setStatus([row.slug], mark.status ? "" : "applied");
+      } else if (e.key === "s") companies(starred.has(row.company) ? "unstar" : "star", [row.company]);
+      else if (e.key === "n") {
+        e.preventDefault();
+        setOpenNote(row.slug);
+      } else if (e.key === "o") openApply(row);
+      else if (e.key === "Enter") router.push(`/jobs/${row.slug}`);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
+  useEffect(() => {
+    const row = visible[active];
+    if (row) rowEls.current.get(row.slug)?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   const status = params.status ?? "";
   const sort = params.sort ?? "new";
   const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = Math.min(total, page * pageSize);
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const hasFilters = ["q", "roles", "type", "location", "date", "pay"].some((k) => params[k]);
+  const hasFilters = ["q", "roles", "type", "location", "date", "pay", "starred"].some((k) => params[k]);
 
   const tabs = [
     { value: "", label: "All jobs", count: null as number | null },
@@ -145,11 +325,12 @@ export default function TrackerSheet({
   ];
 
   return (
-    <div className="px-4 pb-16 pt-4 sm:px-6">
+    <div className="px-4 pb-24 pt-4 sm:px-6">
       <div className="flex items-baseline justify-between gap-6">
         <h1 className="text-lg font-bold tracking-tight text-gray-900 dark:text-zinc-100">Job tracker</h1>
         <p className="text-sm tabular-nums text-gray-500 dark:text-zinc-400">
-          <span className="font-semibold text-gray-900 dark:text-zinc-100">{total.toLocaleString()}</span> {total === 1 ? "job" : "jobs"}
+          <span className="font-semibold text-gray-900 dark:text-zinc-100">{total.toLocaleString()}</span>{" "}
+          {params.split === "1" ? (total === 1 ? "job" : "jobs") : total === 1 ? "role" : "roles"}
         </p>
       </div>
 
@@ -179,7 +360,23 @@ export default function TrackerSheet({
         </ul>
       </nav>
 
-      <Toolbar params={params} go={go} countries={countries} levels={levels} hasFilters={hasFilters} />
+      <TrackerToolbar
+        params={params}
+        go={go}
+        countries={countries}
+        levels={levels}
+        hidden={prefs.hidden}
+        starredCount={starred.size}
+        onUnhide={(c) => companies("unhide", [c])}
+        canUndo={past.length > 0}
+        canRedo={future.length > 0}
+        onUndo={undo}
+        onRedo={redo}
+        hiddenColumns={hiddenColumns}
+        setColumn={setColumn}
+        showHelp={showHelp}
+        setShowHelp={setShowHelp}
+      />
 
       {error && (
         <p role="alert" className="mt-3 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
@@ -188,50 +385,89 @@ export default function TrackerSheet({
       )}
 
       <div className={`mt-3 transition-opacity ${pending ? "opacity-50" : ""}`} aria-busy={pending || undefined}>
-        {rows.length === 0 ? (
-          <Empty status={status} hasFilters={hasFilters} onReset={() => go({ q: null, roles: null, type: null, location: null, date: null, pay: null })} />
+        {visible.length === 0 ? (
+          <Empty status={status} hasFilters={hasFilters} onReset={() => go({ q: null, roles: null, type: null, location: null, date: null, pay: null, starred: null })} />
         ) : (
           <>
             {/* Wide screens: the sheet scrolls inside its frame, header row and company column pinned. */}
             <div className="hidden max-h-[calc(100dvh-var(--header-h)-170px)] min-h-[420px] overflow-auto border border-gray-200 md:block dark:border-white/10">
-              <table className="w-full min-w-[1180px] table-fixed border-separate border-spacing-0 text-[13px]">
+              <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]" style={{ minWidth }}>
                 <thead>
                   <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
-                    <Th className="sticky left-0 z-30 w-10 text-center"><span className="sr-only">Applied</span></Th>
-                    <Th className="sticky left-10 z-30 w-44">
+                    <Th className="sticky left-0 z-30 w-[36px] px-0 text-center" title="Applied">
+                      <span className="sr-only">Applied</span>
+                      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mx-auto">
+                        <path d="M5 12l5 5L20 7" />
+                      </svg>
+                    </Th>
+                    <Th className="sticky left-[36px] z-30 w-[168px]">
                       <SortButton label="Company" active={sort === "company" || sort === "-company"} desc={sort === "-company"} onClick={() => go({ sort: sort === "company" ? "-company" : "company" })} />
                     </Th>
                     <Th>Role</Th>
-                    <Th className="w-36">Location</Th>
-                    <Th className="w-24">Level</Th>
-                    <Th className="w-32">Pay</Th>
-                    <Th className="w-20">
-                      <SortButton label="Posted" active={sort === "new" || sort === "old"} desc={sort !== "old"} onClick={() => go({ sort: sort === "old" ? null : "old" })} />
+                    {show("location") && <Th className="w-[136px]">Location</Th>}
+                    {show("level") && <Th className="w-[88px]">Level</Th>}
+                    {show("pay") && <Th className="w-[120px]">Pay</Th>}
+                    {show("posted") && (
+                      <Th className="w-[72px]">
+                        <SortButton label="Posted" active={sort === "new" || sort === "old"} desc={sort !== "old"} onClick={() => go({ sort: sort === "old" ? null : "old" })} />
+                      </Th>
+                    )}
+                    <Th className="w-[156px]">Status</Th>
+                    {show("note") && <Th className="w-[44px] px-0 text-center">Note</Th>}
+                    <Th className="w-[88px]">
+                      <span className="sr-only">Apply</span>
                     </Th>
-                    <Th className="w-40">Status</Th>
-                    <Th className="w-12 text-center">Note</Th>
-                    <Th className="w-[92px]"><span className="sr-only">Apply</span></Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => {
-                    const mark = marks[row.slug] ?? { status: "" as TrackerStatus, note: "" };
+                  {visible.map((row, i) => {
+                    const mark = marks[row.slug] ?? NO_MARK;
                     const done = Boolean(mark.status);
                     const isNew = lastSeen !== null && row.createdAt && new Date(row.createdAt).getTime() > lastSeen;
                     const season = seasonOf(row.title);
+                    const isStarred = starred.has(row.company);
+                    const tone: keyof typeof TONE = i === active ? "active" : "normal";
                     return (
                       <Fragment key={row.slug}>
-                        <tr className={`group ${row.closed ? "text-gray-400 dark:text-zinc-500" : "text-gray-700 dark:text-zinc-300"}`}>
-                          <Td className="sticky left-0 z-10 text-center">
-                            <AppliedBox checked={done} label={`Applied to ${row.title} at ${row.company}`} onChange={(v) => save(row.slug, { status: v ? "applied" : "" })} />
+                        <tr
+                          ref={(el) => {
+                            if (el) rowEls.current.set(row.slug, el);
+                            else rowEls.current.delete(row.slug);
+                          }}
+                          onMouseDown={() => setActive(i)}
+                          className={`group ${row.closed ? "text-gray-400 dark:text-zinc-500" : "text-gray-700 dark:text-zinc-300"}`}
+                        >
+                          <Td tone={tone} className={`sticky left-0 z-10 px-0 text-center ${i === active ? "shadow-[inset_2px_0_0_0_#111827] dark:shadow-[inset_2px_0_0_0_#fff]" : ""}`}>
+                            <AppliedToggle checked={done} label={`Applied to ${row.title} at ${row.company}`} onChange={(v) => setStatus([row.slug], v ? "applied" : "")} />
                           </Td>
-                          <Td className="sticky left-10 z-10">
-                            <span className="flex min-w-0 items-center gap-2.5">
+                          <Td tone={tone} className="sticky left-[36px] z-10">
+                            <span className="flex min-w-0 items-center gap-2">
                               <Logo src={row.logo} name={row.company} />
-                              <span className="truncate font-medium text-gray-900 dark:text-zinc-100" title={row.company}>{row.company}</span>
+                              <span className="min-w-0 flex-1 truncate font-medium text-gray-900 dark:text-zinc-100" title={row.company}>
+                                {row.company}
+                              </span>
+                              <button
+                                onClick={() => companies(isStarred ? "unstar" : "star", [row.company])}
+                                aria-label={isStarred ? `Unstar ${row.company}` : `Star ${row.company}`}
+                                aria-pressed={isStarred}
+                                title={isStarred ? "Starred: new roles from this company go to the top" : "Star: put this company's new roles at the top"}
+                                className={`h-6 w-6 shrink-0 items-center justify-center cursor-pointer ${
+                                  isStarred ? "flex text-amber-500" : "hidden text-gray-400 hover:text-gray-900 group-focus-within:flex group-hover:flex dark:hover:text-zinc-100"
+                                }`}
+                              >
+                                <StarIcon filled={isStarred} />
+                              </button>
+                              <button
+                                onClick={() => companies("hide", [row.company])}
+                                aria-label={`Hide ${row.company}`}
+                                title="Hide this company's jobs (bring them back from View)"
+                                className="hidden h-6 w-6 shrink-0 items-center justify-center text-gray-400 hover:text-gray-900 group-focus-within:flex group-hover:flex cursor-pointer dark:hover:text-zinc-100"
+                              >
+                                <EyeOffIcon />
+                              </button>
                             </span>
                           </Td>
-                          <Td>
+                          <Td tone={tone}>
                             <span className="flex min-w-0 items-center gap-2">
                               <Link href={`/jobs/${row.slug}`} className="truncate hover:underline hover:underline-offset-2" title={row.title}>
                                 {row.title}
@@ -240,28 +476,53 @@ export default function TrackerSheet({
                               {isNew && <span className="shrink-0 bg-gray-900 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-white dark:bg-white dark:text-black">New</span>}
                             </span>
                           </Td>
-                          <Td><span className="block truncate" title={row.location}>{row.location ? prettyLocation(row.location) : <Dash />}</span></Td>
-                          <Td className="whitespace-nowrap">{row.experienceType}</Td>
-                          <Td><span className="block truncate" title={row.salary}>{row.salary ? formatSalary(row.salary) : <Dash />}</span></Td>
-                          <Td className="whitespace-nowrap tabular-nums" suppressHydrationWarning>{row.createdAt ? timeAgo(row.createdAt, now) : <Dash />}</Td>
-                          <Td>
-                            <StatusSelect value={mark.status} onChange={(v) => save(row.slug, { status: v })} label={`Status for ${row.title}`} />
+                          {show("location") && (
+                            <Td tone={tone}>
+                              <Places locations={row.locations} />
+                            </Td>
+                          )}
+                          {show("level") && (
+                            <Td tone={tone} className="whitespace-nowrap">
+                              {row.experienceType}
+                            </Td>
+                          )}
+                          {show("pay") && (
+                            <Td tone={tone}>
+                              <span className="block truncate" title={row.salary}>
+                                {row.salary ? formatSalary(row.salary) : <Dash />}
+                              </span>
+                            </Td>
+                          )}
+                          {show("posted") && (
+                            <Td tone={tone} className="whitespace-nowrap tabular-nums" suppressHydrationWarning>
+                              {row.createdAt ? timeAgo(row.createdAt, now) : <Dash />}
+                            </Td>
+                          )}
+                          <Td tone={tone}>
+                            <StatusSelect value={mark.status} onChange={(v) => setStatus([row.slug], v)} label={`Status for ${row.title}`} />
                           </Td>
-                          <Td className="text-center">
-                            <NoteButton has={Boolean(mark.note)} open={openNote === row.slug} onClick={() => setOpenNote(openNote === row.slug ? null : row.slug)} />
-                          </Td>
-                          <Td>
-                            <ApplyLink row={row} onOpen={() => { if (!done) opened.current = row; }} />
+                          {show("note") && (
+                            <Td tone={tone} className="px-0 text-center">
+                              <NoteButton has={Boolean(mark.note)} open={openNote === row.slug} onClick={() => setOpenNote(openNote === row.slug ? null : row.slug)} />
+                            </Td>
+                          )}
+                          <Td tone={tone}>
+                            <ApplyLink
+                              row={row}
+                              onOpen={() => {
+                                if (!done) opened.current = row;
+                              }}
+                            />
                           </Td>
                         </tr>
                         {openNote === row.slug && (
                           <tr>
-                            <td colSpan={10} className="border-b border-gray-200 bg-gray-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                            <td colSpan={columnCount} className="border-b border-gray-200 bg-gray-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
                               <NoteEditor
                                 initial={mark.note}
                                 onCancel={() => setOpenNote(null)}
                                 onSave={(note) => {
-                                  save(row.slug, { note });
+                                  setNote(row.slug, note);
                                   setOpenNote(null);
                                 }}
                               />
@@ -275,49 +536,72 @@ export default function TrackerSheet({
               </table>
             </div>
 
-            {/* Phones: one compact row per job. */}
-            <ul className="divide-y divide-gray-200 border-y border-gray-200 md:hidden dark:divide-white/10 dark:border-white/10">
-              {rows.map((row) => {
-                const mark = marks[row.slug] ?? { status: "" as TrackerStatus, note: "" };
+            {/* Phones: a dense list, two short lines per job, so a screen holds a dozen or more. */}
+            <ul className="-mx-4 border-y border-gray-200 md:hidden dark:border-white/10">
+              {visible.map((row) => {
+                const mark = marks[row.slug] ?? NO_MARK;
                 const done = Boolean(mark.status);
                 const isNew = lastSeen !== null && row.createdAt && new Date(row.createdAt).getTime() > lastSeen;
+                const places =
+                  row.locations.length > 1 ? `${prettyLocation(row.locations[0])} +${row.locations.length - 1}` : row.locations[0] ? prettyLocation(row.locations[0]) : "";
+                const isStarred = starred.has(row.company);
                 return (
-                  <li key={row.slug} className="py-3">
-                    <div className="flex items-start gap-3">
-                      <div className="pt-0.5">
-                        <AppliedBox checked={done} label={`Applied to ${row.title} at ${row.company}`} onChange={(v) => save(row.slug, { status: v ? "applied" : "" })} />
-                      </div>
+                  <li key={row.slug} className="border-b border-gray-100 last:border-b-0 dark:border-white/[0.06]">
+                    <div className="flex items-center gap-2.5 py-1.5 pl-1 pr-4">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+                        <AppliedToggle checked={done} label={`Applied to ${row.title} at ${row.company}`} onChange={(v) => setStatus([row.slug], v ? "applied" : "")} />
+                      </span>
                       <Logo src={row.logo} name={row.company} />
                       <div className="min-w-0 flex-1">
-                        <Link href={`/jobs/${row.slug}`} className={`block text-sm font-medium leading-snug ${row.closed ? "text-gray-400 dark:text-zinc-500" : "text-gray-900 dark:text-zinc-100"}`}>
-                          {row.title}
-                          {isNew && <span className="ml-1.5 inline-block bg-gray-900 px-1.5 py-px align-middle text-[10px] font-semibold uppercase tracking-wide text-white dark:bg-white dark:text-black">New</span>}
-                        </Link>
-                        <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-zinc-400" suppressHydrationWarning>
-                          {[row.company, row.location && prettyLocation(row.location), row.createdAt && timeAgo(row.createdAt, now)].filter(Boolean).join(" · ")}
-                        </p>
-                        {row.salary && <p className="mt-0.5 truncate text-xs font-medium text-gray-700 dark:text-zinc-300">{formatSalary(row.salary)}</p>}
-                        <div className="mt-2 flex items-center gap-2">
-                          <StatusSelect value={mark.status} onChange={(v) => save(row.slug, { status: v })} label={`Status for ${row.title}`} />
-                          <NoteButton has={Boolean(mark.note)} open={openNote === row.slug} onClick={() => setOpenNote(openNote === row.slug ? null : row.slug)} />
-                          <div className="ml-auto">
-                            <ApplyLink row={row} onOpen={() => { if (!done) opened.current = row; }} />
-                          </div>
+                        <div className="flex items-baseline gap-2">
+                          <Link
+                            href={`/jobs/${row.slug}`}
+                            className={`min-w-0 flex-1 truncate text-[13px] font-medium leading-5 ${
+                              row.closed ? "text-gray-400 line-through decoration-gray-300 dark:text-zinc-500 dark:decoration-zinc-600" : "text-gray-900 dark:text-zinc-100"
+                            }`}
+                          >
+                            {isNew && <span aria-label="New" className="mr-1.5 inline-block h-1.5 w-1.5 -translate-y-px rounded-full bg-emerald-500 align-middle" />}
+                            {row.title}
+                          </Link>
+                          <span className="shrink-0 text-[11px] tabular-nums text-gray-400 dark:text-zinc-500" suppressHydrationWarning>
+                            {row.createdAt && timeAgo(row.createdAt, now)}
+                          </span>
                         </div>
-                        {openNote === row.slug && (
-                          <div className="mt-2">
-                            <NoteEditor
-                              initial={mark.note}
-                              onCancel={() => setOpenNote(null)}
-                              onSave={(note) => {
-                                save(row.slug, { note });
-                                setOpenNote(null);
-                              }}
-                            />
-                          </div>
-                        )}
+                        <div className="flex items-center gap-2 text-[11.5px] leading-[18px] text-gray-500 dark:text-zinc-400">
+                          <span className="min-w-0 flex-1 truncate">
+                            {isStarred && <StarIcon filled size={10} className="mr-1 inline -translate-y-px text-amber-500" />}
+                            <span className="font-medium text-gray-700 dark:text-zinc-300">{row.company}</span>
+                            {places && ` · ${places}`}
+                            {row.salary && <span className="text-emerald-700 dark:text-emerald-400">{` · ${formatSalary(row.salary)}`}</span>}
+                          </span>
+                          <MiniStatus
+                            value={mark.status}
+                            hasNote={Boolean(mark.note)}
+                            label={`Status for ${row.title}`}
+                            onChange={(v) => setStatus([row.slug], v)}
+                            onNote={() => setOpenNote(openNote === row.slug ? null : row.slug)}
+                          />
+                        </div>
                       </div>
+                      <MiniApply
+                        row={row}
+                        onOpen={() => {
+                          if (!done) opened.current = row;
+                        }}
+                      />
                     </div>
+                    {openNote === row.slug && (
+                      <div className="pb-3 pl-[86px] pr-4">
+                        <NoteEditor
+                          initial={mark.note}
+                          onCancel={() => setOpenNote(null)}
+                          onSave={(note) => {
+                            setNote(row.slug, note);
+                            setOpenNote(null);
+                          }}
+                        />
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -332,24 +616,55 @@ export default function TrackerSheet({
             {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}
           </p>
           <div className="flex items-center gap-2">
-            <PageButton disabled={page <= 1} onClick={() => go({ page: page > 2 ? String(page - 1) : null })}>Previous</PageButton>
+            <PageButton disabled={page <= 1} onClick={() => go({ page: page > 2 ? String(page - 1) : null })}>
+              Previous
+            </PageButton>
             <span className="tabular-nums">
               Page {page} of {pages.toLocaleString()}
             </span>
-            <PageButton disabled={page >= pages} onClick={() => go({ page: String(page + 1) })}>Next</PageButton>
+            <PageButton disabled={page >= pages} onClick={() => go({ page: String(page + 1) })}>
+              Next
+            </PageButton>
           </div>
         </div>
       )}
 
+      {/* What just changed, with a way back. Screen readers hear it through the live region below. */}
+      {notice && (
+        <div
+          key={notice.at}
+          className="fixed bottom-3 left-3 right-3 z-40 flex h-11 items-center gap-4 border border-gray-900 bg-gray-900 pl-4 pr-1.5 text-[13px] text-white shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)] md:bottom-6 md:left-6 md:right-auto md:max-w-sm dark:border-white/15 dark:bg-[#18181b]"
+        >
+          <span className="min-w-0 flex-1 truncate">{notice.text}</span>
+          {notice.undoable && past.length > 0 && (
+            <button onClick={undo} className="h-8 shrink-0 px-3 font-semibold text-white underline-offset-4 hover:bg-white/10 hover:underline cursor-pointer">
+              Undo
+            </button>
+          )}
+          <button onClick={() => setNotice(null)} aria-label="Dismiss" className="flex h-8 w-8 shrink-0 items-center justify-center text-white/60 hover:text-white cursor-pointer">
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {notice?.text ?? ""}
+      </p>
+
       {askAbout && (
-        <div role="dialog" aria-label="Did you apply?" className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md border border-gray-200 bg-white p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.3)] dark:border-white/10 dark:bg-[#111214]">
+        <div
+          role="dialog"
+          aria-label="Did you apply?"
+          className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md border border-gray-200 bg-white p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.3)] md:inset-x-auto md:bottom-6 md:right-6 md:w-96 dark:border-white/10 dark:bg-[#111214]"
+        >
           <p className="text-sm text-gray-900 dark:text-zinc-100">
             Did you apply to <span className="font-semibold">{askAbout.title}</span> at {askAbout.company}?
           </p>
           <div className="mt-3 flex gap-2">
             <button
               onClick={() => {
-                save(askAbout.slug, { status: "applied" });
+                setStatus([askAbout.slug], "applied");
                 setAskAbout(null);
               }}
               className="flex-1 bg-gray-900 px-3 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer dark:bg-white dark:text-black"
@@ -369,7 +684,20 @@ export default function TrackerSheet({
   );
 }
 
+type Step = { label: string; undo: () => Promise<boolean>; redo: () => Promise<boolean> };
+
+const STATUS_NAME: Record<string, string> = { "": "not applied", ...Object.fromEntries(TRACKER_STATUSES.map((s) => [s.value, s.label])) };
+
+const clip = (text: string) => (text.length > 40 ? `${text.slice(0, 38)}…` : text);
+
+function withStatuses(marks: Record<string, TrackerMark>, statuses: Record<string, TrackerStatus>) {
+  const next = { ...marks };
+  for (const [slug, status] of Object.entries(statuses)) next[slug] = { ...(next[slug] ?? NO_MARK), status };
+  return next;
+}
+
 function shift(counts: Record<string, number>, from: string, to: string) {
+  if (from === to) return counts;
   const next = { ...counts };
   if (from) {
     next[from] = Math.max(0, (next[from] ?? 0) - 1);
@@ -382,215 +710,45 @@ function shift(counts: Record<string, number>, from: string, to: string) {
   return next;
 }
 
-function Toolbar({
-  params,
-  go,
-  countries,
-  levels,
-  hasFilters,
-}: {
-  params: Record<string, string>;
-  go: (changes: Record<string, string | null>) => void;
-  countries: string[];
-  levels: string[];
-  hasFilters: boolean;
-}) {
-  const [query, setQuery] = useState(params.q ?? "");
-  const sent = useRef(params.q ?? "");
-
-  // Searching waits for a pause in typing.
-  useEffect(() => {
-    const q = query.trim();
-    if (q === sent.current) return;
-    const t = setTimeout(() => {
-      sent.current = q;
-      go({ q: q || null });
-    }, 400);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
-
-  const roleLabel = (q: string) => ROLE_SUGGESTIONS.find((r) => r.q === q)?.label ?? q;
-  const datePicked = POSTED.find((p) => p.value === params.date);
-
+function Th({ children, className = "", title }: { children?: React.ReactNode; className?: string; title?: string }) {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <label className="relative w-full sm:w-64">
-        <span className="sr-only">Search jobs</span>
-        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M20 20l-3.5-3.5" />
-        </svg>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Title, skill or company"
-          className="h-9 w-full border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:focus:border-white"
-        />
-      </label>
-      <FilterMenu
-        label="Role"
-        picked={splitMulti(params.roles).map(roleLabel)}
-        options={ROLE_SUGGESTIONS.map((r) => ({ label: r.label, on: splitMulti(params.roles).includes(r.q), pick: () => go({ roles: toggleMulti(params.roles ?? null, r.q) }) }))}
-        onClear={() => go({ roles: null })}
-      />
-      <FilterMenu
-        label="Level"
-        picked={splitMulti(params.type)}
-        options={levels.map((l) => ({ label: l, on: splitMulti(params.type).includes(l), pick: () => go({ type: toggleMulti(params.type ?? null, l) }) }))}
-        onClear={() => go({ type: null })}
-      />
-      <FilterMenu
-        label="Location"
-        picked={splitMulti(params.location)}
-        options={countries.map((c) => ({ label: c, on: splitMulti(params.location).includes(c), pick: () => go({ location: toggleMulti(params.location ?? null, c) }) }))}
-        onClear={() => go({ location: null })}
-      />
-      <FilterMenu
-        label="Posted"
-        single
-        picked={datePicked ? [datePicked.label] : []}
-        options={POSTED.map((p) => ({ label: p.label, on: params.date === p.value, pick: () => go({ date: params.date === p.value ? null : p.value }) }))}
-        onClear={() => go({ date: null })}
-      />
-      <button
-        onClick={() => go({ pay: params.pay === "1" ? null : "1" })}
-        aria-pressed={params.pay === "1"}
-        className={`h-9 border px-3 text-[13px] font-medium transition-colors cursor-pointer ${
-          params.pay === "1"
-            ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-black"
-            : "border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-900 dark:border-white/15 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-zinc-100"
-        }`}
-      >
-        Salary listed
-      </button>
-      {hasFilters && (
-        <button
-          onClick={() => {
-            setQuery("");
-            sent.current = "";
-            go({ q: null, roles: null, type: null, location: null, date: null, pay: null });
-          }}
-          className="h-9 px-2 text-[13px] font-medium text-gray-500 underline-offset-4 hover:text-gray-900 hover:underline cursor-pointer dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          Clear filters
-        </button>
-      )}
-    </div>
-  );
-}
-
-function FilterMenu({
-  label,
-  picked,
-  options,
-  onClear,
-  single = false,
-}: {
-  label: string;
-  picked: string[];
-  options: { label: string; on: boolean; pick: () => void }[];
-  onClear: () => void;
-  single?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-
-  const active = picked.length > 0;
-  const summary = !active ? label : picked.length === 1 ? `${label}: ${picked[0]}` : `${label}: ${picked.length}`;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-haspopup="true"
-        className={`flex h-9 max-w-[220px] items-center gap-1.5 border px-3 text-[13px] font-medium transition-colors cursor-pointer ${
-          active
-            ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-black"
-            : "border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-900 dark:border-white/15 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-zinc-100"
-        }`}
-      >
-        <span className="truncate">{summary}</span>
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 max-h-72 w-56 overflow-y-auto border border-gray-200 bg-white py-1 shadow-lg shadow-black/5 dark:border-white/15 dark:bg-[#111214]">
-          {options.map((o) => (
-            <button
-              key={o.label}
-              onClick={() => {
-                o.pick();
-                if (single) setOpen(false);
-              }}
-              aria-pressed={o.on}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-gray-700 transition-colors hover:bg-gray-50 cursor-pointer dark:text-zinc-300 dark:hover:bg-white/5"
-            >
-              <span
-                aria-hidden="true"
-                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center border ${single ? "rounded-full" : ""} ${
-                  o.on ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-black" : "border-gray-300 dark:border-white/25"
-                }`}
-              >
-                {o.on && (
-                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12l5 5L20 7" />
-                  </svg>
-                )}
-              </span>
-              <span className="truncate">{o.label}</span>
-            </button>
-          ))}
-          {active && (
-            <button
-              onClick={() => {
-                onClear();
-                setOpen(false);
-              }}
-              className="mt-1 w-full border-t border-gray-100 px-3 py-2 text-left text-[13px] text-gray-500 hover:text-gray-900 cursor-pointer dark:border-white/10 dark:text-zinc-400 dark:hover:text-zinc-100"
-            >
-              Clear {label.toLowerCase()}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return (
-    <th scope="col" className={`sticky top-0 z-20 border-b border-gray-200 bg-gray-50 px-3 py-2.5 font-semibold dark:border-white/10 dark:bg-[#141417] ${className}`}>
+    <th scope="col" title={title} className={`sticky top-0 z-20 border-b border-gray-200 bg-gray-50 px-3 py-2.5 font-semibold dark:border-white/10 dark:bg-[#141417] ${className}`}>
       {children}
     </th>
   );
 }
 
-function Td({ children, className = "", suppressHydrationWarning }: { children?: React.ReactNode; className?: string; suppressHydrationWarning?: boolean }) {
+const TONE = {
+  normal: "bg-white group-hover:bg-gray-50 dark:bg-[#09090b] dark:group-hover:bg-[#111214]",
+  active: "bg-gray-50 dark:bg-[#111214]",
+};
+
+function Td({
+  children,
+  className = "",
+  tone = "normal",
+  suppressHydrationWarning,
+}: {
+  children?: React.ReactNode;
+  className?: string;
+  tone?: keyof typeof TONE;
+  suppressHydrationWarning?: boolean;
+}) {
   return (
-    <td
-      suppressHydrationWarning={suppressHydrationWarning}
-      className={`max-w-0 border-b border-gray-100 bg-white px-3 py-1.5 group-hover:bg-gray-50 dark:border-white/[0.06] dark:bg-[#09090b] dark:group-hover:bg-[#111214] ${className}`}
-    >
+    <td suppressHydrationWarning={suppressHydrationWarning} className={`max-w-0 border-b border-gray-100 px-3 py-1.5 dark:border-white/[0.06] ${TONE[tone]} ${className}`}>
       {children}
     </td>
+  );
+}
+
+function Places({ locations }: { locations: string[] }) {
+  if (!locations.length) return <Dash />;
+  const [first, ...rest] = locations;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" title={locations.map(prettyLocation).join("\n")}>
+      <span className="truncate">{prettyLocation(first)}</span>
+      {rest.length > 0 && <span className="shrink-0 text-[12px] font-medium text-gray-500 dark:text-zinc-400">+{rest.length}</span>}
+    </span>
   );
 }
 
@@ -600,7 +758,10 @@ function Dash() {
 
 function SortButton({ label, active, desc, onClick }: { label: string; active: boolean; desc: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`inline-flex items-center gap-1 uppercase tracking-wider cursor-pointer ${active ? "text-gray-900 dark:text-zinc-100" : "hover:text-gray-900 dark:hover:text-zinc-100"}`}>
+    <button
+      onClick={onClick}
+      className={`inline-flex items-center gap-1 uppercase tracking-wider cursor-pointer ${active ? "text-gray-900 dark:text-zinc-100" : "hover:text-gray-900 dark:hover:text-zinc-100"}`}
+    >
       {label}
       <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={active ? "" : "opacity-30"}>
         {desc ? <path d="M12 5v14M6 13l6 6 6-6" /> : <path d="M12 19V5M6 11l6-6 6 6" />}
@@ -609,27 +770,37 @@ function SortButton({ label, active, desc, onClick }: { label: string; active: b
   );
 }
 
-function AppliedBox({ checked, label, onChange }: { checked: boolean; label: string; onChange: (v: boolean) => void }) {
+// The "applied" tick: a circle, so it reads differently from the square selection box beside it.
+function AppliedToggle({ checked, label, onChange }: { checked: boolean; label: string; onChange: (v: boolean) => void }) {
   return (
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
       aria-label={label}
-      className="h-4 w-4 cursor-pointer accent-gray-900 align-middle dark:accent-white"
-    />
+      onClick={() => onChange(!checked)}
+      className={`inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border align-middle transition-colors cursor-pointer ${
+        checked
+          ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-black"
+          : "border-gray-300 text-transparent hover:border-gray-500 hover:text-gray-400 dark:border-zinc-600 dark:hover:border-zinc-400 dark:hover:text-zinc-500"
+      }`}
+    >
+      <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12l5 5L20 7" />
+      </svg>
+    </button>
   );
 }
 
 function StatusSelect({ value, onChange, label }: { value: TrackerStatus; onChange: (v: TrackerStatus) => void; label: string }) {
   return (
     <span className="relative inline-flex items-center">
-      <span aria-hidden="true" className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${STATUS_DOT[value] ?? "border border-gray-300 dark:border-zinc-600"}`} />
+      <span aria-hidden="true" className={`pointer-events-none absolute left-[9px] h-1.5 w-1.5 rounded-full ${STATUS_DOT[value] ?? "border border-gray-300 dark:border-zinc-600"}`} />
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as TrackerStatus)}
         aria-label={label}
-        className={`h-8 w-[136px] cursor-pointer appearance-none border bg-transparent pl-6 pr-6 text-[13px] focus:outline-none ${
+        className={`h-8 w-[128px] cursor-pointer appearance-none border bg-transparent pl-[22px] pr-[22px] text-[13px] focus:outline-none ${
           value ? "border-gray-300 font-medium text-gray-900 dark:border-white/20 dark:text-zinc-100" : "border-gray-200 text-gray-500 dark:border-white/10 dark:text-zinc-400"
         } focus:border-gray-900 dark:focus:border-white`}
       >
@@ -640,10 +811,74 @@ function StatusSelect({ value, onChange, label }: { value: TrackerStatus; onChan
           </option>
         ))}
       </select>
-      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-2 text-gray-400">
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-[7px] text-gray-400">
         <path d="M6 9l6 6 6-6" />
       </svg>
     </span>
+  );
+}
+
+// The phone list's status: a word and a dot that open the phone's own picker, which also holds the note.
+function MiniStatus({ value, hasNote, label, onChange, onNote }: { value: TrackerStatus; hasNote: boolean; label: string; onChange: (v: TrackerStatus) => void; onNote: () => void }) {
+  const name = value ? STATUS_NAME[value] : "Track";
+  return (
+    <span className="relative inline-flex shrink-0 items-center gap-1">
+      {hasNote && (
+        <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400 dark:text-zinc-500">
+          <path d="M5 3h10l4 4v14H5z" />
+          <path d="M9 12h6M9 16h4" />
+        </svg>
+      )}
+      <span
+        aria-hidden="true"
+        className={`inline-flex h-[18px] items-center gap-1 px-1.5 text-[11px] font-medium ${
+          value ? "bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-zinc-100" : "text-gray-400 dark:text-zinc-500"
+        }`}
+      >
+        {value && <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[value]}`} />}
+        {name}
+        <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </span>
+      <select
+        value={value}
+        aria-label={label}
+        onChange={(e) => {
+          if (e.target.value === "note") onNote();
+          else onChange(e.target.value as TrackerStatus);
+        }}
+        className="absolute inset-0 -my-2 h-[calc(100%+16px)] w-full cursor-pointer appearance-none opacity-0"
+      >
+        <option value="">Not applied</option>
+        {TRACKER_STATUSES.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+        <option value="note">{hasNote ? "Edit note…" : "Add a note…"}</option>
+      </select>
+    </span>
+  );
+}
+
+// The phone list's Apply: an arrow in a square, as wide as a thumb.
+function MiniApply({ row, onOpen }: { row: Row; onOpen: () => void }) {
+  if (row.closed) return <span className="w-8 shrink-0 text-center text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-zinc-500">Closed</span>;
+  if (!row.link) return <span className="w-8 shrink-0" />;
+  return (
+    <a
+      href={row.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onOpen}
+      aria-label={`Apply to ${row.title} at ${row.company}`}
+      className="flex h-8 w-8 shrink-0 items-center justify-center border border-gray-300 text-gray-900 active:bg-gray-900 active:text-white dark:border-white/25 dark:text-white dark:active:bg-white dark:active:text-black"
+    >
+      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 17L17 7M8 7h9v9" />
+      </svg>
+    </a>
   );
 }
 
@@ -732,6 +967,14 @@ function ApplyLink({ row, onOpen }: { row: Row; onOpen: () => void }) {
   );
 }
 
+function EyeOffIcon() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A9.9 9.9 0 0112 5c6 0 9.5 7 9.5 7a17 17 0 01-2.7 3.6M6.1 6.1C3.8 7.7 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 004.2-1" />
+    </svg>
+  );
+}
+
 function PageButton({ children, disabled, onClick }: { children: React.ReactNode; disabled: boolean; onClick: () => void }) {
   return (
     <button
@@ -748,9 +991,7 @@ function Empty({ status, hasFilters, onReset }: { status: string; hasFilters: bo
   const tracked = status && status !== "none";
   return (
     <div className="border border-dashed border-gray-200 px-6 py-16 text-center dark:border-white/10">
-      <p className="text-sm font-medium text-gray-900 dark:text-zinc-100">
-        {tracked && !hasFilters ? "Nothing here yet" : "No jobs match these filters"}
-      </p>
+      <p className="text-sm font-medium text-gray-900 dark:text-zinc-100">{tracked && !hasFilters ? "Nothing here yet" : "No jobs match these filters"}</p>
       <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
         {tracked && !hasFilters ? "Tick a job in All jobs, or set its status, and it shows up here." : "Try fewer filters or a different search."}
       </p>
