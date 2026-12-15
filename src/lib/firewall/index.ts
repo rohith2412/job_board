@@ -1,9 +1,10 @@
 // Reblet's firewall. src/proxy.ts asks it about every page and API request before any work is done; it answers
 // with a reason to refuse, or null. Layers, in order:
 //   1. Never refused: scheduled jobs, Stripe's payment notices and sign-in callbacks.
-//   2. Bans: addresses caught earlier by the bot trap, a fake crawler claim or the page limits.
+//   2. Bans: addresses caught earlier by the bot trap or the page limits.
 //   3. Fixed rules (rules.ts): blocked addresses and countries, scraping tools, made-up browsers.
-//   4. Crawlers that claim to be Google or Bing must come from Google's or Bing's published addresses.
+//   4. Crawlers that claim to be Google or Bing must come from Google's or Bing's published addresses. Only that
+//      request is refused, not the address: one fake claim from a shared network shouldn't lock everyone out.
 //   5. The bot trap: a link hidden from people and forbidden to crawlers by robots.txt. Only scrapers follow it.
 //   6. Page limits: too many full page loads from one neighbourhood of addresses in a minute or an hour.
 // FIREWALL_MODE=log (in Vercel's environment variables) only logs what would be refused; FIREWALL_MODE=off turns
@@ -51,16 +52,13 @@ export async function inspect(r: Request, options: Parameters<typeof isRealCrawl
   const crawler = claimedCrawler(r.userAgent);
   if (crawler) {
     const real = await isRealCrawler(crawler, r.ip, { ...options, now });
-    if (real === false) {
-      banFor(r.ip, `fake ${crawler} crawler`, 24 * HOUR, now);
-      return `fake ${crawler} crawler`;
-    }
+    if (real === false) return `fake ${crawler} crawler`;
     // A real Google or Bing crawler is never trapped or limited.
     if (real === true) return null;
   }
 
   if (r.path === TRAP_PATH || r.path.startsWith(`${TRAP_PATH}/`)) {
-    banFor(r.ip, "bot trap", 6 * HOUR, now);
+    banFor(r.ip, "bot trap", HOUR, now);
     return "bot trap";
   }
 

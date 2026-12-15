@@ -123,21 +123,22 @@ describe("the whole firewall", () => {
       expect(await inspect(person({ path, country: "CN", userAgent: "", ip: "43.172.1.1" }), { fetcher })).toBeNull();
   });
 
-  it("lets a real Googlebot in without limits, and bans one pretending", async () => {
+  it("lets a real Googlebot in without limits, and refuses one pretending", async () => {
     const real = person({ userAgent: GOOGLEBOT, ip: "66.249.64.5", ...{ secFetchMode: "", secChUa: "", acceptLanguage: "" } });
     for (let i = 0; i < 200; i++) expect(await inspect(real, { fetcher })).toBeNull();
     expect(await inspect({ ...real, path: TRAP_PATH }, { fetcher })).toBeNull();
 
     const fake = { ...real, ip: "43.160.1.1" };
     expect(await inspect(fake, { fetcher })).toBe("fake google crawler");
-    // Banned now, even dressed as a browser.
-    expect(await inspect(person({ ip: "43.160.1.1" }), { fetcher })).toBe("banned: fake google crawler");
+    // Only that request: others on the same address (a shared network) still get in.
+    expect(await inspect(person({ ip: "43.160.1.1" }), { fetcher })).toBeNull();
   });
 
   it("bans whoever opens the bot trap", async () => {
     expect(await inspect(person({ path: TRAP_PATH, ip: "203.0.113.7" }), { fetcher })).toBe("bot trap");
     expect(await inspect(person({ ip: "203.0.113.7" }), { fetcher })).toBe("banned: bot trap");
-    expect(await inspect(person({ ip: "203.0.113.7", now: NOW + 7 * 3_600_000 }), { fetcher })).toBeNull();
+    expect(await inspect(person({ ip: "203.0.113.7", now: NOW + 30 * 60_000 }), { fetcher })).toBe("banned: bot trap");
+    expect(await inspect(person({ ip: "203.0.113.7", now: NOW + 61 * 60_000 }), { fetcher })).toBeNull();
     expect(await inspect(person({ ip: "203.0.113.8" }), { fetcher })).toBeNull();
   });
 
