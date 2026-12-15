@@ -2,7 +2,7 @@
 
 import { prettyLocation } from "@/lib/place-names";
 import { splitMulti, toggleMulti } from "@/lib/multi-filter";
-import { useState, useRef, useEffect, useCallback, useTransition } from "react";
+import { useState, useRef, useEffect, useCallback, useTransition, useOptimistic, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import JobsSidebar from "./JobsSidebar";
@@ -279,7 +279,12 @@ function JobsFilterInner({
     e.preventDefault();
     setSignInFor(job);
   };
-  const searchParams = useSearchParams();
+  // A filter tap shows at once: the chips follow the URL being loaded (optimistic) and the list dims with a bar
+  // along the top, instead of nothing happening until the new jobs arrive.
+  const realParams = useSearchParams();
+  const [pending, startTransition] = useTransition();
+  const [shownQs, setShownQs] = useOptimistic(realParams.toString());
+  const searchParams = useMemo(() => new URLSearchParams(shownQs), [shownQs]);
 
   const selectedLocation = searchParams.get("location");
   const selectedCompany = searchParams.get("company");
@@ -292,7 +297,6 @@ function JobsFilterInner({
   const [searchInput, setSearchInput] = useState(searchParam);
   // The search last sent to the URL, so the box isn't reset to it when the URL catches up while you type.
   const sentSearch = useRef(searchParam);
-  const [, startTransition] = useTransition();
 
   const updateFilters = useCallback((updates: Record<string, string | null>, { replace = false } = {}) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -309,10 +313,11 @@ function JobsFilterInner({
     // Nothing chosen any more: ?all=1 keeps the page from starting over on its default filters.
     const url = qs ? `/jobs?${qs}` : "/jobs?all=1";
     startTransition(() => {
+      setShownQs(url.split("?")[1] ?? "");
       if (replace) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
     });
-  }, [searchParams, router]);
+  }, [searchParams, router, setShownQs]);
 
   useEffect(() => {
     if (searchInput === sentSearch.current) return;
@@ -501,7 +506,12 @@ function JobsFilterInner({
         update={updateFilters}
       />
 
-      <div className="min-w-0 flex-1 flex flex-col">
+      {pending && (
+        <div aria-hidden="true" className="fixed inset-x-0 top-[var(--header-h)] z-40 h-0.5 overflow-hidden bg-gray-200 dark:bg-white/10">
+          <div className="h-full w-1/3 animate-[jobs-loading_0.9s_ease-in-out_infinite] bg-gray-900 dark:bg-white" />
+        </div>
+      )}
+      <div className={`min-w-0 flex-1 flex flex-col transition-opacity duration-150 ${pending ? "opacity-50" : ""}`} aria-busy={pending || undefined}>
         <div className="border-b border-gray-100 dark:border-white/10 lg:hidden">
           <div className="px-4 py-3 sm:px-6 sm:py-4">
             <div className="flex items-center gap-2">

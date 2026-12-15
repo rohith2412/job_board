@@ -111,7 +111,7 @@ export default async function JobsPage({
           <JobsFilter
               jobs={serialized}
               locations={filterOptions.countries}
-              companies={filterOptions.companies}
+              companies={[]}
               experienceTypes={filterOptions.types}
               currentPage={currentPage}
               totalPages={totalPages}

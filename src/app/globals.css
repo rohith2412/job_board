@@ -1451,3 +1451,9 @@ html.dark .slash-menu {
     animation: none;
   }
 }
+
+/* The thin bar that runs along the top of the job list while a filter loads. */
+@keyframes jobs-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
