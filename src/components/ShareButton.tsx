@@ -67,7 +67,7 @@ export default function ShareButton({
     <div className="relative" ref={menuRef}>
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center justify-center w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 text-gray-400 dark:text-zinc-500 hover:text-gray-700 dark:hover:text-zinc-300 hover:border-gray-400 transition-colors cursor-pointer"
+        className="flex items-center justify-center w-9 h-9 border border-gray-200 dark:border-white/15 text-gray-400 dark:text-zinc-500 hover:text-gray-700 dark:hover:text-zinc-300 hover:border-gray-400 transition-colors cursor-pointer"
         aria-label="Share this job"
       >
         <svg
@@ -89,7 +89,7 @@ export default function ShareButton({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-50 bg-white dark:bg-[#09090b] rounded-xl shadow-lg shadow-black/8 border border-gray-200 dark:border-white/15 py-1.5 w-44">
+        <div className="absolute right-0 top-11 z-50 bg-white dark:bg-[#09090b] shadow-lg shadow-black/8 border border-gray-200 dark:border-white/15 py-1.5 w-44">
           <button
             onClick={shareOnX}
             className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"

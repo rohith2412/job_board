@@ -89,13 +89,11 @@ export default async function JobDetailPage({
         target="_blank"
         rel="noopener noreferrer"
         data-apply-btn
-        className={`flex items-center justify-center gap-3 w-full rounded-full transition-all text-black font-semibold border-2 border-black bg-green-400 shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] ${
-          size === "lg" ? "mt-2 py-3 text-base sm:py-4 sm:text-lg" : "py-2.5 text-base"
-        }`}
+        className={`${APPLY} ${size === "lg" ? "mt-1 h-12 text-base sm:h-14" : "h-11 text-[15px]"}`}
       >
         Apply
-        <svg width={size === "lg" ? 20 : 18} height={size === "lg" ? 20 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 17L17 7" /><path d="M7 7h10v10" />
+        <svg width={size === "lg" ? 18 : 16} height={size === "lg" ? 18 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 12h14" /><path d="M12 5l7 7-7 7" />
         </svg>
       </a>
     );
@@ -199,7 +197,7 @@ export default async function JobDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="min-h-screen bg-gray-50/50 dark:bg-[#09090b]">
+      <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:max-w-6xl">
           <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5">
             <Link
@@ -257,7 +255,7 @@ export default async function JobDetailPage({
                   <div className="flex flex-wrap items-center gap-2">
                     {job.salary && <span className={CHIP}>{formatSalary(job.salary)}</span>}
                     {jobType && <span className={CHIP}>{jobType}</span>}
-                    {parsedLocation.remote && <span className={`${CHIP} !bg-emerald-50 !text-emerald-700 dark:!bg-emerald-500/15 dark:!text-emerald-400`}>Remote</span>}
+                    {parsedLocation.remote && <span className={`${CHIP} !text-emerald-700 dark:!text-emerald-400`}>Remote</span>}
                   </div>
                 )}
 
@@ -327,7 +325,7 @@ export default async function JobDetailPage({
                   <ul className="-mx-2 mt-2 flex flex-col">
                     {related.map((r) => (
                       <li key={r.slug}>
-                        <Link href={`/jobs/${r.slug}`} className="group flex items-start gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
+                        <Link href={`/jobs/${r.slug}`} className="group flex items-start gap-3 px-2 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
                           <CompanyMark logo={logos[r.company]} company={r.company} size="xs" />
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 text-sm font-medium leading-snug text-gray-800 group-hover:text-gray-950 dark:text-zinc-200 dark:group-hover:text-white">{r.title}</span>
@@ -363,10 +361,14 @@ export default async function JobDetailPage({
   );
 }
 
-const CARD = "rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#09090b] dark:shadow-none";
-const CHIP = "inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700 dark:bg-white/10 dark:text-zinc-300";
+// Square, thin-bordered and black and white, like the job list and the tracker.
+const CARD = "border border-gray-200 bg-white dark:border-white/10 dark:bg-[#09090b]";
+const CHIP = "inline-flex items-center border border-gray-200 px-2.5 py-1 text-[13px] font-medium text-gray-700 dark:border-white/15 dark:text-zinc-300";
 const SHARE =
-  "press flex h-10 items-center justify-center rounded-full border border-gray-200 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5";
+  "press flex h-10 items-center justify-center border border-gray-200 text-sm font-medium text-gray-700 transition-colors hover:border-gray-900 hover:text-gray-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white dark:hover:text-white";
+// The same Apply as the job list's cards: white, a black edge and a hard shadow that presses in.
+const APPLY =
+  "flex w-full items-center justify-center gap-2.5 border-2 border-black bg-white font-semibold text-black shadow-[0_4px_0_0_#000] transition-all hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#000] active:translate-y-[4px] active:shadow-none dark:border-white dark:shadow-[0_4px_0_0_rgba(255,255,255,0.35)] dark:hover:shadow-[0_2px_0_0_rgba(255,255,255,0.35)]";
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -377,14 +379,14 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-// The company's logo, or its first letter on a soft tile when there's no logo.
+// The company's logo, or its first letter on a black square when there's no logo.
 function CompanyMark({ logo, company, size = "md" }: { logo?: string; company: string; size?: "xs" | "sm" | "md" }) {
-  const box = size === "xs" ? "h-8 w-8 rounded-lg text-xs" : size === "sm" ? "h-10 w-10 rounded-xl text-sm" : "h-12 w-12 rounded-xl text-base";
+  const box = size === "xs" ? "h-8 w-8 text-xs" : size === "sm" ? "h-10 w-10 text-sm" : "h-12 w-12 text-base";
   return logo ? (
     // eslint-disable-next-line @next/next/no-img-element -- company logos come from many hosts
     <img src={logo} alt="" className={`${box} shrink-0 border border-gray-200 bg-white object-contain p-1 dark:border-white/15`} />
   ) : (
-    <span aria-hidden="true" className={`${box} flex shrink-0 items-center justify-center bg-green-100 font-bold text-green-700 dark:bg-green-500/15 dark:text-green-400`}>
+    <span aria-hidden="true" className={`${box} flex shrink-0 items-center justify-center bg-gray-900 font-bold text-white dark:bg-white dark:text-black`}>
       {company.charAt(0)}
     </span>
   );
