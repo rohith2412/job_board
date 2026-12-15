@@ -1,21 +1,11 @@
 "use client";
 
 import { splitMulti, toggleMulti } from "@/lib/multi-filter";
+import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
 
 // Searches offered under the search box: label shown, words searched. Each search matches job titles, so the words are
 // chosen to catch the role's usual titles ("Software Engineer" also finds "Software Engineering").
-const SUGGESTIONS = [
-  { label: "Software Engineering", q: "Software Engineer" },
-  { label: "Data", q: "Data" },
-  { label: "Machine Learning", q: "Machine Learning" },
-  { label: "Product Manager", q: "Product Manager" },
-  { label: "Design", q: "Designer" },
-  { label: "Hardware", q: "Hardware" },
-  { label: "Mechanical", q: "Mechanical" },
-  { label: "Sales", q: "Sales" },
-  { label: "Marketing", q: "Marketing" },
-  { label: "Finance", q: "Finance" },
-];
+const SUGGESTIONS = ROLE_SUGGESTIONS;
 
 // The jobs page's left column on wide screens: search, then each filter as its own section, picked with one click.
 

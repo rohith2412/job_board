@@ -171,6 +171,62 @@ export async function getPaginatedFeaturedJobs(page: number, pageSize: number, f
   return JSON.parse(JSON.stringify(jobs));
 }
 
+export type TrackerSort = "new" | "old" | "company" | "-company";
+
+export type TrackerJob = {
+  slug: string;
+  title: string;
+  company: string;
+  location: string;
+  salary: string;
+  experienceType: string;
+  createdAt: string;
+  link: string;
+  applyUrl: string;
+  closed: boolean;
+};
+
+// One page of the job tracker's sheet. `only` limits it to these jobs (a status view) and then includes jobs that
+// have closed since, so a person's applications don't disappear; `except` leaves these jobs out ("Not applied").
+// Not cached: status views differ for every person.
+export async function getTrackerJobs(
+  filters: JobFilters,
+  opts: { only?: string[]; except?: string[]; sort: TrackerSort; page: number; pageSize: number },
+): Promise<{ jobs: TrackerJob[]; total: number }> {
+  await connectDB();
+  const query = await buildFilterQuery(filters);
+  if (opts.only) {
+    delete query.featured;
+    query.slug = { $in: opts.only };
+  } else if (opts.except?.length) {
+    query.slug = { $nin: opts.except };
+  }
+  const sort: Record<string, 1 | -1> =
+    opts.sort === "old" ? { createdAt: 1 } : opts.sort === "company" ? { company: 1, createdAt: -1 } : opts.sort === "-company" ? { company: -1, createdAt: -1 } : { createdAt: -1 };
+  const [rows, total] = await Promise.all([
+    SavedJob.find(query)
+      .select("slug title company location salary experienceType createdAt link applyUrl featured -_id")
+      .sort(sort)
+      .skip((opts.page - 1) * opts.pageSize)
+      .limit(opts.pageSize)
+      .lean(),
+    SavedJob.countDocuments(query),
+  ]);
+  const jobs = (rows as Record<string, any>[]).map((j) => ({
+    slug: String(j.slug),
+    title: j.title ?? "",
+    company: j.company ?? "",
+    location: j.location ?? "",
+    salary: j.salary ?? "",
+    experienceType: j.experienceType || (String(j.title).toLowerCase().includes("intern") ? "Internship" : "Full-time"),
+    createdAt: j.createdAt ? new Date(j.createdAt).toISOString() : "",
+    link: j.link ?? "",
+    applyUrl: j.applyUrl ?? "",
+    closed: j.featured !== true,
+  }));
+  return { jobs, total };
+}
+
 export async function getFeaturedJobsCount(filters: JobFilters = {}) {
   "use cache";
   cacheLife("minutes");
