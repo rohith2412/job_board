@@ -7,7 +7,6 @@ import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
 import NewRoleToast from "@/components/NewRoleToast";
-import JobsSignInWall from "@/components/JobsSignInWall";
 
 export const instant = false;
 
@@ -36,29 +35,26 @@ export default async function JobsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const params = await searchParams;
-  // Browsing the job list needs an account: signed out, the first page shows blurred under a sign-in panel. Each
-  // job's own page (/jobs/[id]) stays public, so search engines still list every job.
+  // Anyone can browse and filter the list; tapping Apply asks a signed-out visitor to sign in first.
   await connection();
   const signedIn = Boolean(await getViewer());
   // Opening Jobs with nothing chosen starts on software engineering internships, the list most visitors want.
   // "Clear all" (and removing the last filter) goes to /jobs?all=1, so the defaults don't come back.
   if (signedIn && Object.keys(params).length === 0) redirect(DEFAULT_JOBS_URL);
   const pageSize = 10;
-  const requestedPage = signedIn ? Math.max(1, parseInt(params.page || "1", 10) || 1) : 1;
+  const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
   const filters: JobFilters = {};
-  if (signedIn) {
-    if (params.q) filters.search = params.q;
-    if (params.location) filters.location = params.location;
-    if (params.company) filters.company = params.company;
-    if (params.type) filters.experienceType = params.type;
-    if (params.remote === "true") filters.remote = true;
-    if (params.pay === "1") filters.withPay = true;
-    if (params.roles) filters.roles = params.roles;
-    if (params.date) {
-      const d = parseInt(params.date, 10);
-      if (d > 0) filters.dateDays = d;
-    }
+  if (params.q) filters.search = params.q;
+  if (params.location) filters.location = params.location;
+  if (params.company) filters.company = params.company;
+  if (params.type) filters.experienceType = params.type;
+  if (params.remote === "true") filters.remote = true;
+  if (params.pay === "1") filters.withPay = true;
+  if (params.roles) filters.roles = params.roles;
+  if (params.date) {
+    const d = parseInt(params.date, 10);
+    if (d > 0) filters.dateDays = d;
   }
 
   const hasFilters = Object.keys(filters).length > 0;
@@ -112,8 +108,7 @@ export default async function JobsPage({
       <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         {currentPage === 1 && !hasFilters && <FeaturedStudentsStrip />}
         <div className="relative flex flex-1 flex-col">
-          <div className={signedIn ? "contents" : "pointer-events-none select-none blur-[5px]"} aria-hidden={!signedIn || undefined} inert={!signedIn || undefined}>
-            <JobsFilter
+          <JobsFilter
               jobs={serialized}
               locations={filterOptions.countries}
               companies={filterOptions.companies}
@@ -122,9 +117,8 @@ export default async function JobsPage({
               totalPages={totalPages}
               totalJobs={totalCount}
               hasFilters={hasFilters}
+              signedIn={signedIn}
             />
-          </div>
-          {!signedIn && <JobsSignInWall />}
         </div>
       </div>
       <NewRoleToast />

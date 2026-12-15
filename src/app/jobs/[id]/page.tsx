@@ -7,6 +7,7 @@ import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
 import { prettyLocation } from "@/lib/place-names";
 import PostedTime from "@/components/PostedTime";
 import ApplyButton from "@/components/ApplyButton";
+import SignInToApply from "@/components/SignInToApply";
 import JobDescription from "@/components/JobDescription";
 import ShareButton from "@/components/ShareButton";
 import { jobSeoTitle, jobSeoDescription } from "@/lib/job-seo";
@@ -76,8 +77,10 @@ export default async function JobDetailPage({
   const jobUrl = `https://www.reblet.com/jobs/${job.slug}`;
   const jobType = job.experienceType || (/intern/i.test(job.title) ? "Internship" : "");
 
-  // The apply button, full size in the card and compact in the side panel. Anyone can apply; no account needed.
-  const applyCta = (size: "lg" | "sm") =>
+  // The apply button, full size in the card and compact in the side panel. Anyone can read the job; applying asks a
+  // signed-out visitor to sign in first.
+  const applyCta = (size: "lg" | "sm") => <SignInToApply job={{ title: job.title, company: job.company }}>{applyLink(size)}</SignInToApply>;
+  const applyLink = (size: "lg" | "sm") =>
     job.source === "company" && !job.applyUrl ? (
       <ApplyButton slug={job.slug} />
     ) : (

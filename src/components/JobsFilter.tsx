@@ -6,6 +6,7 @@ import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import JobsSidebar from "./JobsSidebar";
+import JobsSignInWall from "./JobsSignInWall";
 import { formatSalary } from "@/lib/utils";
 
 interface Job {
@@ -228,8 +229,8 @@ function timeAgo(dateStr: string, currentTime: number): string {
   return `${Math.floor(diffDays / 30)} months ago`;
 }
 
-// Opens the company's own application page. Anyone can apply; no account needed.
-function ApplyButton({ link }: { link: string }) {
+// Opens the company's own application page. Signed out, it asks you to sign in first (`gate`).
+function ApplyButton({ link, gate }: { link: string; gate: (e: React.MouseEvent) => void }) {
   if (!link) return null;
 
   return (
@@ -237,7 +238,7 @@ function ApplyButton({ link }: { link: string }) {
       href={link}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={(e) => e.stopPropagation()}
+      onClick={gate}
       className="inline-flex items-center gap-1.5 px-5 py-2   bg-white text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
     >
       Apply
@@ -257,6 +258,7 @@ function JobsFilterInner({
   totalPages,
   totalJobs,
   hasFilters,
+  signedIn,
 }: {
   jobs: Job[];
   locations: string[];
@@ -266,8 +268,17 @@ function JobsFilterInner({
   totalPages: number;
   totalJobs: number;
   hasFilters: boolean;
+  signedIn: boolean;
 }) {
   const router = useRouter();
+  // Anyone can browse; applying asks a signed-out visitor to sign in, naming the job they picked.
+  const [signInFor, setSignInFor] = useState<Job | null>(null);
+  const gate = (e: React.MouseEvent, job: Job) => {
+    e.stopPropagation();
+    if (signedIn) return;
+    e.preventDefault();
+    setSignInFor(job);
+  };
   const searchParams = useSearchParams();
 
   const selectedLocation = searchParams.get("location");
@@ -614,7 +625,7 @@ function JobsFilterInner({
                           <p className="text-xs text-gray-400 dark:text-zinc-500">
                             {now ? timeAgo(job.createdAt, now) : ""}
                           </p>
-                          <ApplyButton link={job.link} />
+                          <ApplyButton link={job.link} gate={(e) => gate(e, job)} />
                         </div>
                       </div>
                     </div>
@@ -688,7 +699,7 @@ function JobsFilterInner({
                               href={job.applyUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
+                              onClick={(e) => gate(e, job)}
                               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0"
                             >
                               Apply
@@ -698,7 +709,7 @@ function JobsFilterInner({
                             </a>
                           ) : (
                             <span
-                              onClick={(e) => { e.stopPropagation(); router.push(`/jobs/${job.slug}/apply`); }}
+                              onClick={(e) => { gate(e, job); if (!e.defaultPrevented) router.push(`/jobs/${job.slug}/apply`); }}
                               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-green-400 text-black text-xs font-semibold border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex-shrink-0 cursor-pointer"
                             >
                               Apply on Reblet
@@ -768,7 +779,7 @@ function JobsFilterInner({
                           <p className="text-xs text-gray-400 dark:text-zinc-500 sm:hidden">
                             {now ? timeAgo(job.createdAt, now) : ""}
                           </p>
-                          <ApplyButton link={job.link} />
+                          <ApplyButton link={job.link} gate={(e) => gate(e, job)} />
                         </div>
                       </div>
                     </div>
@@ -827,6 +838,7 @@ function JobsFilterInner({
           )}
         </div>
       </div>
+      {signInFor && <JobsSignInWall job={{ title: signInFor.title, company: signInFor.company }} onClose={() => setSignInFor(null)} />}
     </div>
   );
 }
@@ -840,6 +852,7 @@ export default function JobsFilter({
   totalPages,
   totalJobs,
   hasFilters,
+  signedIn = true,
 }: {
   jobs: Job[];
   locations: string[];
@@ -849,6 +862,8 @@ export default function JobsFilter({
   totalPages: number;
   totalJobs: number;
   hasFilters: boolean;
+  // Signed out on /jobs, Apply asks you to sign in. Pages that don't pass it (the landing pages) let anyone apply.
+  signedIn?: boolean;
 }) {
   return (
     <JobsFilterInner
@@ -860,6 +875,7 @@ export default function JobsFilter({
       totalPages={totalPages}
       totalJobs={totalJobs}
       hasFilters={hasFilters}
+      signedIn={signedIn}
     />
   );
 }
