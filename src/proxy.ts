@@ -1,20 +1,40 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp } from "@/lib/blocked-ips";
-import { refuse } from "@/lib/firewall";
+import { firewallMode, inspect, worthLogging } from "@/lib/firewall";
+import { neighbourhood } from "@/lib/firewall/ip";
 
-// Runs before every page and API route: refuses scrapers (see src/lib/firewall.ts) before any work is done for them.
-export function proxy(request: NextRequest) {
-  const reason = refuse({
-    path: request.nextUrl.pathname,
-    ip: clientIp(request.headers),
+// Runs before every page and API route: Reblet's firewall (src/lib/firewall) refuses scrapers before any work is
+// done for them.
+export async function proxy(request: NextRequest) {
+  const mode = firewallMode();
+  if (mode === "off") return NextResponse.next();
+
+  const h = request.headers;
+  const path = request.nextUrl.pathname;
+  const ip = clientIp(h);
+  const userAgent = h.get("user-agent") ?? "";
+  const reason = await inspect({
+    path,
+    ip,
     // Set by Vercel from the visitor's address; absent when running locally.
-    country: request.headers.get("x-vercel-ip-country") ?? "",
-    userAgent: request.headers.get("user-agent") ?? "",
+    country: h.get("x-vercel-ip-country") ?? "",
+    userAgent,
+    secFetchMode: h.get("sec-fetch-mode") ?? "",
+    secChUa: h.get("sec-ch-ua") ?? "",
+    acceptLanguage: h.get("accept-language") ?? "",
+    // The site's own navigation and prefetching send these headers; a full page load doesn't.
+    isPageLoad: request.method === "GET" && !path.startsWith("/api/") && !h.has("rsc") && !h.has("next-router-prefetch"),
   });
-  if (reason) {
-    return new NextResponse("Forbidden", { status: 403, headers: { "Cache-Control": "no-store", "X-Blocked": reason } });
+  if (!reason) return NextResponse.next();
+
+  if (worthLogging(`${neighbourhood(ip)}|${reason}`)) {
+    console.warn(`[firewall] ${mode === "log" ? "would refuse" : "refused"} (${reason}) ${ip || "?"} ${h.get("x-vercel-ip-country") ?? ""} ${path} ${userAgent.slice(0, 120)}`);
   }
-  return NextResponse.next();
+  if (mode === "log") return NextResponse.next();
+  return new NextResponse("Forbidden", {
+    status: 403,
+    headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Blocked": reason },
+  });
 }
 
 export const config = {

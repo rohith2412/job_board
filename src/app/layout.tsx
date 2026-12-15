@@ -16,6 +16,7 @@ import FeaturedSpotlight from "@/components/FeaturedSpotlight";
 import SessionProvider from "@/components/SessionProvider";
 import Footer from "@/components/Footer";
 import SiteChrome from "@/components/SiteChrome";
+import { TRAP_PATH } from "@/lib/firewall/trap";
 const anaheim = Anaheim({
   variable: "--font-anaheim",
   subsets: ["latin"],
@@ -85,6 +86,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <CookieConsent />
         </SessionProvider>
         <Analytics />
+        {/* The firewall's bot trap (src/lib/firewall): off-screen, skipped by keyboards and screen readers, and
+            forbidden by robots.txt, so only scrapers that follow every link open it. A plain link, never prefetched. */}
+        <a href={TRAP_PATH} rel="nofollow" tabIndex={-1} aria-hidden="true" className="fixed -left-[9999px] top-0 h-px w-px overflow-hidden">
+          All jobs index
+        </a>
       </body>
     </html>
   );
