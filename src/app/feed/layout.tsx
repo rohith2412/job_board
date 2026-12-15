@@ -39,7 +39,7 @@ export default function FeedLayout({ children }: LayoutProps<"/feed">) {
       <Suspense fallback={null}>
         <FeedShell guides={<FeedGuides />}>{children}</FeedShell>
       </Suspense>
-      {/* Every feed page (home, posts, profiles, topics, messages) asks signed-out visitors to sign in. */}
+      {/* Opens when a signed-out visitor tries to like, comment, post, follow or join (askToSignIn). */}
       <SignInPrompt />
     </div>
   );

@@ -2,7 +2,6 @@
 /* eslint-disable @next/next/no-img-element -- community banners and pictures are pre-sized WebP files on R2 */
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useRef, useState } from "react";
 import type { PublicPost } from "@/lib/social";
@@ -12,6 +11,7 @@ import FeedHeader from "@/components/feed/FeedHeader";
 import Composer from "@/components/feed/Composer";
 import FeedList from "@/components/feed/FeedList";
 import { communityInitial, communityTone } from "@/lib/community-style";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 const field =
@@ -20,7 +20,6 @@ const field =
 // One community: what it's about, its rules, Join/Leave, the post box for members, and its posts, newest first.
 // The creator can edit the description and rules here, and remove any post or comment from its menu.
 export default function CommunityView({ initial }: { initial: PublicCommunity }) {
-  const router = useRouter();
   const { data: session } = useSession();
   const signedIn = Boolean(session?.user);
   const [community, setCommunity] = useState(initial);
@@ -60,7 +59,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
   }
 
   async function toggleJoin() {
-    if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent(`/feed/c/${community.slug}`)}`);
+    if (!signedIn) return askToSignIn();
     setBusy(true);
     setError("");
     const res = await fetch(`/api/communities/${community.slug}/members`, { method: community.joined ? "DELETE" : "POST" });

@@ -13,6 +13,7 @@ import FeedList from "@/components/feed/FeedList";
 import EditProfileSheet from "@/components/feed/EditProfileSheet";
 import { displayLink } from "@/lib/profile-link";
 import { trackProfileView } from "@/components/feed/track";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 type Profile = PublicProfile;
 
@@ -98,7 +99,7 @@ export default function ProfileView({ id, initial, initialPosts = [] }: { id: st
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId: id }),
     });
-    if (res.status === 401) router.push(`/login?callbackUrl=/feed/u/${id}`);
+    if (res.status === 401) askToSignIn();
     else if (res.ok) {
       const d = await res.json();
       setProfile({ ...profile, followedByMe: d.following, counts: { ...profile.counts, followers: d.followers } });

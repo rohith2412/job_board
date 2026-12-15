@@ -2,11 +2,11 @@
 /* eslint-disable @next/next/no-img-element -- company logos are stored on R2 */
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/social";
 import Avatar from "./Avatar";
 import AuthorBadge from "./AuthorBadge";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 type Sidebar = {
   whoToFollow: PublicUser[];
@@ -28,7 +28,6 @@ let lastSidebar: Sidebar | null = null;
 
 // People to follow, new roles from the job board and guides from the blog.
 export default function RightRail({ guides }: { guides?: React.ReactNode }) {
-  const router = useRouter();
   const [data, setData] = useState<Sidebar | null>(() => lastSidebar);
   const [following, setFollowing] = useState<Set<string>>(new Set());
 
@@ -49,7 +48,7 @@ export default function RightRail({ guides }: { guides?: React.ReactNode }) {
 
   async function follow(id: string) {
     const res = await fetch("/api/feed/follow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: id }) });
-    if (res.status === 401) return router.push("/login?callbackUrl=/feed");
+    if (res.status === 401) return askToSignIn();
     if (res.ok) {
       const d = await res.json();
       setFollowing((s) => {

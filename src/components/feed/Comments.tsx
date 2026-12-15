@@ -8,6 +8,7 @@ import AuthorBadge from "./AuthorBadge";
 import RichText from "./RichText";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 type Comment = {
   id: string;
@@ -68,7 +69,7 @@ export default function Comments({ postId, viewer, initial }: { postId: string; 
         </div>
       ) : (
         <p className="border-b border-gray-100 px-4 py-4 text-sm text-gray-500 dark:border-zinc-800 dark:text-zinc-400">
-          <Link href="/login?callbackUrl=/feed" className="font-semibold text-[#1d9bf0] hover:underline">Sign in</Link> to comment.
+          <button type="button" onClick={askToSignIn} className="font-semibold text-[#1d9bf0] hover:underline cursor-pointer">Sign in</button> to comment.
         </p>
       )}
 

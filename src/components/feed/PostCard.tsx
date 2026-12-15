@@ -16,6 +16,7 @@ import { firstYouTubeVideo, withoutVideoLink } from "@/lib/youtube";
 import { timeAgo } from "./time";
 import { useNow } from "./useNow";
 import { trackImpression } from "./track";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 type Props = {
   post: PublicPost;
@@ -73,7 +74,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   }, [post.id, post.mine, linkToPost]);
 
   async function toggleLike() {
-    if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent(postUrl)}`);
+    if (!signedIn) return askToSignIn();
     const next = !liked;
     setLiked(next);
     setLikes((n) => Math.max(0, n + (next ? 1 : -1)));
@@ -90,7 +91,7 @@ export default function PostCard({ post, signedIn, onDeleted, linkToPost = true 
   }
 
   async function toggleSave() {
-    if (!signedIn) return router.push(`/login?callbackUrl=${encodeURIComponent(postUrl)}`);
+    if (!signedIn) return askToSignIn();
     setSaved((s) => !s);
     try {
       const res = await fetch(`/api/feed/posts/${post.id}/save`, { method: "POST" });

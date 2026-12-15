@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/social";
 import Avatar from "./Avatar";
 import AuthorBadge from "./AuthorBadge";
 import FeedHeader from "./FeedHeader";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 type Person = PublicUser & { followedByMe: boolean; isMe: boolean };
 export type FollowTab = "followers" | "following";
@@ -24,7 +24,6 @@ export default function FollowPage({
   tab: FollowTab;
   counts: { followers: number; following: number };
 }) {
-  const router = useRouter();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -64,7 +63,7 @@ export default function FollowPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId: person.id }),
     });
-    if (res.status === 401) router.push(`/login?callbackUrl=${encodeURIComponent(`/feed/u/${userId}/${tab}`)}`);
+    if (res.status === 401) askToSignIn();
     else if (res.ok) {
       const d = await res.json();
       setPeople((list) => list?.map((p) => (p.id === person.id ? { ...p, followedByMe: d.following } : p)) ?? null);

@@ -9,6 +9,7 @@ import FeedHeader from "@/components/feed/FeedHeader";
 import type { PublicCommunity } from "@/lib/communities";
 import { COMMUNITY_ABOUT_MAX, COMMUNITY_NAME_MAX, COMMUNITY_RULES_MAX } from "@/lib/community-limits";
 import { communityInitial, communityTone } from "@/lib/community-style";
+import { askToSignIn } from "@/components/feed/SignInPrompt";
 
 type Tab = "discover" | "joined";
 
@@ -38,7 +39,7 @@ export default function CommunitiesView() {
     };
   }, []);
 
-  const toLogin = () => router.push(`/login?callbackUrl=${encodeURIComponent("/feed/communities")}`);
+  const toLogin = () => askToSignIn();
   const startNew = (name = "") => (signedIn ? setDraftName(name) : toLogin());
 
   async function join(c: PublicCommunity) {
