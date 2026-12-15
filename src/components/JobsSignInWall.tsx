@@ -9,8 +9,11 @@ export default function JobsSignInWall() {
   const here = () => (typeof window === "undefined" ? "/jobs" : window.location.pathname + window.location.search);
   return (
     <div className="absolute inset-0 z-30 flex justify-center bg-gradient-to-b from-white/10 via-white/60 to-white dark:from-[#09090b]/10 dark:via-[#09090b]/60 dark:to-[#09090b]">
-      <div className="sticky top-[calc(var(--header-h)+12vh)] mx-4 mt-24 h-fit w-full max-w-sm border border-gray-200 bg-white p-6 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] dark:border-white/10 dark:bg-[#111214] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-zinc-100">Sign in to see every job</h2>
+      {/* On phones the card sits in the middle of the screen; on wider screens it follows the list a little below the top. */}
+      <div className="fixed left-1/2 top-1/2 h-fit w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 sm:sticky sm:left-auto sm:top-[calc(var(--header-h)+12vh)] sm:mx-4 sm:mt-24 sm:w-full sm:translate-x-0 sm:translate-y-0 border border-gray-200 bg-white p-6 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] dark:border-white/10 dark:bg-[#111214] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/favicon.png" alt="" className="mx-auto h-14 w-14 rounded-2xl shadow-md shadow-black/10 sm:h-12 sm:w-12 sm:rounded-xl" />
+        <h2 className="mt-4 text-xl font-bold text-gray-900 dark:text-zinc-100">Sign in to see every job</h2>
         <p className="mt-1.5 text-sm text-gray-500 dark:text-zinc-400">Free. Search, filter and get new roles from the companies you like.</p>
         <button
           onClick={() => signIn("google", { callbackUrl: here() })}
