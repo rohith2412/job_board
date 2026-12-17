@@ -3,6 +3,7 @@
 // and descriptions say where, what it pays and when it was posted instead of a clipped job snippet.
 import { cleanSnippet, formatSalary } from "./utils";
 import { parseJobLocation } from "./job-location";
+import { levelOf } from "./job-levels";
 
 type JobLike = {
   title: string;
@@ -37,7 +38,8 @@ export function clipWords(text: string, max: number) {
 export function shortLocation(location: string | undefined) {
   const parsed = parseJobLocation(location);
   const first = parsed.places[0];
-  if (!first) return parsed.remote ? `Remote${parsed.remoteCountries.length ? ` (${parsed.remoteCountries.join(", ")})` : ""}` : "";
+  if (!first && parsed.remote) return `Remote${parsed.remoteCountries.length ? ` (${parsed.remoteCountries.join(", ")})` : ""}`;
+  if (!first) return parsed.countries.map((c) => (c === "CA" ? "Canada" : "United States")).join(" or ");
   const place = [first.locality, first.region].filter(Boolean).join(", ");
   const more = parsed.places.length - 1;
   return `${place}${more > 0 ? ` + ${more} more` : ""}${parsed.remote ? " or remote" : ""}`;
@@ -88,20 +90,28 @@ export function jobSeoDescription(job: JobLike, max = 158) {
   return clipWords(`${lead} ${rest}`, max);
 }
 
-// Company page title and description from the roles it has open right now.
+// Company page title and description from the roles it has open right now. People search "<company> careers",
+// "<company> jobs" and "<company> internships", so the title starts with one of those, and it says only what is
+// true: a senior or manager role is never called a new grad job.
 export function companySeo(company: string, jobs: JobLike[]) {
   const n = jobs.length;
-  const interns = jobs.filter((j) => ["Internship", "Co-op"].includes(jobKind(j))).length;
-  const grads = jobs.filter((j) => jobKind(j) === "New Grad").length;
-  const kinds =
-    interns && grads ? "Internships & New Grad Jobs" : interns ? (interns === 1 ? "Internship" : "Internships") : grads ? "New Grad Jobs" : "Careers";
-  const roles = `${n} open ${n === 1 ? "role" : "roles"}`;
-  const title = `${company} ${kinds} 2027 (${roles})`;
+  const interns = jobs.filter((j) => levelOf(j.title, j.experienceType) === "Internship").length;
+  const early = jobs.filter((j) => ["Internship", "Entry level"].includes(levelOf(j.title, j.experienceType))).length;
+  const others = n - interns;
+  const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const title =
+    interns === n
+      ? `${company} Internships 2027: ${plural(n, "Open Role", "Open Roles")}`
+      : interns > 0
+        ? `${company} Careers: ${plural(others, "Job", "Jobs")} & ${plural(interns, "Internship", "Internships")} Open`
+        : `${company} Careers: ${plural(n, "Open Job", "Open Jobs")}`;
 
   const places = [...new Set(jobs.map((j) => shortLocation(j.location).replace(/ \+ \d+ more| or remote/g, "")).filter(Boolean))].slice(0, 3);
   const examples = jobs.slice(0, 2).map((j) => bareTitle(j)).join("; ");
+  const who = early * 2 >= n ? " for students and new grads" : "";
+  const roles = plural(n, "open role", "open roles");
   const description = clipWords(
-    `${company} has ${roles} for students and new grads${places.length ? ` in ${places.join(" · ")}` : ""}: ${examples}. See pay, locations and apply directly on the company site.`,
+    `${company} is hiring: ${roles}${who}${places.length ? ` in ${places.join(" · ")}` : ""}, including ${examples}. See pay and locations, then apply on ${company}'s own site.`,
     158,
   );
   return { title, description };

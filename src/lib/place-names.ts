@@ -2,7 +2,7 @@
 // "CA-Toronto", "SF-HQ, Chicago, New York, US-Remote". This turns those into "San Francisco, CA",
 // "Remote, US; Chicago, IL; Atlanta, GA", "Toronto, ON". Other places are left as they are.
 
-const CITIES: Record<string, string> = {
+export const CITIES: Record<string, string> = {
   "san francisco": "San Francisco, CA",
   "south san francisco": "South San Francisco, CA",
   sf: "San Francisco, CA",
@@ -26,6 +26,7 @@ const CITIES: Record<string, string> = {
   miami: "Miami, FL",
   "washington dc": "Washington, DC",
   "washington, dc": "Washington, DC",
+  "washington d.c.": "Washington, DC",
   dc: "Washington, DC",
   "palo alto": "Palo Alto, CA",
   "mountain view": "Mountain View, CA",
@@ -33,6 +34,9 @@ const CITIES: Record<string, string> = {
   "san jose": "San Jose, CA",
   "san diego": "San Diego, CA",
   sunnyvale: "Sunnyvale, CA",
+  "santa clara": "Santa Clara, CA",
+  "san francisco bay area": "San Francisco Bay Area, CA",
+  "bay area": "San Francisco Bay Area, CA",
   "san mateo": "San Mateo, CA",
   oakland: "Oakland, CA",
   redmond: "Redmond, WA",
@@ -50,6 +54,7 @@ const CITIES: Record<string, string> = {
   vancouver: "Vancouver, BC",
   montreal: "Montreal, QC",
   ottawa: "Ottawa, ON",
+  mississauga: "Mississauga, ON",
   waterloo: "Waterloo, ON",
   calgary: "Calgary, AB",
 };

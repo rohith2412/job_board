@@ -164,10 +164,17 @@ export default async function JobDetailPage({
         "@type": "Place",
         address: {
           "@type": "PostalAddress",
-          addressLocality: place.locality,
+          ...(place.locality && { addressLocality: place.locality }),
           ...(place.region && { addressRegion: place.region }),
           addressCountry: place.country,
         },
+      })),
+    }),
+    // "United States" with no city: the country is all Google can be told.
+    ...(parsedLocation.places.length === 0 && !parsedLocation.remote && parsedLocation.countries.length > 0 && {
+      jobLocation: parsedLocation.countries.map((country) => ({
+        "@type": "Place",
+        address: { "@type": "PostalAddress", addressCountry: country },
       })),
     }),
     ...(parsedLocation.remote && {

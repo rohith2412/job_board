@@ -1,6 +1,8 @@
 // Turns free-form job location strings ("Toronto, ON or Vancouver, BC (Hybrid)", "Remote (US & Canada)")
 // into the places and countries Google for Jobs structured data expects.
 
+import { CITIES } from "./place-names";
+
 const CA_PROVINCE_CODES = new Set(["ON", "BC", "QC", "AB", "MB", "SK", "NB", "NS", "PE", "NL", "YT", "NT", "NU"]);
 const CA_PROVINCE_NAMES =
   /\b(alberta|british columbia|manitoba|new brunswick|newfoundland|nova scotia|ontario|prince edward island|qu[eé]bec|saskatchewan|yukon|northwest territories|nunavut)\b/i;
@@ -12,10 +14,53 @@ export type ParsedJobLocation = {
   places: JobPlace[];
   remote: boolean;
   remoteCountries: ("US" | "CA")[];
+  // Countries named with no city ("United States", "Canada - Remote"), for jobs that give nothing more exact.
+  countries: ("US" | "CA")[];
 };
 
 function isCanadian(text: string, region: string) {
   return /canada/i.test(text) || CA_PROVINCE_CODES.has(region.toUpperCase()) || CA_PROVINCE_NAMES.test(region);
+}
+
+const COUNTRY_WORDS: Record<string, "US" | "CA"> = {
+  "united states": "US", "united states of america": "US", us: "US", usa: "US", "u.s.": "US", "u.s.a.": "US", america: "US",
+  canada: "CA",
+};
+const countryOf = (text: string) => COUNTRY_WORDS[text.trim().toLowerCase()];
+const isRegion = (text: string) => {
+  const t = text.trim();
+  return CA_PROVINCE_CODES.has(t) || US_STATE_SET.has(t) || new RegExp(`^(${US_STATE_NAMES})$`, "i").test(t) || new RegExp(`^${CA_PROVINCE_NAMES.source}$`, "i").test(t);
+};
+
+// One place from a location: "San Francisco Office" → San Francisco, CA; "Canada - Toronto" → Toronto, ON;
+// "Boston - Massachusetts" → Boston, Massachusetts; "Remote - US" or "United States" → only the country.
+// Google's job listings want the state or province with every city, so well-known cities get theirs.
+function placeFrom(part: string): { place?: JobPlace; country?: "US" | "CA" } {
+  let p = part
+    .replace(/\s*[-–]?\s*\b(office|hq|headquarters)\b\.?$/i, "")
+    .replace(/\s*[-–]?\s*\bremote\b(\s+(within|in|from|only))?\s*[-–]?\s*/gi, " ")
+    .replace(/^[\s,–-]+|[\s,–-]+$/g, "")
+    .trim();
+  let country: "US" | "CA" | undefined;
+  const dash = p.split(/\s+[-–]\s+/);
+  if (dash.length === 2) {
+    const [a, b] = dash;
+    if (countryOf(a)) [country, p] = [countryOf(a), b];
+    else if (countryOf(b)) [country, p] = [countryOf(b), a];
+    else if (isRegion(b)) p = `${a}, ${b}`;
+  }
+  if (!p) return country ? { country } : {};
+  let [locality = "", region = ""] = p.split(",").map((s) => s.trim());
+  if (!region && countryOf(locality)) return { country: countryOf(locality) };
+  // A state or province alone ("California", "Ontario"); "CA" alone could be California or Canada, so it stays as is.
+  if (!region && locality !== "CA" && isRegion(locality)) return { place: { locality: "", region: locality, country: country ?? (isCanadian(part, locality) ? "CA" : "US") } };
+  if (region && countryOf(region) && !isRegion(region)) [country, region] = [countryOf(region), ""];
+  if (!region) {
+    const known = CITIES[locality.toLowerCase()];
+    if (known) [locality, region] = known.split(",").map((s) => s.trim());
+  }
+  if (!locality) return country ? { country } : {};
+  return { place: { locality, region, country: country ?? (isCanadian(part, region) ? "CA" : "US") } };
 }
 
 export function parseJobLocation(location: string | undefined): ParsedJobLocation {
@@ -24,26 +69,24 @@ export function parseJobLocation(location: string | undefined): ParsedJobLocatio
   const notes = [...raw.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]).join(" ");
   const withoutNotes = raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
 
-  const places = withoutNotes
+  const found = withoutNotes
     .split(/\s+or\s+|;|\s·\s|\s\|\s/i)
     .map((part) => part.trim())
     .filter((part) => part && !/^remote$/i.test(part))
-    .map((part): JobPlace => {
-      const [locality = "", region = ""] = part.split(",").map((s) => s.trim());
-      return { locality, region, country: isCanadian(part, region) ? "CA" : "US" };
-    })
-    .filter((place) => place.locality);
+    .map(placeFrom);
+  const places = found.flatMap((f) => (f.place ? [f.place] : []));
+  const countries = [...new Set(found.flatMap((f) => (f.country && !f.place ? [f.country] : [])))];
 
   const remoteCountries: ("US" | "CA")[] = [];
   if (remote) {
     const scope = `${notes} ${withoutNotes}`;
     if (US_MENTION.test(scope)) remoteCountries.push("US");
     if (/canada/i.test(scope) || CA_PROVINCE_NAMES.test(scope)) remoteCountries.push("CA");
-    if (remoteCountries.length === 0) remoteCountries.push(...new Set(places.map((p) => p.country)));
+    if (remoteCountries.length === 0) remoteCountries.push(...new Set([...places.map((p) => p.country), ...countries]));
     if (remoteCountries.length === 0) remoteCountries.push("US");
   }
 
-  return { places, remote, remoteCountries };
+  return { places, remote, remoteCountries, countries };
 }
 
 // Currency for structured data: explicit in the salary text, otherwise inferred from where the job is.
@@ -58,6 +101,7 @@ const US_STATE_CODES =
   "AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC";
 const US_STATE_NAMES =
   "alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming";
+const US_STATE_SET = new Set(US_STATE_CODES.split("|"));
 // Names match in any case; state codes and "US" only in capitals, so words like "or" and "us" don't count.
 const US_NAMES = new RegExp(`\\b(united states|usa|u\\.s\\.|d\\.c\\.|${US_STATE_NAMES})\\b`, "i");
 const US_CODES = new RegExp(`(^|[\\s,(])(US|${US_STATE_CODES})\\b`);
