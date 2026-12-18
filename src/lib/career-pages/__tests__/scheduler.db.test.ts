@@ -55,7 +55,8 @@ describe.skipIf(!enabled)("scheduled checks in the demo database", () => {
     expect((await ScrapeLog.find({ company: { $in: ids } }).lean()).map((l) => String(l.company)).sort()).toEqual([ids[0], ids[1]].sort());
     const after = (await MonitoredCompany.find({ _id: { $in: ids } }).sort({ name: 1 }).lean()) as unknown as { leaseUntil?: Date; nextCheckAt: Date; lastJobCount: number }[];
     expect(after.every((c) => !c.leaseUntil)).toBe(true);
-    expect(after[0].nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 23 * 3_600_000);
+    expect(after[0].nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 5.9 * 3_600_000);
+    expect(after[0].nextCheckAt.getTime()).toBeLessThan(Date.now() + 6.1 * 3_600_000);
     expect(after[0].lastJobCount).toBe(1);
 
     const { engineStats } = await import("../stats");

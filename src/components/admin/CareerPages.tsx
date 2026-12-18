@@ -101,7 +101,7 @@ const TYPE_LABEL: Record<string, string> = {
   unsupported: "Unsupported",
 };
 
-const PRIORITY_LABEL: Record<Company["priority"], string> = { high: "Every 6 hours", medium: "Every 12 hours", standard: "Daily" };
+const PRIORITY_LABEL: Record<Company["priority"], string> = { high: "Every 2 hours", medium: "Every 4 hours", standard: "Every 6 hours" };
 
 const OUTCOME_LABEL: Record<string, string> = {
   ok: "Fetched",
@@ -182,9 +182,9 @@ function CompanyFields({ draft, onChange }: { draft: Draft; onChange: (d: Draft)
       <input className={input} placeholder="Career page, e.g. https://stripe.com/jobs" value={draft.careerPageUrl} onChange={(e) => onChange({ ...draft, careerPageUrl: e.target.value })} aria-label="Career page address" />
       <input className={input} placeholder="Website (optional)" value={draft.website} onChange={(e) => onChange({ ...draft, website: e.target.value })} aria-label="Company website" />
       <select className={input} value={draft.priority} onChange={(e) => onChange({ ...draft, priority: e.target.value as Draft["priority"] })} aria-label="How often to check">
-        <option value="standard">Check daily</option>
-        <option value="medium">Check every 12 hours</option>
-        <option value="high">Check every 6 hours</option>
+        <option value="standard">Check every 6 hours</option>
+        <option value="medium">Check every 4 hours</option>
+        <option value="high">Check every 2 hours</option>
       </select>
     </div>
   );

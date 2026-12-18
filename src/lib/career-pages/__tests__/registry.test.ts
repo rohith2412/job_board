@@ -28,7 +28,7 @@ describe("validateCompany", () => {
         careerPageType: "workable",
         atsToken: "huggingface",
         priority: "medium",
-        frequencyHours: 12,
+        frequencyHours: 4,
         notes: "",
       },
     });

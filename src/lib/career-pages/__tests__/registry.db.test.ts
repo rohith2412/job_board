@@ -54,7 +54,7 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
     const list = await reg.listCompanies({ q: RUN });
     expect(list.matching).toBe(3);
     const beta = list.companies.find((c) => c.name === `Beta ${RUN}`)!;
-    expect(beta.frequencyHours).toBe(6);
+    expect(beta.frequencyHours).toBe(2);
 
     const paused = await reg.updateCompany(beta.id, { status: "paused" });
     expect("company" in paused && paused.company.status).toBe("paused");
@@ -66,7 +66,7 @@ describe.skipIf(!enabled)("registry in the demo database", () => {
     expect("error" in clash && clash.status).toBe(409);
     const moved = await reg.updateCompany(beta.id, { careerPageUrl: page(4), priority: "standard" });
     expect("company" in moved && moved.company.careerPageUrl).toBe(page(4));
-    expect("company" in moved && moved.company.frequencyHours).toBe(24);
+    expect("company" in moved && moved.company.frequencyHours).toBe(6);
 
     expect(await reg.updateCompany(beta.id, { status: "failed" })).toEqual({ error: "Status can be set to active or paused.", status: 400 });
     expect(await reg.removeCompany(beta.id)).toBe(true);

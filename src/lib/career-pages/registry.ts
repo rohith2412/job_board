@@ -8,7 +8,9 @@ import { csvToCompanies } from "./csv";
 import { detectFromUrl } from "./detect";
 import { domainOf, normalizeUrl } from "./urls";
 
-export const FREQUENCY_HOURS: Record<Priority, number> = { high: 6, medium: 12, standard: 24 };
+// How often each company's career page is read. Every company at least every 6 hours, so a new job reaches Reblet
+// about 3 hours after it goes up; a page that hasn't changed costs one small request.
+export const FREQUENCY_HOURS: Record<Priority, number> = { high: 2, medium: 4, standard: 6 };
 // One import at a time stays well inside a request's time and memory.
 export const MAX_IMPORT_ROWS = 5000;
 

@@ -7,7 +7,7 @@ import { inRegion, locationLabel } from "./extract/normalize";
 import { defaultDeps, type Deps } from "./http";
 import { PUBLISH_PER_CHECK, publishQueued, refreshJobPages, syncTrackedJobs } from "./jobs";
 import { afterCheck } from "./policy";
-import { toPublicCompany, type PublicCompany } from "./registry";
+import { FREQUENCY_HOURS, toPublicCompany, type PublicCompany } from "./registry";
 
 export type CheckSummary = {
   outcome: string;
@@ -100,7 +100,9 @@ export async function checkCompany(
     refreshJobPages([...pub.slugs, ...sync.closedSlugs]);
     Object.assign(summary, { newJobs: sync.new, changedJobs: sync.changed, closedJobs: sync.closed, published: pub.published, duplicates: pub.duplicates, suspicious: sync.suspicious });
   }
-  const patch = { ...afterCheck(company, x), ...learned(company, x) };
+  // The current schedule for the company's priority, also for companies saved under an older one.
+  const frequencyHours = FREQUENCY_HOURS[company.priority as keyof typeof FREQUENCY_HOURS] ?? company.frequencyHours;
+  const patch = { ...afterCheck({ ...company, frequencyHours }, x), ...learned(company, x), frequencyHours };
   const [updated] = await Promise.all([
     MonitoredCompany.findByIdAndUpdate(id, { $set: patch }, { returnDocument: "after" }).lean(),
     ScrapeLog.create({

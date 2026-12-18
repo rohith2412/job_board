@@ -23,6 +23,12 @@ export const PUBLISH_PER_DAY = Number.POSITIVE_INFINITY;
 // Per company per check; the run's deadline is the real bound. Leftovers are published by the next run.
 export const PUBLISH_PER_CHECK = 500;
 
+// When a job went up: the board's posting date, unless it is missing or in the future (then the moment Reblet read it).
+export function listedAt(postedAt: Date | null | undefined, now: Date): Date {
+  const t = postedAt ? new Date(postedAt).getTime() : NaN;
+  return Number.isFinite(t) && t <= now.getTime() ? new Date(t) : now;
+}
+
 // ---- Settings ----
 
 const PUBLISH_ID = "career-pages-publish";
@@ -326,6 +332,9 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
         source: SOURCE_LABEL[company.careerPageType] ?? "Company career page",
         featured: true,
         experienceType: experienceType(job.employmentType, job.title),
+        // Dated by the company's own posting, so "Posted", sorting and Google's job listings show when the job
+        // really went up, not when Reblet first read it.
+        createdAt: listedAt(job.postedAt, now),
       });
     } catch (err) {
       // Another run (or a feed) added the same link a moment ago.

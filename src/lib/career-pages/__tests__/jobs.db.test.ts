@@ -74,6 +74,9 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
     const r = await check();
     expect(r).toMatchObject({ jobsFound: 4, jobsInRegion: 3, newJobs: 3, published: 1 });
     expect(await saved(1)).toMatchObject({ title: "Backend Engineer", company: NAME, location: "New York, NY", featured: true, source: "Greenhouse", snippet: "About job 1" });
+    // Dated by the company's own posting (2 days ago), not by when Reblet read it.
+    const postedAgo = Date.now() - new Date((await saved(1))!.createdAt as Date).getTime();
+    expect(Math.abs(postedAgo - 2 * DAY)).toBeLessThan(60_000);
     expect(await tracked(2)).toMatchObject({ publication: "none", note: "posted long ago" });
     expect(await tracked(3)).toMatchObject({ publication: "none", note: "listed before monitoring started" });
     expect(await tracked(4)).toBeNull();
@@ -84,6 +87,8 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
     const r = await check();
     expect(r).toMatchObject({ newJobs: 2, changedJobs: 1, published: 1, duplicates: 1 });
     expect(await saved(5)).toMatchObject({ featured: true });
+    // No posting date on the board: dated when Reblet read it.
+    expect(Date.now() - new Date((await saved(5))!.createdAt as Date).getTime()).toBeLessThan(5 * 60_000);
     expect(await tracked(6)).toMatchObject({ publication: "duplicate", note: "same role", jobSlug: (await saved(1))!.slug });
   });
 

@@ -106,7 +106,7 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     atsToken: { type: String, default: "" },
     scrapingMethod: { type: String, enum: SCRAPING_METHODS, default: "auto" },
     priority: { type: String, enum: PRIORITIES, default: "standard" },
-    frequencyHours: { type: Number, default: 24 },
+    frequencyHours: { type: Number, default: 6 },
     lastCheckedAt: { type: Date },
     nextCheckAt: { type: Date, default: Date.now },
     lastSuccessfulCheckAt: { type: Date },
