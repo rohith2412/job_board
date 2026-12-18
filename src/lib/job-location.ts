@@ -161,3 +161,14 @@ export function locationSearchTerms(query: string): { patterns: string[]; countr
   if (CITY_SHORTHANDS[q]) patterns.push(CITY_SHORTHANDS[q]);
   return { patterns, country: COUNTRY_NAMES[q] };
 }
+
+// A state or province as its two-letter code: "California" → "CA", "Québec" → "QC", "TX" → "TX". Unknown → "".
+export function regionCode(region: string): string {
+  const r = region.trim();
+  if (US_STATE_SET.has(r.toUpperCase()) || CA_PROVINCE_CODES.has(r.toUpperCase())) return r.toUpperCase();
+  const name = r.toLowerCase();
+  const us = Object.entries(STATES).find(([, n]) => n === name);
+  if (us) return us[0];
+  const ca = Object.entries(PROVINCES).find(([, n]) => new RegExp(`^${n}$`, "i").test(name));
+  return ca ? ca[0] : "";
+}

@@ -24,6 +24,7 @@ export default function Footer() {
             <Link href="/jobs" className={LINK}>Jobs</Link>
             {FEED_ENABLED && <Link href="/feed" className={LINK}>Feed</Link>}
             <Link href="/companies" className={LINK}>Companies</Link>
+            <Link href="/hiring-report" className={LINK}>Hiring report</Link>
             <Link href="/about" className={LINK}>About</Link>
             <Link href="/contact" className={LINK}>Contact</Link>
           </nav>
