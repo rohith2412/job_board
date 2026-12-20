@@ -95,8 +95,9 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
   }
   // Links Reblet already has: roles from Fantastic.jobs and the company feeds, and jobs on the board.
   const [candidates, saved] = await Promise.all([
-    JobCandidate.find({}).sort({ firstSeenAt: -1 }).limit(20_000).select("applyUrl company location").lean() as unknown as Promise<{ applyUrl: string; company: string; location: string }[]>,
-    SavedJob.find({}).sort({ createdAt: -1 }).limit(20_000).select("applyUrl link company location").lean() as unknown as Promise<{ applyUrl?: string; link: string; company: string; location: string }[]>,
+    JobCandidate.find({}).sort({ _id: -1 }).limit(20_000).select("applyUrl company location").lean() as unknown as Promise<{ applyUrl: string; company: string; location: string }[]>,
+    // Newest by _id (always indexed): sorting all jobs by createdAt ran out of database memory once there were 16K+.
+    SavedJob.find({}).sort({ _id: -1 }).limit(20_000).select("applyUrl link company location").lean() as unknown as Promise<{ applyUrl?: string; link: string; company: string; location: string }[]>,
   ]);
   boards.push(
     ...boardsFromLinks(
