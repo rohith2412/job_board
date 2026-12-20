@@ -111,6 +111,14 @@ const CANADA_PATTERN = new RegExp(
   "i"
 );
 
+// Cities companies write with no state or country ("San Francisco", "NYC (Remote)"). Only looked at when the label names no
+// country of its own, and never when it names somewhere else ("San Jose, Costa Rica", "London or Boston").
+const US_CITIES =
+  /\b(san francisco|los angeles|palo alto|san jose|sunnyvale|chicago|boston|santa clara|atlanta|austin|nyc|bellevue|seattle|denver|philadelphia|mountain view|miami|san diego|berkeley|dallas|houston|menlo park|jersey city|phoenix|san mateo|redwood city|cupertino|santa monica|brooklyn|manhattan|pittsburgh|minneapolis|detroit|salt lake city|las vegas|nashville|charlotte|raleigh|boulder|bay area)\b|\bSF\b|\bU\.S\.(?!\w)/i;
+const CA_CITIES = /\bvancouver\b/i;
+const ELSEWHERE =
+  /\b(uk|united kingdom|england|scotland|ireland|london|germany|france|paris|spain|portugal|netherlands|poland|switzerland|israel|india|china|japan|singapore|philippines|australia|new zealand|brazil|brasil|mexico|m[eé]xico|costa rica|chile|argentina|colombia|peru|cuba|uruguay|panama|south africa|emea|apac|latam)\b/i;
+
 // Country names a job location mentions ("Toronto, ON or Palo Alto, CA" → Canada and United States).
 // Locations that name no country, like "Remote" or "Multiple Locations", get none.
 export function jobCountries(location: string | undefined): string[] {
@@ -121,6 +129,10 @@ export function jobCountries(location: string | undefined): string[] {
   if (us) countries.push("United States");
   if (canada) countries.push("Canada");
   if (/\bindia\b/i.test(text)) countries.push("India");
+  if (countries.length === 0 && !ELSEWHERE.test(text)) {
+    if (US_CITIES.test(text)) countries.push("United States");
+    if (CA_CITIES.test(text)) countries.push("Canada");
+  }
   return countries;
 }
 

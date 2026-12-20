@@ -9,6 +9,7 @@ import JobsSidebar, { FilterOptions } from "./JobsSidebar";
 import JobsSignInWall from "./JobsSignInWall";
 import { formatSalary } from "@/lib/utils";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
+import { clearedBetween, rememberCleared } from "@/lib/jobs-start";
 
 interface Job {
   slug: string;
@@ -123,6 +124,7 @@ export default function JobsFilter({
   totalJobs,
   hasFilters,
   heading,
+  startQs,
   signedIn = true,
 }: {
   jobs: Job[];
@@ -134,6 +136,8 @@ export default function JobsFilter({
   hasFilters: boolean;
   // The page's title, above the search bar. Pages with their own title leave it out.
   heading?: React.ReactNode;
+  // The filters the page opened with on its own, when the address names none.
+  startQs?: string;
   // Signed out on /jobs, Apply asks you to sign in. Pages that don't pass it (the landing pages) let anyone apply.
   signedIn?: boolean;
 }) {
@@ -150,7 +154,7 @@ export default function JobsFilter({
   // along the top, instead of nothing happening until the new jobs arrive.
   const realParams = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const [shownQs, setShownQs] = useOptimistic(realParams.toString());
+  const [shownQs, setShownQs] = useOptimistic(startQs ?? realParams.toString());
   const searchParams = useMemo(() => new URLSearchParams(shownQs), [shownQs]);
 
   const selectedLocation = searchParams.get("location");
@@ -177,6 +181,7 @@ export default function JobsFilter({
         params.set(key, value);
       }
     }
+    rememberCleared(clearedBetween(searchParams, params));
     const qs = params.toString();
     // Nothing chosen any more: ?all=1 keeps the page from starting over on its default filters.
     const url = qs ? `/jobs?${qs}` : "/jobs?all=1";
@@ -213,6 +218,7 @@ export default function JobsFilter({
   const activeCount = splitMulti(selectedLocation).length + splitMulti(selectedType).length + splitMulti(selectedLevel).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
 
   const clearAll = () => {
+    rememberCleared(["date", "location"]);
     setSearchInput("");
     sentSearch.current = "";
     startTransition(() => {
@@ -228,6 +234,15 @@ export default function JobsFilter({
     // The landing pages (remote, internships, a place) page through their own jobs.
     return qs ? `${pathname}?${qs}` : pathname === "/jobs" ? "/jobs?all=1" : pathname;
   };
+
+  // Beside the count, so a filter the page opened with is plain to see on phones too, where the filters are folded away.
+  const places = splitMulti(selectedLocation);
+  const scope = [places.length === 1 && `in ${places[0] === "United States" ? "the United States" : places[0]}`, dateFilter && `in the last ${dateFilter === 1 ? "24 hours" : `${dateFilter} days`}`].filter(Boolean).join(" ");
+
+  const anyTime = new URLSearchParams(searchParams.toString());
+  anyTime.delete("date");
+  anyTime.delete("page");
+  const anyTimeHref = anyTime.size ? `/jobs?${anyTime}` : "/jobs?all=1";
 
   const filters = {
     date: dateFilter,
@@ -331,11 +346,17 @@ export default function JobsFilter({
         <JobsSidebar {...filters} activeCount={activeCount} onReset={clearAll} />
 
         <div className={`min-w-0 flex-1 transition-opacity duration-150 ${pending ? "opacity-50" : ""}`} aria-busy={pending || undefined}>
-          <div className="flex h-9 items-center justify-between gap-4 border-b-2 border-gray-900 pb-3 dark:border-white">
+          <div className="flex min-h-9 items-baseline justify-between gap-4 border-b-2 border-gray-900 pb-3 dark:border-white">
             <h2 className="text-base font-bold text-gray-900 dark:text-zinc-100">
               {totalJobs.toLocaleString("en-US")} {totalJobs === 1 ? "job" : "jobs"}
+              {scope && <span className="font-medium text-gray-500 dark:text-zinc-400"> {scope}</span>}
             </h2>
-            {totalPages > 1 && (
+            {dateFilter ? (
+              // A real link, so every older job can be reached from here by people and search engines alike.
+              <Link href={anyTimeHref} prefetch={false} onClick={() => rememberCleared(["date"])} className="shrink-0 text-sm font-semibold text-gray-900 underline underline-offset-4 hover:text-gray-600 dark:text-zinc-100 dark:hover:text-zinc-300">
+                Any time
+              </Link>
+            ) : totalPages > 1 && (
               <p className="text-sm text-gray-500 dark:text-zinc-500">
                 Page {currentPage.toLocaleString("en-US")} of {totalPages.toLocaleString("en-US")}
               </p>
@@ -363,6 +384,9 @@ export default function JobsFilter({
           {totalPages > 1 && (
             <nav aria-label="Pages" className="flex items-center justify-between pt-6">
               <PageLink href={currentPage > 1 ? pageHref(currentPage - 1) : null}>← Previous</PageLink>
+              <span className="text-sm text-gray-500 dark:text-zinc-500">
+                {currentPage.toLocaleString("en-US")} of {totalPages.toLocaleString("en-US")}
+              </span>
               <PageLink href={currentPage < totalPages ? pageHref(currentPage + 1) : null}>Next →</PageLink>
             </nav>
           )}

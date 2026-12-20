@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
+import { cookies, headers } from "next/headers";
 import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
+import { CLEARED, jobsStarts, startQuery, type JobsStart } from "@/lib/jobs-start";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
 import NewRoleToast from "@/components/NewRoleToast";
@@ -26,8 +27,6 @@ export const metadata: Metadata = {
   },
 };
 
-const DEFAULT_JOBS_URL = "/jobs?roles=Software%20Engineer&type=Internship";
-
 export default async function JobsPage({
   searchParams,
 }: {
@@ -37,9 +36,6 @@ export default async function JobsPage({
   // Anyone can browse and filter the list; tapping Apply asks a signed-out visitor to sign in first.
   await connection();
   const signedIn = Boolean(await getViewer());
-  // Opening Jobs with nothing chosen starts on software engineering internships, the list most visitors want.
-  // "Clear all" (and removing the last filter) goes to /jobs?all=1, so the defaults don't come back.
-  if (signedIn && Object.keys(params).length === 0) redirect(DEFAULT_JOBS_URL);
   const pageSize = 20;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
@@ -57,6 +53,18 @@ export default async function JobsPage({
     if (d > 0) filters.dateDays = d;
   }
 
+  // Nothing chosen: start on the last 24 hours in the visitor's country, less whatever they've cleared before. Shown in
+  // place rather than by a redirect, so /jobs stays the address search engines know.
+  const jar = await cookies();
+  const country = (await headers()).get("x-vercel-ip-country");
+  let start: JobsStart = {};
+  for (const s of jobsStarts(params, country, { date: jar.has(CLEARED.date), location: jar.has(CLEARED.location) })) {
+    start = s;
+    if ((await getFeaturedJobsCount(s)) >= pageSize) break;
+  }
+  Object.assign(filters, start);
+
+  const startQs = startQuery(start);
   const hasFilters = Object.keys(filters).length > 0;
 
   const [totalCount, logoMap, filterOptions] = await Promise.all([
@@ -102,7 +110,7 @@ export default async function JobsPage({
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
       <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
-        {currentPage === 1 && !hasFilters && <FeaturedStudentsStrip />}
+        {currentPage === 1 && (startQs || !hasFilters) && <FeaturedStudentsStrip />}
         <div className="relative flex flex-1 flex-col">
           <JobsFilter
               jobs={serialized}
@@ -113,6 +121,7 @@ export default async function JobsPage({
               totalJobs={totalCount}
               hasFilters={hasFilters}
               signedIn={signedIn}
+              startQs={startQs || undefined}
               heading={
                 <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
                   <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs in the USA &amp; Canada</h1>
