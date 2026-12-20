@@ -132,12 +132,27 @@ export async function getCompanyJobs(company: string) {
   return JSON.parse(JSON.stringify(jobs));
 }
 
-// Every published job's address and date, for the sitemap.
-export async function getSitemapJobs(): Promise<{ slug: string; createdAt?: string }[]> {
+// Jobs per sitemap file (lib/sitemap.ts).
+export const SITEMAP_CHUNK = 40_000;
+
+export async function getSitemapJobCount() {
   "use cache";
   cacheLife("hours");
   await connectDB();
-  const jobs = await SavedJob.find({ featured: true }).select("slug createdAt -_id").lean();
+  return SavedJob.countDocuments({ featured: true });
+}
+
+// One sitemap file's published jobs, oldest first, so each file's contents stay put as new jobs arrive. Sorted by
+// _id, which is always indexed: sorting by a field without an index makes MongoDB sort in memory, which fails past
+// 32 MB. Not cached here (40,000 jobs is too big an entry); the sitemap's response is cached for an hour instead.
+export async function getSitemapJobs(chunk: number): Promise<{ slug: string; createdAt?: string }[]> {
+  await connectDB();
+  const jobs = await SavedJob.find({ featured: true })
+    .sort({ _id: 1 })
+    .skip(chunk * SITEMAP_CHUNK)
+    .limit(SITEMAP_CHUNK)
+    .select("slug createdAt -_id")
+    .lean();
   return JSON.parse(JSON.stringify(jobs));
 }
 

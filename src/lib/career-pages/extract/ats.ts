@@ -6,7 +6,8 @@ import { ReadFailure, type Io } from "./io";
 // job; those that list without descriptions can fetch one job's description (done only for jobs we publish).
 export type ReadResult = { jobs: ExtractedJob[]; complete: boolean };
 export type Reader = {
-  list(token: string, io: Io): Promise<ReadResult>;
+  // sample: read only the first page, enough to tell whether a board has jobs here (finding new companies).
+  list(token: string, io: Io, opts?: { sample?: boolean }): Promise<ReadResult>;
   describe?(job: ExtractedJob, token: string, io: Io): Promise<Partial<ExtractedJob>>;
 };
 
@@ -186,12 +187,12 @@ export function workdayPostedOn(text: string | undefined, now = Date.now()): Dat
 }
 
 const workdayReader: Reader = {
-  async list(token, io) {
+  async list(token, io, opts) {
     const { origin, site, api } = workday(token);
     const all: WdJob[] = [];
     let total = Infinity;
     let complete = false;
-    for (let page = 0; page < WORKDAY_MAX_PAGES; page++) {
+    for (let page = 0; page < (opts?.sample ? 1 : WORKDAY_MAX_PAGES); page++) {
       const data = await io.json<{ total?: number; jobPostings?: WdJob[] }>(`${api}/jobs`, {
         method: "POST",
         body: JSON.stringify({ appliedFacets: {}, limit: WORKDAY_PAGE, offset: page * WORKDAY_PAGE, searchText: "" }),

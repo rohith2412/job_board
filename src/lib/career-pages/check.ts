@@ -9,6 +9,8 @@ import { PUBLISH_PER_CHECK, publishQueued, refreshJobPages, syncTrackedJobs } fr
 import { afterCheck } from "./policy";
 import { FREQUENCY_HOURS, toPublicCompany, type PublicCompany } from "./registry";
 
+export const WORKDAY_HOURS = 12;
+
 export type CheckSummary = {
   outcome: string;
   statusCode?: number;
@@ -101,8 +103,12 @@ export async function checkCompany(
     refreshJobPages([...sync.closedSlugs, ...pub.slugs]);
     Object.assign(summary, { newJobs: sync.new, changedJobs: sync.changed, closedJobs: sync.closed, published: pub.published, duplicates: pub.duplicates, suspicious: sync.suspicious });
   }
-  // The current schedule for the company's priority, also for companies saved under an older one.
-  const frequencyHours = FREQUENCY_HOURS[company.priority as keyof typeof FREQUENCY_HOURS] ?? company.frequencyHours;
+  // The current schedule for the company's priority, also for companies saved under an older one. Workday boards
+  // are read 20 jobs a request at a request every 2 seconds, through one lane for all of them: twice a day each.
+  const frequencyHours = Math.max(
+    FREQUENCY_HOURS[company.priority as keyof typeof FREQUENCY_HOURS] ?? company.frequencyHours,
+    company.careerPageType === "workday" ? WORKDAY_HOURS : 0
+  );
   const patch = { ...afterCheck({ ...company, frequencyHours }, x), ...learned(company, x), frequencyHours };
   const [updated] = await Promise.all([
     MonitoredCompany.findByIdAndUpdate(id, { $set: patch }, { returnDocument: "after" }).lean(),

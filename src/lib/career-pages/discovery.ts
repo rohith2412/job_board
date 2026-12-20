@@ -131,9 +131,11 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
 
 export type VerifyReport = { checked: number; added: number; names: string[]; tooFew: number; unreadable: number; exists: number; deferred: number; activeCompanies: number };
 
-// Answers that mean "not now" rather than "no": the board goes back in line, and its system is left alone for the
-// rest of the run.
+// Answers that mean "not now" rather than "no": the board waits a day before it's tried again (so the few that always
+// say it can't hold up the rest), and after a few of them its system is left alone for the rest of the run.
 const NOT_NOW = new Set(["rate_limited", "blocked", "robots_unavailable", "timeout", "network_error", "server_error"]);
+const RETRY_AFTER_MS = DAY;
+const NOT_NOW_PER_TYPE = 3;
 
 async function claimNext(now: Date, skipTypes: Set<string>) {
   const recheckBefore = new Date(now.getTime() - RECHECK_DAYS * DAY);
@@ -141,7 +143,7 @@ async function claimNext(now: Date, skipTypes: Set<string>) {
     {
       ...(skipTypes.size ? { type: { $nin: [...skipTypes] } } : {}),
       $or: [
-        { status: "candidate" },
+        { status: "candidate", $or: [{ retryAfter: { $exists: false } }, { retryAfter: null }, { retryAfter: { $lte: now } }] },
         { status: { $in: ["too_few", "unreadable"] }, checkedAt: { $lt: recheckBefore } },
         // A check that crashed an hour ago.
         { status: "checking", checkedAt: { $lt: new Date(now.getTime() - 3_600_000) } },
@@ -162,6 +164,7 @@ export async function verifyCandidates(opts: { budgetMs: number; concurrency?: n
   report.activeCompanies = await MonitoredCompany.countDocuments({ status: "active" });
 
   const skipTypes = new Set<string>();
+  const notNow = new Map<string, number>();
   async function worker() {
     while (Date.now() - started < opts.budgetMs && report.activeCompanies < DISCOVERY_TARGET) {
       const board = await claimNext(opts.now ?? new Date(), skipTypes);
@@ -187,10 +190,13 @@ export async function verifyCandidates(opts: { budgetMs: number; concurrency?: n
         report.exists++;
         continue;
       }
-      const x = await extractJobs({ ...v, scrapingMethod: "auto", etag: "", lastModified: "", contentHash: "" }, deps);
+      // A first page is enough to see jobs here: Workday boards are read 20 jobs a request, a request every 2 seconds.
+      const x = await extractJobs({ ...v, scrapingMethod: "auto", etag: "", lastModified: "", contentHash: "" }, deps, { sample: true });
       if (NOT_NOW.has(x.outcome)) {
-        skipTypes.add(board.type);
-        await settle({ status: "candidate", note: `Not now: ${x.outcome}` });
+        const times = (notNow.get(board.type) ?? 0) + 1;
+        notNow.set(board.type, times);
+        if (times >= NOT_NOW_PER_TYPE) skipTypes.add(board.type);
+        await settle({ status: "candidate", note: `Not now: ${x.outcome}`, retryAfter: new Date((opts.now ?? new Date()).getTime() + RETRY_AFTER_MS) });
         report.deferred++;
         continue;
       }

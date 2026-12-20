@@ -186,3 +186,22 @@ describe("extractJobs", () => {
     expect((await extractJobs(company({ careerPageType: "smartrecruiters", atsToken: "acme" }), deps)).outcome).toBe("robots_disallowed");
   });
 });
+
+describe("sampling a Workday board", () => {
+  const api = "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Careers/jobs";
+  const page = (offset: number) => ({
+    total: 60,
+    jobPostings: Array.from({ length: 20 }, (_, i) => ({ title: `Role ${offset + i}`, externalPath: `/job/Austin-TX/Role_${offset + i}`, locationsText: "Austin, TX" })),
+  });
+  const board = company({ careerPageUrl: "https://acme.wd5.myworkdayjobs.com/Careers", careerPageType: "workday", atsToken: "acme.wd5/Careers" });
+
+  it("reads only the first page when finding companies, and every page when checking one", async () => {
+    const { deps, calls } = fakeDeps({ [api]: (req) => json(page(JSON.parse(req.body ?? "{}").offset ?? 0)) });
+    const sample = await extractJobs(board, deps, { sample: true });
+    expect(sample.jobs).toHaveLength(20);
+    expect(calls.filter((c) => c.url === api)).toHaveLength(1);
+    const full = await extractJobs(board, deps);
+    expect(full.jobs).toHaveLength(60);
+    expect(calls.filter((c) => c.url === api)).toHaveLength(4);
+  });
+});

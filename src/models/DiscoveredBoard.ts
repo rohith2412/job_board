@@ -20,6 +20,8 @@ export interface IDiscoveredBoard {
   note: string;
   foundAt: Date;
   checkedAt?: Date;
+  // A board that answered "not now" (rate limited, a bot check, down) isn't tried again before this.
+  retryAfter?: Date;
   addedAt?: Date;
   company?: Types.ObjectId;
 }
@@ -37,6 +39,7 @@ const DiscoveredBoardSchema = new Schema<IDiscoveredBoard>(
     note: { type: String, default: "" },
     foundAt: { type: Date, default: Date.now },
     checkedAt: { type: Date },
+    retryAfter: { type: Date },
     addedAt: { type: Date },
     company: { type: Schema.Types.ObjectId, ref: "MonitoredCompany" },
   },

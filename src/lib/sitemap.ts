@@ -1,5 +1,9 @@
+// The sitemap. While it fits in one file (Google reads at most 50,000 links from one, and job files hold 40,000),
+// /sitemap.xml itself lists every page and job: the file submitted to Search Console. Past that it becomes an index
+// naming the files: /sitemaps/pages.xml for everything but jobs, and /sitemaps/jobs-<n>.xml for each 40,000 jobs,
+// oldest first so a file's contents stay put as new jobs arrive. Those files are always served.
 import type { MetadataRoute } from "next";
-import { getCompanySummaries, getJobFilterOptions, getSitemapJobs } from "@/lib/data";
+import { getCompanySummaries, getJobFilterOptions, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
 import { slugifyCompany } from "@/lib/utils";
 import { getAllPosts } from "@/lib/blog";
 import { getIndexablePosts, getIndexableTopics, postUrl, profileUrl, topicUrl, SITE_URL } from "@/lib/post-seo";
@@ -11,9 +15,62 @@ function slugify(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [jobs, companySummaries, filterOptions, posts, topics] = await Promise.all([
-    getSitemapJobs(),
+type Entry = MetadataRoute.Sitemap[number];
+
+const MAX_LINKS = 50_000;
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function urlset(entries: Entry[]) {
+  const body = entries
+    .map((e) => {
+      const lastmod = e.lastModified ? `<lastmod>${new Date(e.lastModified).toISOString()}</lastmod>` : "";
+      const freq = e.changeFrequency ? `<changefreq>${e.changeFrequency}</changefreq>` : "";
+      const priority = e.priority !== undefined ? `<priority>${e.priority}</priority>` : "";
+      return `<url><loc>${esc(e.url)}</loc>${lastmod}${freq}${priority}</url>`;
+    })
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
+}
+
+export function sitemapIndex(files: string[], now = new Date()) {
+  const body = files.map((f) => `<sitemap><loc>${SITE_URL}/sitemaps/${f}</loc><lastmod>${now.toISOString()}</lastmod></sitemap>`).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
+}
+
+// The files /sitemap.xml names once everything no longer fits in it; null while it does.
+export function sitemapFiles(pageLinks: number, jobs: number): string[] | null {
+  if (jobs <= SITEMAP_CHUNK && pageLinks + jobs <= MAX_LINKS) return null;
+  return ["pages.xml", ...Array.from({ length: Math.ceil(jobs / SITEMAP_CHUNK) }, (_, i) => `jobs-${i}.xml`)];
+}
+
+export async function sitemapXml() {
+  const [pages, jobs] = await Promise.all([pageEntries(), getSitemapJobCount()]);
+  const files = sitemapFiles(pages.length, jobs);
+  return files ? sitemapIndex(files) : urlset([...pages, ...(await jobEntries(0))]);
+}
+
+// One file the index names, or null for one that doesn't exist.
+export async function sitemapFileXml(file: string) {
+  if (file === "pages.xml") return urlset(await pageEntries());
+  const m = file.match(/^jobs-(\d{1,4})\.xml$/);
+  if (!m) return null;
+  const entries = await jobEntries(Number(m[1]));
+  return entries.length || m[1] === "0" ? urlset(entries) : null;
+}
+
+export async function jobEntries(chunk: number): Promise<Entry[]> {
+  return (await getSitemapJobs(chunk)).map((job) => ({
+    url: `https://www.reblet.com/jobs/${job.slug}`,
+    lastModified: job.createdAt ? new Date(job.createdAt) : new Date(),
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
+  }));
+}
+
+// Everything but the jobs.
+export async function pageEntries(): Promise<Entry[]> {
+  const [companySummaries, filterOptions, posts, topics] = await Promise.all([
     getCompanySummaries(),
     getJobFilterOptions(),
     getIndexablePosts(),
@@ -87,15 +144,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const jobPages: MetadataRoute.Sitemap = jobs.map(
-    (job: { slug: string; createdAt?: string }) => ({
-      url: `https://www.reblet.com/jobs/${job.slug}`,
-      lastModified: job.createdAt ? new Date(job.createdAt) : new Date(),
-      changeFrequency: "weekly" as const,
-      priority: 0.7,
-    })
-  );
-
   const companyPages: MetadataRoute.Sitemap = companies.map(
     (company: string) => ({
       url: `https://www.reblet.com/companies/${slugifyCompany(company)}`,
@@ -154,5 +202,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.4,
   }));
 
-  return [...staticPages, ...topicPages, ...postPages, ...profilePages, ...jobPages, ...companyPages, ...locationPages, ...blogPages];
+  return [...staticPages, ...topicPages, ...postPages, ...profilePages, ...companyPages, ...locationPages, ...blogPages];
 }

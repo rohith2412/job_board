@@ -46,7 +46,8 @@ function listHash(jobs: ExtractedJob[]) {
 
 // Reads every open job a company lists. Job-board feeds come first (the most reliable source); a company's own page
 // is read for schema.org job data, or for the job board it embeds. Pages that offer neither are "unsupported".
-export async function extractJobs(company: CompanyInput, deps: Deps = defaultDeps): Promise<Extraction> {
+// sample: only the first page of a big board, to decide whether to add a company; not for checking one.
+export async function extractJobs(company: CompanyInput, deps: Deps = defaultDeps, opts: { sample?: boolean } = {}): Promise<Extraction> {
   const started = Date.now();
   const io = makeIo(deps);
   const base = {
@@ -74,7 +75,7 @@ export async function extractJobs(company: CompanyInput, deps: Deps = defaultDep
 
   async function viaFeed(type: CareerPageType, token: string, reader: Reader, extra: Partial<Extraction> = {}) {
     try {
-      const { jobs, complete } = await reader.list(token, io);
+      const { jobs, complete } = await reader.list(token, io, opts);
       const contentHash = listHash(jobs);
       return done({
         ...extra,

@@ -66,13 +66,13 @@ const errors = [];
 const totals = { checked: 0, newJobs: 0, closedJobs: 0, published: 0, companiesAdded: 0, logosAdded: 0, feedJobsAdded: 0 };
 
 // 1. Career pages, in rounds until nothing is due or the run's time is up. Finding new companies takes the first
-// round's extra time, every 6 hours.
+// round's extra time, every hour while companies are waiting to be checked (the lists themselves are read once a day).
 try {
-  const discover = dueAfter("discover", 6);
+  const discover = dueAfter("discover", 1);
   for (let round = 1; timeLeft() > 5 * 60_000; round++) {
     const r = await runDueChecks({
       budgetMs: Math.min(15 * 60_000, timeLeft() - 4 * 60_000),
-      discoverMs: discover && round === 1 ? 3 * 60_000 : 0,
+      discoverMs: discover && round === 1 ? 10 * 60_000 : 0,
       publishGraceMs: 3 * 60_000,
     });
     log(`career pages round ${round}: checked ${r.checked}, new ${r.newJobs}, closed ${r.closedJobs}, published ${r.published}, still due ${r.stillDue}` + (r.discovered ? `, new companies ${r.discovered.added}` : ""));

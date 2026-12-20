@@ -23,15 +23,25 @@ export type RunReport = {
   durationMs: number;
 };
 
+// Every company's Workday board is read through one shared, slow lane (a request every 2 seconds), so a second
+// worker on Workday would only wait in it while other companies wait for a worker.
+const ONE_AT_A_TIME = "workday";
+
 // Takes the most overdue active company no other run holds, and holds it for ten minutes.
-async function claim(now: Date, only?: string[]) {
+async function claim(now: Date, only?: string[], skipType?: string) {
   return (await MonitoredCompany.findOneAndUpdate(
-    { status: "active", nextCheckAt: { $lte: now }, $or: [{ leaseUntil: null }, { leaseUntil: { $lt: now } }], ...(only ? { _id: { $in: only } } : {}) },
+    {
+      status: "active",
+      nextCheckAt: { $lte: now },
+      $or: [{ leaseUntil: null }, { leaseUntil: { $lt: now } }],
+      ...(only ? { _id: { $in: only } } : {}),
+      ...(skipType ? { careerPageType: { $ne: skipType } } : {}),
+    },
     { $set: { leaseUntil: new Date(now.getTime() + LEASE_MS) } },
     { sort: { nextCheckAt: 1 }, returnDocument: "after" }
   )
-    .select("_id name")
-    .lean()) as { _id: unknown; name: string } | null;
+    .select("_id name careerPageType")
+    .lean()) as { _id: unknown; name: string; careerPageType: string } | null;
 }
 
 // Checks every company that's due, a few at a time, until the time budget is spent; then publishes queued jobs
@@ -50,10 +60,17 @@ export async function runDueChecks(
   const deadline = started + budgetMs + discoverMs + publishGraceMs;
   const report: RunReport = { checked: 0, outcomes: {}, jobsFound: 0, newJobs: 0, closedJobs: 0, published: 0, duplicates: 0, errors: [], stillDue: 0, discovered: null, durationMs: 0 };
 
+  let slowLaneBusy = false;
   async function worker() {
     while (Date.now() - started < budgetMs) {
-      const company = await claim(new Date(), opts.only);
-      if (!company) return;
+      const skipType = slowLaneBusy ? ONE_AT_A_TIME : undefined;
+      const company = await claim(new Date(), opts.only, skipType);
+      if (!company) {
+        // Only Workday companies are left and one is being read: this worker's done.
+        return;
+      }
+      const slow = company.careerPageType === ONE_AT_A_TIME;
+      if (slow) slowLaneBusy = true;
       try {
         const r = await checkCompany(String(company._id), { trigger: "scheduled", logos, deadline }, deps);
         if ("result" in r) {
@@ -70,6 +87,7 @@ export async function runDueChecks(
         report.errors.push({ company: company.name, error: String((err as Error)?.message ?? err).slice(0, 300) });
         await MonitoredCompany.updateOne({ _id: company._id }, { $set: { nextCheckAt: new Date(Date.now() + 3_600_000) } });
       } finally {
+        if (slow) slowLaneBusy = false;
         await MonitoredCompany.updateOne({ _id: company._id }, { $unset: { leaseUntil: "" } });
       }
     }
