@@ -57,10 +57,13 @@ const refreshes = collectRefreshes();
 const { runDueChecks } = await jiti.import(`${root}/src/lib/career-pages/scheduler.ts`);
 const { fillMissingLogos } = await jiti.import(`${root}/src/lib/career-pages/identity.ts`);
 const { syncFeeds } = await jiti.import(`${root}/src/lib/job-review.ts`);
+const { recordRun } = await jiti.import(`${root}/src/lib/career-pages/runs.ts`);
 const mongoose = (await import("mongoose")).default;
 
 log(`start${demo ? " (demo database)" : ""}${force ? " (forced)" : ""}`);
 const errors = [];
+// What this run did, saved for the admin panel's record of runs.
+const totals = { checked: 0, newJobs: 0, closedJobs: 0, published: 0, companiesAdded: 0, logosAdded: 0, feedJobsAdded: 0 };
 
 // 1. Career pages, in rounds until nothing is due or the run's time is up. Finding new companies takes the first
 // round's extra time, every 6 hours.
@@ -74,6 +77,8 @@ try {
     });
     log(`career pages round ${round}: checked ${r.checked}, new ${r.newJobs}, closed ${r.closedJobs}, published ${r.published}, still due ${r.stillDue}` + (r.discovered ? `, new companies ${r.discovered.added}` : ""));
     for (const e of r.errors) errors.push(`${e.company}: ${e.error}`);
+    for (const k of ["checked", "newJobs", "closedJobs", "published"]) totals[k] += r[k];
+    totals.companiesAdded += r.discovered?.added ?? 0;
     if (discover && round === 1) done("discover");
     // Stop when nothing is due, or when a round got nowhere (and didn't just add companies to check).
     if (!r.stillDue || (!r.checked && !r.discovered?.added)) break;
@@ -88,6 +93,7 @@ if (dueAfter("logos", 6) && timeLeft() > 3 * 60_000) {
   try {
     const r = await fillMissingLogos({ deadline: Date.now() + Math.min(5 * 60_000, timeLeft() - 2 * 60_000) });
     log(`logos: looked at ${r.looked}, added ${r.added}, waiting ${r.waiting}`);
+    totals.logosAdded += r.added;
     done("logos");
   } catch (e) {
     errors.push(`logos: ${e?.message ?? e}`);
@@ -99,6 +105,7 @@ if (feeds && dueAfter("feeds", 24) && timeLeft() > 3 * 60_000) {
   try {
     const r = await syncFeeds();
     log(`feeds: ${JSON.stringify(r).slice(0, 300)}`);
+    totals.feedJobsAdded += r.autoAdded ?? 0;
     done("feeds");
   } catch (e) {
     errors.push(`feeds: ${e?.message ?? e}`);
@@ -137,6 +144,11 @@ if (!demo) {
 }
 
 for (const e of errors.slice(0, 30)) log("error:", e);
+try {
+  await recordRun({ source: "mac", startedAt: new Date(started), ...totals, problems: errors });
+} catch (e) {
+  log("couldn't save the run's record:", e?.message ?? e);
+}
 log(`done in ${Math.round((Date.now() - started) / 1000)}s`);
 await mongoose.disconnect().catch(() => {});
 process.exit(0);
