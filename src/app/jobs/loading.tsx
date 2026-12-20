@@ -1,3 +1,6 @@
+"use client";
+
+// Drawn by the browser's code, so its markup isn't repeated in every stored job page.
 export default function JobsLoading() {
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">

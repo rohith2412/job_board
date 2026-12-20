@@ -1,3 +1,6 @@
+"use client";
+
+// A client component so its markup isn't repeated in every stored page; it's still in each page's HTML.
 import Link from "next/link";
 import { FEED_ENABLED } from "@/lib/features";
 
