@@ -144,7 +144,7 @@ export default function FirewallPanel() {
       } else {
         setData((d) => (d ? { ...d, rules: body.rules } : d));
         for (const [k, v] of cache) cache.set(k, { ...v, rules: body.rules });
-        setNotice(`${done} It reaches the whole site within a minute.`);
+        setNotice(`${done} It reaches the whole site within five minutes.`);
       }
     } catch {
       setNotice("That didn't work. Check your connection.");

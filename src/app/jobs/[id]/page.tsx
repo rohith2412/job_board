@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getJobBySlug, getNewestFeaturedSlugs, getAdjacentJobs, getCompanyLogos, getRelatedJobs } from "@/lib/data";
+import { getJobBySlug, getNewestFeaturedSlugs, getAdjacentJobs, getCompanyLogo, getRelatedJobs } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
 import { prettyLocation } from "@/lib/place-names";
@@ -67,13 +67,17 @@ export default async function JobDetailPage({
     notFound();
   }
 
-  const [snippet, adjacent, logos, related] = await Promise.all([
+  const [snippet, adjacent, companyLogo, related] = await Promise.all([
     Promise.resolve(cleanSnippet(job.snippet)),
     getAdjacentJobs(id),
-    getCompanyLogos(),
+    getCompanyLogo(job.company),
     getRelatedJobs(id, job.company, job.experienceType),
   ]);
-  const companyLogo = logos[job.company] || "";
+  // Logos for the related roles' companies, each cached on its own.
+  const logos: Record<string, string> = Object.fromEntries(
+    await Promise.all([...new Set(related.map((r) => r.company))].map(async (c) => [c, await getCompanyLogo(c)] as const)),
+  );
+  logos[job.company] = companyLogo;
   const jobUrl = `https://www.reblet.com/jobs/${job.slug}`;
   const jobType = job.experienceType || (/intern/i.test(job.title) ? "Internship" : "");
 

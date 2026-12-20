@@ -4,6 +4,8 @@ import { uploadToR2 } from "@/lib/r2";
 import { CompanyLogo } from "@/models/CompanyLogo";
 
 export const COMPANY_LOGOS_TAG = "company-logos";
+// One company's logo, read by its job pages.
+export const companyLogoTag = (company: string) => `company-logo:${company.toLowerCase()}`;
 
 const MIN_SIZE = 96;
 const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -147,6 +149,12 @@ export async function ensureCompanyLogo(name: string, domain: string, { revalida
   const key = domain.replace(/[^a-z0-9.-]/gi, "") || `name-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
   const url = await uploadToR2(`company-logos/${key}.${ext}`, image.buf, image.type);
   await CompanyLogo.updateOne({ name }, { $set: { name, domain, logo: url } }, { upsert: true });
-  if (revalidate) revalidateTag(COMPANY_LOGOS_TAG, "max");
+  // That company's job pages pick the logo up; the lists of all jobs only when asked (they refresh hourly anyway).
+  try {
+    revalidateTag(companyLogoTag(name), "max");
+    if (revalidate) revalidateTag(COMPANY_LOGOS_TAG, "max");
+  } catch {
+    // Outside a request (tests, scripts) there's no cache to refresh.
+  }
   return url;
 }

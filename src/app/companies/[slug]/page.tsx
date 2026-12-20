@@ -5,9 +5,14 @@ import { getCompanyJobs, getCompanySummaries } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { companySeo } from "@/lib/job-seo";
 
+// Only the 100 companies with the most jobs are built with each deploy; the rest on their first visit, then cached.
+// (Building all 1,400+ every deploy cost build time and a fresh save of every page.)
 export async function generateStaticParams() {
   const companies = await getCompanySummaries();
-  return companies.map((c) => ({ slug: slugifyCompany(c.company) }));
+  return [...companies]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 100)
+    .map((c) => ({ slug: slugifyCompany(c.company) }));
 }
 
 // The company whose page this is, from the address.

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { companyLogoTag } from "@/lib/company-logos";
 import { Company } from "@/models/Company";
 import { SavedJob } from "@/models/SavedJob";
 import { Application } from "@/models/Application";
@@ -42,6 +43,8 @@ export async function POST(req: NextRequest) {
     },
     { upsert: true, new: true }
   ).lean();
+  // The company's job pages show its new logo.
+  revalidateTag(companyLogoTag(name.trim()), "max");
 
   return NextResponse.json({ company: JSON.parse(JSON.stringify(company)) });
 }

@@ -44,17 +44,18 @@ export const currentRules = () => current;
 
 type Fetcher = (url: string, init: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
-// Starts a refresh when the copy is over a minute old (or never loaded); returns it so the caller can let it finish
+// Starts a refresh when the copy is over five minutes old (or never loaded); returns it so the caller can let it finish
 // after answering, or null when nothing needs doing. Requests never wait for it.
 export function refreshRules(url: string, headers: Record<string, string>, now: number, fetcher: Fetcher = fetch): Promise<void> | null {
   if (loading || now < freshUntil) return null;
-  freshUntil = now + 60_000;
+  // Every five minutes per server: each refresh is a request to the site itself and a database read.
+  freshUntil = now + 5 * 60_000;
   loading = (async () => {
     try {
       const res = await fetcher(url, { headers, cache: "no-store", signal: AbortSignal.timeout(3000) });
       if (res.ok) current = compileRules((await res.json()) as Partial<AdminRules>);
     } catch {
-      // Keep the last copy; try again in a minute.
+      // Keep the last copy; try again in five minutes.
     } finally {
       loading = null;
     }

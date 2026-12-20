@@ -4,7 +4,7 @@ import { connectDB } from "./mongodb";
 import { SavedJob } from "@/models/SavedJob";
 import { Company } from "@/models/Company";
 import { CompanyLogo } from "@/models/CompanyLogo";
-import { COMPANY_LOGOS_TAG } from "@/lib/company-logos";
+import { COMPANY_LOGOS_TAG, companyLogoTag } from "@/lib/company-logos";
 import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 import { splitMulti } from "@/lib/multi-filter";
 import { levelsCondition } from "@/lib/job-levels";
@@ -91,9 +91,11 @@ async function buildFilterQuery(filters: JobFilters) {
   return query;
 }
 
+// Kept until the job changes: publishing, closing or editing a job refreshes its page (revalidatePath), so a crawl
+// never rebuilds a job page that hasn't changed. ("minutes" rebuilt and re-saved a page on nearly every crawl.)
 export async function getJobBySlug(slug: string) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("max");
   await connectDB();
   const job = await SavedJob.findOne({ slug, featured: true }).lean();
   if (!job) return null;
@@ -106,7 +108,7 @@ export async function getJobBySlug(slug: string) {
 // One row per company with published jobs: its name, how many and where.
 export async function getCompanySummaries(): Promise<{ company: string; count: number; locations: string[] }[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   await connectDB();
   const rows = await SavedJob.aggregate<{ _id: string; count: number; locations: string[] }>([
     { $match: { featured: true } },
@@ -121,7 +123,7 @@ export async function getCompanySummaries(): Promise<{ company: string; count: n
 // One company's published jobs, for its page.
 export async function getCompanyJobs(company: string) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   await connectDB();
   const jobs = await SavedJob.find({ featured: true, company })
     .select("slug title company location salary snippet experienceType createdAt")
@@ -146,6 +148,20 @@ export async function getNewestFeaturedSlugs(limit: number): Promise<string[]> {
   await connectDB();
   const jobs = await SavedJob.find({ featured: true }).select("slug").sort({ createdAt: -1 }).limit(limit).lean();
   return jobs.map((j) => String(j.slug));
+}
+
+// One company's logo, for its job pages. Tagged by company, so a new logo refreshes only that company's pages, not
+// every job page on the site (which the all-companies list below would).
+export async function getCompanyLogo(company: string): Promise<string> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(companyLogoTag(company));
+  await connectDB();
+  const [own, feed] = await Promise.all([
+    Company.findOne({ name: company, logo: { $ne: "" } }).select("logo").lean() as Promise<{ logo?: string } | null>,
+    CompanyLogo.findOne({ name: company }).select("logo").lean() as Promise<{ logo?: string } | null>,
+  ]);
+  return own?.logo || feed?.logo || "";
 }
 
 // Employer-uploaded logos win over the logos saved for feed companies.
@@ -310,7 +326,7 @@ export async function getJobFilterOptions() {
 // The jobs posted just before and after this one (newest first), for the job page's previous/next links.
 export async function getAdjacentJobs(slug: string) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("weeks");
   await connectDB();
   const job = await SavedJob.findOne({ slug, featured: true }).select("createdAt").lean();
   if (!job?.createdAt) return { prev: null, next: null };
@@ -328,7 +344,7 @@ export type RelatedJob = { slug: string; title: string; company: string; locatio
 // Other roles to show beside a job: more from the same company first, then recent roles of the same kind.
 export async function getRelatedJobs(slug: string, company: string, experienceType?: string): Promise<RelatedJob[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("weeks");
   await connectDB();
   const fields = "slug title company location salary createdAt";
   const sameCompany = await SavedJob.find({ featured: true, company, slug: { $ne: slug } })

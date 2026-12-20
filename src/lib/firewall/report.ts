@@ -1,4 +1,4 @@
-// What the firewall saw, gathered in memory and sent to the database about once a minute (see
+// What the firewall saw, gathered in memory and sent to the database about every five minutes (see
 // src/app/api/firewall/report), so a flood of blocked requests costs one small write, not one write each.
 
 export type BlockEntry = {
@@ -17,7 +17,9 @@ export type DayTotals = { requests: number; blocked: number; crawlers: Record<st
 export type Report = { blocks: BlockEntry[]; days: Record<string, DayTotals> };
 
 const MAX_BLOCKS = 500;
-const SEND_EVERY = 60_000;
+// Every five minutes per server (each send is a request to the site and a database write), or sooner when many
+// blocks are waiting.
+const SEND_EVERY = 5 * 60_000;
 
 // Days are counted in Toronto time, like the admin's analytics.
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -63,7 +65,7 @@ export function recordBlock(b: Omit<BlockEntry, "day" | "count" | "first" | "las
   }
 }
 
-// The report to send now, or null: about once a minute, sooner if many different blocks piled up.
+// The report to send now, or null: about every five minutes, sooner if many different blocks piled up.
 export function takeReport(now: number): Report | null {
   if (now - lastSent < SEND_EVERY && blocks.size < MAX_BLOCKS * 0.6) return null;
   lastSent = now;

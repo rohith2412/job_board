@@ -32,19 +32,20 @@ describe("the firewall's report", () => {
     expect(dayOf(NOW)).toBe("2026-12-15");
   });
 
-  it("adds up repeats, and sends about once a minute", () => {
+  it("adds up repeats, and sends about every five minutes", () => {
     for (let i = 0; i < 5; i++) recordRequest(NOW + i, null);
     recordRequest(NOW, "googlebot");
     for (let i = 0; i < 3; i++) recordBlock({ reason: "tool", ip: "1.2.3.4", area: "a", country: "CN", userAgent: "curl/8", path: `/jobs/${i}` }, NOW + i);
     recordBlock({ reason: "country", ip: "1.2.3.5", area: "a", country: "CN", userAgent: CHROME, path: "/" }, NOW);
     expect(takeReport(NOW + 30_000)).toBeNull();
+    expect(takeReport(NOW + 250_000)).toBeNull();
 
-    const report = takeReport(NOW + 61_000)!;
+    const report = takeReport(NOW + 301_000)!;
     expect(report.days["2026-12-15"]).toEqual({ requests: 6, blocked: 4, crawlers: { googlebot: 1 } });
     expect(report.blocks).toHaveLength(2);
     expect(report.blocks.find((b) => b.reason === "tool")).toMatchObject({ count: 3, path: "/jobs/2", first: NOW, last: NOW + 2 });
     // Sent, so nothing is left.
-    expect(takeReport(NOW + 200_000)).toBeNull();
+    expect(takeReport(NOW + 700_000)).toBeNull();
   });
 });
 
@@ -76,7 +77,7 @@ describe("the admin panel's rules", () => {
     expect(await inspect(person({ country: "HK", rules: currentRules() }))).toBe("country");
   });
 
-  it("refreshes from the site at most once a minute, and keeps the last copy when that fails", async () => {
+  it("refreshes from the site at most every five minutes, and keeps the last copy when that fails", async () => {
     let calls = 0;
     const ok = async () => {
       calls++;
@@ -85,8 +86,9 @@ describe("the admin panel's rules", () => {
     await refreshRules("https://x/api/firewall/rules", {}, NOW, ok);
     expect(currentRules().blockCountries.has("RU")).toBe(true);
     expect(refreshRules("https://x/api/firewall/rules", {}, NOW + 30_000, ok)).toBeNull();
+    expect(refreshRules("https://x/api/firewall/rules", {}, NOW + 250_000, ok)).toBeNull();
     expect(calls).toBe(1);
-    await refreshRules("https://x/api/firewall/rules", {}, NOW + 61_000, async () => {
+    await refreshRules("https://x/api/firewall/rules", {}, NOW + 301_000, async () => {
       throw new Error("down");
     });
     expect(currentRules().blockCountries.has("RU")).toBe(true);

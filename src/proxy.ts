@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const key = reportingEnabled() ? firewallKey() : null;
   const origin = request.nextUrl.origin;
   if (key) {
-    // The admin panel's rules, refreshed in the background about once a minute.
+    // The admin panel's rules, refreshed in the background about every five minutes.
     const refreshing = refreshRules(`${origin}/api/firewall/rules`, { [KEY_HEADER]: key }, now);
     if (refreshing) event.waitUntil(refreshing);
   }
@@ -64,7 +64,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   }
 
   if (!reason) return NextResponse.next();
-  if (worthLogging(`${neighbourhood(ip)}|${reason}`)) {
+  // Saved blocks go to the admin Firewall tab; a log line only where they aren't saved (local runs, log mode).
+  if ((!key || mode === "log") && worthLogging(`${neighbourhood(ip)}|${reason}`)) {
     console.warn(`[firewall] ${mode === "log" ? "would refuse" : "refused"} (${reason}) ${ip || "?"} ${country} ${path} ${userAgent.slice(0, 120)}`);
   }
   if (mode === "log") return NextResponse.next();

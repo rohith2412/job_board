@@ -97,7 +97,8 @@ export async function checkCompany(
   if (x.outcome === "ok" || x.outcome === "not_modified") {
     const sync = await syncTrackedJobs(company, x);
     const pub = await publishQueued({ company: company._id, limit: PUBLISH_PER_CHECK, deps, logos, deadline });
-    refreshJobPages([...pub.slugs, ...sync.closedSlugs]);
+    // Closed jobs first: their pages are cached until refreshed, and must stop showing the role.
+    refreshJobPages([...sync.closedSlugs, ...pub.slugs]);
     Object.assign(summary, { newJobs: sync.new, changedJobs: sync.changed, closedJobs: sync.closed, published: pub.published, duplicates: pub.duplicates, suspicious: sync.suspicious });
   }
   // The current schedule for the company's priority, also for companies saved under an older one.

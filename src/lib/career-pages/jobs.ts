@@ -364,7 +364,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
 export function refreshJobPages(slugs: string[]) {
   if (!slugs.length) return;
   try {
-    for (const slug of slugs.slice(0, 200)) revalidatePath(`/jobs/${slug}`);
+    for (const slug of slugs.slice(0, 1000)) revalidatePath(`/jobs/${slug}`);
     revalidatePath("/jobs");
     revalidatePath("/");
   } catch {
