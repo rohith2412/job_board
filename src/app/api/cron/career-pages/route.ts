@@ -4,7 +4,8 @@ import { runDueChecks } from "@/lib/career-pages/scheduler";
 
 export const maxDuration = 300;
 
-// Called hourly: checks the monitored companies that are due and publishes their new jobs. Looking for new companies
+// No longer on Vercel's schedule: scripts/local-jobs.mjs does this from the Mac. Kept so it can still be run by hand.
+// Checks the monitored companies that are due and publishes their new jobs. Looking for new companies
 // to monitor takes a fixed ~50 seconds, so it runs only every sixth hour (00, 06, 12, 18 UTC).
 export async function GET(req: NextRequest) {
   await connection();

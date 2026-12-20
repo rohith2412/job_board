@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { refreshPath, refreshTag } from "@/lib/page-refresh";
 import { connectDB } from "@/lib/mongodb";
 import { crawlFeeds, inUsOrCanada, isEarlyCareerTech, mergeCities, smartRecruitersDescription, type FeedJob, type JobSource } from "@/lib/job-feeds";
 import { fetchFantasticJobs } from "@/lib/fantastic-jobs";
@@ -253,7 +253,7 @@ export async function approveCandidates(ids: string[]) {
       const domain = c.ats === "fantastic" ? c.token : FEED_SOURCES.find((s) => s.token === c.token && s.ats === c.ats)?.domain;
       if (domain) await ensureCompanyLogo(c.company, domain, { hint: c.logo ?? "" }).catch(() => "");
       // Imported roles stay on the jobs board; they aren't posted to the feed.
-      revalidatePath(`/jobs/${slug}`);
+      refreshPath(`/jobs/${slug}`);
       approved.push({ id, slug });
     } catch (err) {
       failed.push({ id, error: err instanceof Error ? err.message : "Could not add the job" });
@@ -262,8 +262,8 @@ export async function approveCandidates(ids: string[]) {
   await Promise.all(Array.from({ length: Math.min(4, candidates.length) }, worker));
 
   if (approved.length) {
-    revalidatePath("/jobs");
-    revalidatePath("/");
+    refreshPath("/jobs");
+    refreshPath("/");
   }
   return { approved, failed };
 }
@@ -297,10 +297,10 @@ export async function backfillFeedJobs() {
     const res = await SavedJob.updateOne({ slug: c.jobSlug, salary: { $ne: c.salary } }, { $set: { salary: c.salary } });
     if (res.modifiedCount) {
       salaries++;
-      revalidatePath(`/jobs/${c.jobSlug}`);
+      refreshPath(`/jobs/${c.jobSlug}`);
     }
   }
-  revalidateTag(COMPANY_LOGOS_TAG, "max");
-  revalidatePath("/jobs");
+  refreshTag(COMPANY_LOGOS_TAG);
+  refreshPath("/jobs");
   return { logos, missing, salaries };
 }

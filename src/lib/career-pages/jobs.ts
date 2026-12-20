@@ -1,6 +1,6 @@
 import mongoose, { type Types } from "mongoose";
 import { ensureMonitoredCompanyLogo } from "./identity";
-import { revalidatePath } from "next/cache";
+import { refreshPath } from "@/lib/page-refresh";
 import { slugify, uniqueSlug } from "@/lib/job-review";
 import { connectDB } from "@/lib/mongodb";
 import { MonitoredCompany, type CareerPageType, type IMonitoredCompany } from "@/models/MonitoredCompany";
@@ -363,11 +363,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
 // Refreshes the pages a run changed. Harmless outside a request (tests, scripts), where there's nothing to refresh.
 export function refreshJobPages(slugs: string[]) {
   if (!slugs.length) return;
-  try {
-    for (const slug of slugs.slice(0, 1000)) revalidatePath(`/jobs/${slug}`);
-    revalidatePath("/jobs");
-    revalidatePath("/");
-  } catch {
-    // not in a request
-  }
+  for (const slug of slugs.slice(0, 1000)) refreshPath(`/jobs/${slug}`);
+  refreshPath("/jobs");
+  refreshPath("/");
 }

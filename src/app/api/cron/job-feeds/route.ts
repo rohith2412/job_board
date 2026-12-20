@@ -4,7 +4,8 @@ import { syncFeeds } from "@/lib/job-review";
 
 export const maxDuration = 300;
 
-// Called daily; queues new roles from company job feeds for admin review. ?fantastic_backfill=N also pulls up to
+// No longer on Vercel's schedule: scripts/local-jobs.mjs does this from the Mac. Kept so it can still be run by hand.
+// Queues new roles from company job feeds for admin review. ?fantastic_backfill=N also pulls up to
 // N Fantastic.jobs roles from the last 7 days, once, when filling the board.
 export async function GET(req: NextRequest) {
   await connection();

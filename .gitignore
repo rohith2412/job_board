@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Background job runner state and logs (scripts/local-jobs.mjs)
+/.local-jobs/

@@ -1,4 +1,4 @@
-import { revalidateTag } from "next/cache";
+import { refreshTag } from "@/lib/page-refresh";
 import { connectDB } from "@/lib/mongodb";
 import { uploadToR2 } from "@/lib/r2";
 import { CompanyLogo } from "@/models/CompanyLogo";
@@ -150,11 +150,7 @@ export async function ensureCompanyLogo(name: string, domain: string, { revalida
   const url = await uploadToR2(`company-logos/${key}.${ext}`, image.buf, image.type);
   await CompanyLogo.updateOne({ name }, { $set: { name, domain, logo: url } }, { upsert: true });
   // That company's job pages pick the logo up; the lists of all jobs only when asked (they refresh hourly anyway).
-  try {
-    revalidateTag(companyLogoTag(name), "max");
-    if (revalidate) revalidateTag(COMPANY_LOGOS_TAG, "max");
-  } catch {
-    // Outside a request (tests, scripts) there's no cache to refresh.
-  }
+  refreshTag(companyLogoTag(name));
+  if (revalidate) refreshTag(COMPANY_LOGOS_TAG);
   return url;
 }

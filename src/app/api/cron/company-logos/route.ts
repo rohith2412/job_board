@@ -5,7 +5,8 @@ import { fillMissingLogos } from "@/lib/career-pages/identity";
 
 export const maxDuration = 300;
 
-// Called every six hours (at :50, apart from the job checks at :20; new companies get a logo when their jobs are published): finds logos for published companies that have none,
+// No longer on Vercel's schedule: scripts/local-jobs.mjs does this from the Mac. Kept so it can still be run by hand.
+// Finds logos for published companies that have none,
 // those with the most jobs first, for up to four minutes.
 export async function GET(req: NextRequest) {
   await connection();

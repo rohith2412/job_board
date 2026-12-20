@@ -1,4 +1,4 @@
-import { revalidateTag } from "next/cache";
+import { refreshTag } from "@/lib/page-refresh";
 import { COMPANY_LOGOS_TAG, ensureCompanyLogo } from "@/lib/company-logos";
 import { CompanyLogo } from "@/models/CompanyLogo";
 import mongoose from "mongoose";
@@ -214,12 +214,6 @@ export async function fillMissingLogos({ limit = 200, deadline = Infinity, deps 
     if (company.domain) await logoChecks().updateOne({ _id: c._id }, { $set: { at: new Date(), domain: company.domain } }, { upsert: true });
     if (await ensureMonitoredCompanyLogo(company, deps)) added++;
   }
-  if (added) {
-    try {
-      revalidateTag(COMPANY_LOGOS_TAG, "max");
-    } catch {
-      // Outside a request (tests, scripts) there's no cache to refresh.
-    }
-  }
+  if (added) refreshTag(COMPANY_LOGOS_TAG);
   return { waiting: todo.length, looked, added };
 }
