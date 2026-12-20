@@ -1,6 +1,6 @@
-// The sitemap. While it fits in one file (Google reads at most 50,000 links from one, and job files hold 40,000),
-// /sitemap.xml itself lists every page and job: the file submitted to Search Console. Past that it becomes an index
-// naming the files: /sitemaps/pages.xml for everything but jobs, and /sitemaps/jobs-<n>.xml for each 40,000 jobs,
+// The sitemap. While it fits in one file (Vercel refuses a response over 4.5 MB, which is reached well before
+// Google's 50,000 links), /sitemap.xml itself lists every page and job: the file submitted to Search Console. Past
+// that it becomes an index naming the files: /sitemaps/pages.xml for everything but jobs, and /sitemaps/jobs-<n>.xml for each 22,000 jobs,
 // oldest first so a file's contents stay put as new jobs arrive. Those files are always served.
 import type { MetadataRoute } from "next";
 import { getCompanySummaries, getJobFilterOptions, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
@@ -17,7 +17,8 @@ function slugify(text: string): string {
 
 type Entry = MetadataRoute.Sitemap[number];
 
-const MAX_LINKS = 50_000;
+// About 145 bytes a link, so under 4 MB.
+const MAX_LINKS = 26_000;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -63,8 +64,7 @@ export async function jobEntries(chunk: number): Promise<Entry[]> {
   return (await getSitemapJobs(chunk)).map((job) => ({
     url: `https://www.reblet.com/jobs/${job.slug}`,
     lastModified: job.createdAt ? new Date(job.createdAt) : new Date(),
-    changeFrequency: "weekly" as const,
-    priority: 0.7,
+    // No changefreq or priority: Google ignores both, and on every job they're a third of the file.
   }));
 }
 

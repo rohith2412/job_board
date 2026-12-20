@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { sitemapFiles, sitemapIndex, urlset } from "./sitemap";
 
 describe("sitemap", () => {
-  it("stays one file while every link fits, then names a file per 40,000 jobs", () => {
+  it("stays one file while every link fits, then names a file per 22,000 jobs", () => {
     expect(sitemapFiles(3_000, 16_000)).toBeNull();
-    expect(sitemapFiles(3_000, 40_000)).toBeNull();
-    expect(sitemapFiles(3_000, 40_001)).toEqual(["pages.xml", "jobs-0.xml", "jobs-1.xml"]);
-    expect(sitemapFiles(12_000, 39_000)).toEqual(["pages.xml", "jobs-0.xml"]);
-    expect(sitemapFiles(3_000, 100_000)).toEqual(["pages.xml", "jobs-0.xml", "jobs-1.xml", "jobs-2.xml"]);
+    expect(sitemapFiles(3_000, 22_000)).toBeNull();
+    expect(sitemapFiles(3_000, 22_001)).toEqual(["pages.xml", "jobs-0.xml", "jobs-1.xml"]);
+    expect(sitemapFiles(12_000, 21_000)).toEqual(["pages.xml", "jobs-0.xml"]);
+    expect(sitemapFiles(3_000, 100_000)).toEqual(["pages.xml", "jobs-0.xml", "jobs-1.xml", "jobs-2.xml", "jobs-3.xml", "jobs-4.xml"]);
+  });
+
+  it("keeps the largest file under Vercel's 4.5 MB response limit", () => {
+    // Job addresses average 48 characters after /jobs/; 60 leaves room.
+    const links = Array.from({ length: 26_000 }, (_, i) => ({ url: `https://www.reblet.com/jobs/${String(i).padStart(60, "x")}`, lastModified: new Date() }));
+    expect(Buffer.byteLength(urlset(links))).toBeLessThan(4_500_000);
   });
 
   it("writes links and an index search engines read", () => {
