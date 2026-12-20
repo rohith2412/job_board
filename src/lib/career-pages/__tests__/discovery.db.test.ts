@@ -62,4 +62,24 @@ describe.skipIf(!enabled)("finding companies in the demo database", () => {
     expect((await verifyCandidates({ budgetMs: 5_000, deps })).checked).toBe(0);
     expect((await verifyCandidates({ budgetMs: 5_000, deps, now: new Date(Date.now() + 25 * 3_600_000) })).deferred).toBe(1);
   });
+
+  it("leaves every Workday board alone for a day after one refusal", async () => {
+    clearRobotsCache();
+    resetHostSpacing();
+    const { DiscoveredBoard } = await import("@/models/DiscoveredBoard");
+    const { verifyCandidates } = await import("../discovery");
+    await DiscoveredBoard.insertMany(
+      ["wa", "wb"].map((t, i) => ({ key: `workday:${t}${RUN}.wd1/jobs`, type: "workday", token: `${t}${RUN}.wd1/Jobs`, name: `${t} ${RUN}`, source: "test", regionHits: 2_000_000 - i }))
+    );
+    const refuse = () => json({ error: "slow down" }, { status: 429 });
+    const api = (t: string) => `https://${t}${RUN}.wd1.myworkdayjobs.com/wday/cxs/${t}${RUN}/Jobs/jobs`;
+    const { deps, calls } = fakeDeps({ [api("wa")]: refuse, [api("wb")]: refuse });
+    const asked = () => calls.filter((c) => c.url.endsWith("/Jobs/jobs")).length;
+    await verifyCandidates({ budgetMs: 5_000, concurrency: 1, deps });
+    expect(asked()).toBe(1);
+    await verifyCandidates({ budgetMs: 5_000, concurrency: 1, deps });
+    expect(asked()).toBe(1);
+    await verifyCandidates({ budgetMs: 5_000, concurrency: 1, deps, now: new Date(Date.now() + 25 * 3_600_000) });
+    expect(asked()).toBe(2);
+  });
 });

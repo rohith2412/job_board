@@ -136,6 +136,9 @@ export type VerifyReport = { checked: number; added: number; names: string[]; to
 const NOT_NOW = new Set(["rate_limited", "blocked", "robots_unavailable", "timeout", "network_error", "server_error"]);
 const RETRY_AFTER_MS = DAY;
 const NOT_NOW_PER_TYPE = 3;
+// Every company's Workday board sits behind one bot check, so one refusal speaks for all of them: no other Workday
+// board is tried until the refused one may be.
+const SHARED_LIMIT_TYPE = "workday";
 
 async function claimNext(now: Date, skipTypes: Set<string>) {
   const recheckBefore = new Date(now.getTime() - RECHECK_DAYS * DAY);
@@ -165,6 +168,7 @@ export async function verifyCandidates(opts: { budgetMs: number; concurrency?: n
 
   const skipTypes = new Set<string>();
   const notNow = new Map<string, number>();
+  if (await DiscoveredBoard.exists({ type: SHARED_LIMIT_TYPE, status: "candidate", retryAfter: { $gt: opts.now ?? new Date() } })) skipTypes.add(SHARED_LIMIT_TYPE);
   async function worker() {
     while (Date.now() - started < opts.budgetMs && report.activeCompanies < DISCOVERY_TARGET) {
       const board = await claimNext(opts.now ?? new Date(), skipTypes);
@@ -195,7 +199,7 @@ export async function verifyCandidates(opts: { budgetMs: number; concurrency?: n
       if (NOT_NOW.has(x.outcome)) {
         const times = (notNow.get(board.type) ?? 0) + 1;
         notNow.set(board.type, times);
-        if (times >= NOT_NOW_PER_TYPE) skipTypes.add(board.type);
+        if (times >= NOT_NOW_PER_TYPE || board.type === SHARED_LIMIT_TYPE) skipTypes.add(board.type);
         await settle({ status: "candidate", note: `Not now: ${x.outcome}`, retryAfter: new Date((opts.now ?? new Date()).getTime() + RETRY_AFTER_MS) });
         report.deferred++;
         continue;
