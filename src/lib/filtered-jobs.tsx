@@ -1,5 +1,4 @@
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
-import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
 
 export async function FilteredJobsPage({
@@ -14,7 +13,7 @@ export async function FilteredJobsPage({
   subheading: string;
 }) {
   const params = await searchParams;
-  const pageSize = 10;
+  const pageSize = 20;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
   const mergedFilters: JobFilters = { ...filters };
@@ -38,12 +37,10 @@ export async function FilteredJobsPage({
       company: string;
       location: string;
       salary: string;
-      snippet: string;
       link: string;
       experienceType?: string;
       createdAt?: string;
       source?: string;
-      description?: string;
       applyUrl?: string;
     }) => {
       return {
@@ -52,12 +49,10 @@ export async function FilteredJobsPage({
         company: job.company,
         location: job.location || "",
         salary: job.salary || "",
-        snippet: cleanSnippet(job.snippet).slice(0, 120),
         link: job.link || "",
         experienceType: job.experienceType || (job.title.toLowerCase().includes("intern") ? "Internship" : "Full-time"),
         createdAt: job.createdAt || "2024-01-01T00:00:00.000Z",
         source: job.source || "",
-        description: job.description || "",
         applyUrl: job.applyUrl || "",
         logo: logoMap[job.company] || "",
       };
@@ -66,8 +61,8 @@ export async function FilteredJobsPage({
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
-      <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
-        <div className="px-6 pt-8 pb-4">
+      <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
+        <div className="px-4 pt-8 sm:px-6">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-100 tracking-tight">
             {heading}
           </h1>
@@ -76,7 +71,6 @@ export async function FilteredJobsPage({
         <JobsFilter
           jobs={serialized}
           locations={filterOptions.countries}
-          companies={[]}
           experienceTypes={filterOptions.types}
           currentPage={currentPage}
           totalPages={totalPages}

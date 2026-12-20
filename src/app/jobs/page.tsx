@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
-import { cleanSnippet } from "@/lib/utils";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
 import NewRoleToast from "@/components/NewRoleToast";
@@ -41,7 +40,7 @@ export default async function JobsPage({
   // Opening Jobs with nothing chosen starts on software engineering internships, the list most visitors want.
   // "Clear all" (and removing the last filter) goes to /jobs?all=1, so the defaults don't come back.
   if (signedIn && Object.keys(params).length === 0) redirect(DEFAULT_JOBS_URL);
-  const pageSize = 10;
+  const pageSize = 20;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
   const filters: JobFilters = {};
@@ -78,12 +77,10 @@ export default async function JobsPage({
       company: string;
       location: string;
       salary: string;
-      snippet: string;
       link: string;
       experienceType?: string;
       createdAt?: string;
       source?: string;
-      description?: string;
       applyUrl?: string;
     }) => {
       return {
@@ -92,12 +89,10 @@ export default async function JobsPage({
         company: job.company,
         location: job.location || "",
         salary: job.salary || "",
-        snippet: cleanSnippet(job.snippet).slice(0, 120),
         link: job.link || "",
         experienceType: job.experienceType || (job.title.toLowerCase().includes("intern") ? "Internship" : "Full-time"),
         createdAt: job.createdAt || "2024-01-01T00:00:00.000Z",
         source: job.source || "",
-        description: job.description || "",
         applyUrl: job.applyUrl || "",
         logo: logoMap[job.company] || "",
       };
@@ -112,13 +107,18 @@ export default async function JobsPage({
           <JobsFilter
               jobs={serialized}
               locations={filterOptions.countries}
-              companies={[]}
               experienceTypes={filterOptions.types}
               currentPage={currentPage}
               totalPages={totalPages}
               totalJobs={totalCount}
               hasFilters={hasFilters}
               signedIn={signedIn}
+              heading={
+                <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
+                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs in the USA &amp; Canada</h1>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">From company career pages, updated daily.</p>
+                </div>
+              }
             />
         </div>
       </div>
