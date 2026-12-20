@@ -2,30 +2,35 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { getViewer } from "@/lib/social";
-import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getJobFilterOptions, getCompanyLogos, type JobFilters } from "@/lib/data";
+import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getFilterChoices, getLogosFor, type JobFilters } from "@/lib/data";
 import { CLEARED, jobsStarts, startQuery, type JobsStart } from "@/lib/jobs-start";
+import { jsonLdString } from "@/lib/job-seo";
+import { placeLinks, roleLinks } from "@/lib/list-links";
+import LinkGrid from "@/components/LinkGrid";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
 import NewRoleToast from "@/components/NewRoleToast";
 
 export const instant = false;
 
+const title = "Jobs in the US & Canada, Internships & New Grad Roles Daily";
+const description =
+  "Jobs, internships and new grad roles in the US, Canada and remote, from company career pages, updated daily. See pay and apply on the company's site.";
+
 export const metadata: Metadata = {
-  title: "SWE Internship & New Grad Jobs (Updated Daily) | Reblet",
-  description:
-    "Curated software engineering internships and new grad jobs in the USA & Canada. No spam, salary info included. Apply directly to top companies hiring right now.",
-  openGraph: {
-    title: "SWE Internship & New Grad Jobs (Updated Daily)",
-    description:
-      "Curated software engineering internships and new grad jobs. No spam, salary info included. Apply directly.",
-    type: "website",
-    url: "https://www.reblet.com/jobs",
-    siteName: "Reblet",
-  },
-  alternates: {
-    canonical: "https://www.reblet.com/jobs",
-  },
+  title: `${title} | Reblet`,
+  description,
+  openGraph: { title, description, type: "website", url: "https://www.reblet.com/jobs", siteName: "Reblet" },
+  alternates: { canonical: "https://www.reblet.com/jobs" },
 };
+
+// Who the site is, for search engines: its name and logo in results.
+const SITE_JSON_LD = [
+  { "@context": "https://schema.org", "@type": "WebSite", name: "Reblet", alternateName: "reblet.com", url: "https://www.reblet.com/" },
+  { "@context": "https://schema.org", "@type": "Organization", name: "Reblet", url: "https://www.reblet.com/", logo: "https://www.reblet.com/favicon.png" },
+];
+
+const currentFirst = (page: number, params: Record<string, string | undefined>) => page === 1 && !Object.keys(params).some((k) => k !== "all");
 
 export default async function JobsPage({
   searchParams,
@@ -67,16 +72,19 @@ export default async function JobsPage({
   const startQs = startQuery(start);
   const hasFilters = Object.keys(filters).length > 0;
 
-  const [totalCount, logoMap, filterOptions] = await Promise.all([
+  const [totalCount, filterOptions] = await Promise.all([
     getFeaturedJobsCount(filters),
-    getCompanyLogos(),
-    getJobFilterOptions(),
+    getFilterChoices(),
   ]);
+
+  // The lists by role and place, under the first page: how search engines reach them, and people who'd rather browse.
+  const browse = currentFirst(requestedPage, params) ? await Promise.all([roleLinks(12), placeLinks(["city", "region"], 12)]) : null;
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
 
   const jobs = await getPaginatedFeaturedJobs(currentPage, pageSize, filters);
+  const logoMap = await getLogosFor([...new Set(jobs.map((j: { company: string }) => j.company))].sort() as string[]);
 
   const serialized = jobs.map(
     (job: {
@@ -109,6 +117,7 @@ export default async function JobsPage({
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#09090b]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(SITE_JSON_LD) }} />
       <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         {currentPage === 1 && (startQs || !hasFilters) && <FeaturedStudentsStrip />}
         <div className="relative flex flex-1 flex-col">
@@ -130,6 +139,12 @@ export default async function JobsPage({
               }
             />
         </div>
+        {browse && (
+          <div className="flex flex-col gap-8 border-t border-gray-200 px-4 py-10 sm:px-6 dark:border-white/10">
+            <LinkGrid title="Browse by role" links={browse[0]} more={{ href: "/jobs/roles", label: "All roles" }} />
+            <LinkGrid title="Browse by place" links={browse[1]} more={{ href: "/jobs/in", label: "All places" }} />
+          </div>
+        )}
       </div>
       <NewRoleToast />
     </main>

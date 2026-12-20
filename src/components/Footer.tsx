@@ -18,7 +18,7 @@ export default function Footer() {
               Reblet
             </Link>
             <p className="mt-1.5 text-xs text-gray-400 dark:text-zinc-500">
-              Curated software engineering jobs in USA &amp; Canada
+              Jobs and internships in the USA &amp; Canada
             </p>
           </div>
 
@@ -32,6 +32,14 @@ export default function Footer() {
             <Link href="/contact" className={LINK}>Contact</Link>
           </nav>
         </div>
+
+        <nav aria-label="Browse jobs" className="mt-6 flex flex-wrap gap-x-5 text-sm text-gray-500 dark:text-zinc-400">
+          <Link href="/jobs/internships" prefetch={false} className={LINK}>Internships</Link>
+          <Link href="/jobs/new-grad" prefetch={false} className={LINK}>New grad jobs</Link>
+          <Link href="/jobs/remote" prefetch={false} className={LINK}>Remote jobs</Link>
+          <Link href="/jobs/roles" prefetch={false} className={LINK}>Jobs by role</Link>
+          <Link href="/jobs/in" prefetch={false} className={LINK}>Jobs by place</Link>
+        </nav>
 
         <div className="mt-6 flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
           <p className="text-xs text-gray-400 dark:text-zinc-500">

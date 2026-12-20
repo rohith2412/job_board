@@ -1,36 +1,37 @@
 import type { Metadata } from "next";
-import { FilteredJobsPage } from "@/lib/filtered-jobs";
+import { getFeaturedJobsCount, type JobFilters } from "@/lib/data";
+import { FilteredJobsPage, listMetadata } from "@/lib/filtered-jobs";
+import { placeLinks, roleLinks } from "@/lib/list-links";
 
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: "New Grad Software Engineer Jobs 2027: Entry-Level SWE Roles | Reblet",
-  description:
-    "Entry-level and new grad 2027 software engineer jobs in the US, Canada and remote, many with posted salaries. Reviewed listings with direct apply links.",
-  openGraph: {
-    title: "New Grad Software Engineer Jobs 2027: Entry-Level SWE Roles",
-    description:
-      "Entry-level and new grad 2027 software engineer jobs in the US, Canada and remote, many with posted salaries. Reviewed listings with direct apply links.",
-    type: "website",
-    url: "https://www.reblet.com/jobs/new-grad",
-    siteName: "Reblet",
-  },
-  alternates: {
-    canonical: "https://www.reblet.com/jobs/new-grad",
-  },
-};
+const PATH = "/jobs/new-grad";
+// Read from titles: most full-time jobs are for people with years behind them, and don't belong here.
+const FILTERS: JobFilters = { level: "Entry level" };
 
-export default function NewGradPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | undefined>>;
-}) {
+type Props = { searchParams: Promise<Record<string, string | undefined>> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  return listMetadata({
+    path: PATH,
+    title: "New Grad & Entry-Level Jobs 2027: Software Engineer & More",
+    description: "New grad and entry-level jobs for 2027 in the US, Canada and remote: software engineer, data, sales, finance and more, many with pay, with direct apply links.",
+    total: await getFeaturedJobsCount(FILTERS),
+    searchParams,
+  });
+}
+
+export default async function NewGradPage({ searchParams }: Props) {
+  const [roles, cities] = await Promise.all([roleLinks(12), placeLinks(["city"], 12)]);
   return (
     <FilteredJobsPage
-      filters={{ experienceType: "Full-time" }}
+      filters={FILTERS}
       searchParams={searchParams}
-      heading="New Grad Software Engineer Jobs"
-      subheading="Full-time roles for recent grads and entry-level engineers."
+      path={PATH}
+      heading="New Grad & Entry-Level Jobs 2027"
+      what="new grad and entry-level jobs"
+      base="level=Entry+level"
+      links={[{ title: "All jobs by role", links: roles }, { title: "All jobs by city", links: cities }]}
     />
   );
 }

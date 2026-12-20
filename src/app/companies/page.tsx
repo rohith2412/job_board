@@ -3,21 +3,14 @@ import Link from "next/link";
 import { getCompanySummaries } from "@/lib/data";
 import { slugifyCompany } from "@/lib/utils";
 
+const title = "Companies Hiring in the US & Canada Right Now";
+const description = "Every company with open jobs on Reblet, how many roles each has and where they are. Read from their own career pages, with pay where it's listed.";
+
 export const metadata: Metadata = {
-  title: "Companies Hiring SWE Interns & New Grads (2027) | Reblet",
-  description:
-    "See which companies are hiring software engineering interns and new grads right now. Browse open roles with salary info and apply directly.",
-  openGraph: {
-    title: "Companies Hiring SWE Interns & New Grads (2027)",
-    description:
-      "See which companies are hiring SWE interns and new grads right now.",
-    type: "website",
-    url: "https://www.reblet.com/companies",
-    siteName: "Reblet",
-  },
-  alternates: {
-    canonical: "https://www.reblet.com/companies",
-  },
+  title: `${title} | Reblet`,
+  description,
+  openGraph: { title, description, type: "website", url: "https://www.reblet.com/companies", siteName: "Reblet" },
+  alternates: { canonical: "https://www.reblet.com/companies" },
 };
 
 export default async function CompaniesPage() {
@@ -30,10 +23,10 @@ export default async function CompaniesPage() {
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         <div className="px-6 py-8 border-b border-gray-100 dark:border-white/10">
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">
-            Companies
+            Companies hiring in the US &amp; Canada
           </h1>
           <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">
-            {companies.length} companies hiring right now
+            {companies.length.toLocaleString("en-US")} companies have open jobs right now
           </p>
         </div>
 
@@ -42,6 +35,7 @@ export default async function CompaniesPage() {
             <Link
               key={company.slug}
               href={`/companies/${company.slug}`}
+              prefetch={false}
               className="flex items-center justify-between p-5 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all dark:border-white/10"
             >
               <div>

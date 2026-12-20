@@ -3,11 +3,11 @@ import Link from "next/link";
 import { getCompanySummaries } from "@/lib/data";
 
 export const metadata: Metadata = {
-  title: "About Reblet | SWE Jobs Board for Interns & New Grads",
-  description: "Reblet posts curated software engineering internships and new grad jobs daily. No spam, no duplicates, salary info included. Built for CS students and early-career engineers.",
+  title: "About Reblet | Jobs & Internships in the US & Canada",
+  description: "Reblet lists jobs, internships and new grad roles in the US and Canada, read from company career pages every day, with pay where it's listed.",
   openGraph: {
-    title: "About Reblet | SWE Jobs for Interns & New Grads",
-    description: "Curated SWE jobs posted daily. No spam, no duplicates, salary info included.",
+    title: "About Reblet | Jobs & Internships in the US & Canada",
+    description: "Jobs, internships and new grad roles read from company career pages every day.",
     type: "website",
     url: "https://www.reblet.com/about",
     siteName: "Reblet",
@@ -36,13 +36,13 @@ export default async function AboutPage() {
 
         <div className="flex flex-col gap-8 text-base text-gray-600 leading-relaxed dark:text-zinc-400">
           <p className="text-lg">
-            Reblet is a curated job board built specifically for software engineers looking for opportunities in the United States and Canada.
+            Reblet is a job board for the United States and Canada. It started with software internships and new grad roles, and now lists every kind of job from the companies it follows.
           </p>
 
           <section>
             <h2 className="text-xl font-semibold text-gray-800 mb-3 dark:text-zinc-200">Our Mission</h2>
             <p>
-              Job searching shouldn&apos;t feel like scrolling through an endless feed of irrelevant listings. We built Reblet to cut through the noise - every job on our platform is handpicked and verified, so you spend less time searching and more time applying to roles that actually matter.
+              Job searching shouldn&apos;t feel like scrolling through an endless feed of irrelevant listings. We built Reblet to cut through the noise - jobs come from companies' own career pages, so you spend less time searching and more time applying to roles that are really open.
             </p>
           </section>
 
@@ -52,22 +52,22 @@ export default async function AboutPage() {
               <li className="flex gap-3">
                 <span className="text-green-500 font-bold text-lg mt-0.5">✓</span>
                 <div>
-                  <strong className="text-gray-800 dark:text-zinc-200">Curated listings</strong>
-                  <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">Every job is reviewed before it goes live. No spam, no duplicates, no ghost listings.</p>
+                  <strong className="text-gray-800 dark:text-zinc-200">Straight from the source</strong>
+                  <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">Jobs are read from companies' own career pages and taken down when the company closes them, with repeats of the same role left out.</p>
                 </div>
               </li>
               <li className="flex gap-3">
                 <span className="text-green-500 font-bold text-lg mt-0.5">✓</span>
                 <div>
-                  <strong className="text-gray-800 dark:text-zinc-200">Software engineering focus</strong>
-                  <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">We only list software engineering roles - from internships to senior positions. No unrelated jobs cluttering your search.</p>
+                  <strong className="text-gray-800 dark:text-zinc-200">Every kind of role</strong>
+                  <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">Software, data, hardware, product, sales, operations and more, from internships to senior positions, with filters to keep only what you want.</p>
                 </div>
               </li>
               <li className="flex gap-3">
                 <span className="text-green-500 font-bold text-lg mt-0.5">✓</span>
                 <div>
                   <strong className="text-gray-800 dark:text-zinc-200">Apply directly</strong>
-                  <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">Apply to company-posted jobs right on Reblet with your resume. No redirects, no account walls.</p>
+                  <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">Apply on the company's own site, or right on Reblet for jobs companies post here.</p>
                 </div>
               </li>
               <li className="flex gap-3">
@@ -97,7 +97,7 @@ export default async function AboutPage() {
           <section>
             <h2 className="text-xl font-semibold text-gray-800 mb-3 dark:text-zinc-200">For Employers</h2>
             <p className="mb-4">
-              Looking to hire software engineers? Post your jobs on Reblet and reach a focused audience of qualified candidates. Company-posted jobs get premium placement with your logo, description, and a direct apply button.
+              Looking to hire? Post your jobs on Reblet and reach students, new grads and experienced professionals. Company-posted jobs get premium placement with your logo, description, and a direct apply button.
             </p>
             <Link
               href="/employers"

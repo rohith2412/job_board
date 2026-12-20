@@ -8,6 +8,7 @@ import { COMPANY_LOGOS_TAG, companyLogoTag } from "@/lib/company-logos";
 import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 import { splitMulti } from "@/lib/multi-filter";
 import { levelsCondition } from "@/lib/job-levels";
+import { buildPlaces, findPlace, LIST_ROLES, payRange, ROLE_BY_SLUG, roleCondition, type LabelRow, type ListFacts, type ListPlace } from "@/lib/job-lists";
 
 export interface JobFilters {
   search?: string;
@@ -19,19 +20,130 @@ export interface JobFilters {
   remote?: boolean;
   // Role words chosen from the suggestions (joined with "|"): a job matches if its title has any of them.
   roles?: string;
+  // One of the list pages' roles and places, by address (lib/job-lists.ts).
+  listRole?: string;
+  listPlace?: string;
   // Only jobs that state their pay.
   withPay?: boolean;
   dateDays?: number;
 }
 
-// Every distinct location of listed jobs, grouped by the countries each one names.
+// Every location of listed jobs, grouped by the countries each one names.
 async function locationsByCountry() {
-  const locations = (await SavedJob.distinct("location", { featured: true })) as string[];
   const map = new Map<string, string[]>();
-  for (const location of locations) {
-    for (const country of jobCountries(location)) map.set(country, [...(map.get(country) ?? []), location]);
-  }
+  for (const { label } of await getListRows()) for (const country of jobCountries(label)) map.set(country, [...(map.get(country) ?? []), label]);
   return map;
+}
+
+// The condition for "in one of these places". Most jobs are in the US, so naming the places that aren't is far
+// shorter to send than naming all that are (and takes in a place first seen since the summary was read).
+async function inPlaces(labels: string[]) {
+  const rows = await getListRows();
+  if (labels.length <= rows.length / 2) return { location: { $in: labels } };
+  const chosen = new Set(labels);
+  return { location: { $nin: ["", ...rows.filter((r) => !chosen.has(r.label)).map((r) => r.label)] } };
+}
+
+// ---- List pages (lib/job-lists.ts) ----
+
+// Every location the open jobs name, how many jobs each has, and how many of those are in each role: what all the
+// list pages, their links and the sitemap are counted from. The database sends about 90 KB a second, so it answers in
+// as few bytes as it can (a letter per role), and one answer is shared by every running copy of the site for an hour.
+const ROLE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+export type ListRow = LabelRow & { roles: Record<string, number> };
+
+export async function getListRows(): Promise<ListRow[]> {
+  "use cache";
+  cacheLife("hours");
+  return (await readListRows()).map(([label, jobs, newest, letters]) => {
+    const roles: Record<string, number> = {};
+    for (const letter of letters) {
+      const { slug } = LIST_ROLES[ROLE_LETTERS.indexOf(letter)];
+      roles[slug] = (roles[slug] ?? 0) + 1;
+    }
+    return { label, jobs, newest, roles };
+  });
+}
+
+async function readListRows(): Promise<[label: string, jobs: number, newest: string, letters: string][]> {
+  "use cache: remote";
+  cacheLife("hours");
+  await connectDB();
+  const intern = { $or: [{ $eq: ["$experienceType", "Internship"] }, { $regexMatch: { input: "$title", regex: "\\bintern(ship)?s?\\b|\\bco-?op\\b", options: "i" } }] };
+  const letters = { $concat: LIST_ROLES.map((r, i) => ({ $cond: [{ $and: [{ $eq: ["$intern", Boolean(r.intern)] }, { $regexMatch: { input: "$title", regex: r.re, options: "i" } }] }, ROLE_LETTERS[i], ""] })) };
+  const rows = await SavedJob.aggregate<{ _id: string; n: number; t: Date | null; r: string[] }>([
+    { $match: { featured: true } },
+    { $project: { location: 1, createdAt: 1, title: 1, intern } },
+    { $project: { location: 1, createdAt: 1, r: letters } },
+    { $group: { _id: "$location", n: { $sum: 1 }, t: { $max: "$createdAt" }, r: { $push: { $cond: [{ $eq: ["$r", ""] }, "$$REMOVE", "$r"] } } } },
+    { $sort: { _id: 1 } },
+  ]);
+  return rows.map((row) => [row._id ?? "", row.n, (row.t ?? new Date(0)).toISOString(), row.r.join("")]);
+}
+
+// Every place the open jobs name, with how many each has.
+export async function getPlaces(): Promise<ListPlace[]> {
+  "use cache";
+  cacheLife("hours");
+  return buildPlaces((await getListRows()).filter((r) => r.label));
+}
+
+export type Count = { slug: string; jobs: number; newest: string };
+
+function tally(rows: ListRow[]): Count[] {
+  const counts = new Map<string, Count>();
+  for (const row of rows) {
+    for (const [slug, jobs] of Object.entries(row.roles)) {
+      const c = counts.get(slug) ?? { slug, jobs: 0, newest: "" };
+      counts.set(slug, { slug, jobs: c.jobs + jobs, newest: row.newest > c.newest ? row.newest : c.newest });
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.jobs - a.jobs);
+}
+
+// How many open jobs each role has, in one place or everywhere.
+export async function getRoleCounts(place?: string): Promise<Count[]> {
+  const rows = await getListRows();
+  if (!place) return tally(rows);
+  const labels = new Set(findPlace(await getPlaces(), place)?.labels);
+  return tally(rows.filter((r) => labels.has(r.label)));
+}
+
+// Every role's count in every place (or one role's), most jobs first. Not in the US as a whole: that is nearly every
+// job the role's own page lists already.
+export async function getRolePlaceCounts(role?: string): Promise<(Count & { place: string })[]> {
+  const byLabel = new Map((await getListRows()).map((r) => [r.label, r]));
+  return (await getPlaces())
+    .filter((p) => p.slug !== "united-states")
+    .flatMap((p) => tally(p.labels.flatMap((l) => byLabel.get(l) ?? [])).map((c) => ({ ...c, place: p.slug })))
+    .filter((c) => !role || c.slug === role)
+    .sort((a, b) => b.jobs - a.jobs);
+}
+
+// What a list page says about its own jobs: who has the most, what they pay, how many are remote or new.
+export async function getListFacts(filters: JobFilters, currency: "USD" | "CAD" = "USD"): Promise<ListFacts> {
+  "use cache: remote";
+  cacheLife("hours");
+  await connectDB();
+  const query = await buildFilterQuery(filters);
+  const [companies, paid, remote, newWeek] = await Promise.all([
+    SavedJob.aggregate<{ top: { _id: string; jobs: number }[]; all: { n: number }[] }>([
+      { $match: query },
+      { $group: { _id: "$company", jobs: { $sum: 1 } } },
+      { $facet: { top: [{ $sort: { jobs: -1, _id: 1 } }, { $limit: 12 }], all: [{ $count: "n" }] } },
+    ]),
+    // The newest 1,000 are plenty for a range.
+    SavedJob.find({ $and: [query, { salary: { $nin: ["", null] } }] }).sort({ createdAt: -1 }).limit(1_000).select("salary -_id").lean() as unknown as Promise<{ salary: string }[]>,
+    SavedJob.countDocuments({ $and: [query, { location: { $regex: /remote/i } }] }),
+    SavedJob.countDocuments({ $and: [query, { createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } }] }),
+  ]);
+  return {
+    companies: (companies[0]?.top ?? []).map((c) => ({ name: c._id, jobs: c.jobs })),
+    companyCount: companies[0]?.all[0]?.n ?? 0,
+    pay: payRange(paid.map((p) => p.salary), currency),
+    remote,
+    newWeek,
+  };
 }
 
 async function buildFilterQuery(filters: JobFilters) {
@@ -46,21 +158,28 @@ async function buildFilterQuery(filters: JobFilters) {
       { company: { $regex: escaped, $options: "i" } },
       { location: { $regex: escaped, $options: "i" } },
       ...patterns.map((p) => ({ location: { $regex: p, $options: "i" } })),
-      ...(country ? [{ location: { $in: byCountry?.get(country) ?? [] } }] : []),
+      ...(country ? [await inPlaces(byCountry?.get(country) ?? [])] : []),
     ];
   }
 
   // Several locations (and Remote) can be chosen together: a job matches if it is in any of them.
-  const places: Record<string, unknown>[] = splitMulti(filters.location).map((place) =>
-    place.startsWith("^")
-      ? { location: { $regex: place, $options: "i" } }
-      : byCountry?.has(place)
-        ? { location: { $in: byCountry.get(place) } }
-        : { location: place },
+  const places: Record<string, unknown>[] = await Promise.all(
+    splitMulti(filters.location).map(async (place) =>
+      place.startsWith("^") ? { location: { $regex: place, $options: "i" } } : byCountry?.has(place) ? inPlaces(byCountry.get(place)!) : { location: place },
+    ),
   );
   if (filters.remote) places.push({ location: { $regex: /remote/i } });
   if (places.length === 1) Object.assign(query, places[0]);
   else if (places.length > 1) query.$and = [...(query.$and ?? []), { $or: places }];
+
+  if (filters.listPlace) {
+    const place = findPlace(await getPlaces(), filters.listPlace);
+    query.$and = [...(query.$and ?? []), place ? await inPlaces(place.labels) : { _id: null }];
+  }
+  if (filters.listRole) {
+    const role = ROLE_BY_SLUG.get(filters.listRole);
+    query.$and = [...(query.$and ?? []), role ? roleCondition(role) : { _id: null }];
+  }
 
   if (filters.company) {
     query.company = filters.company;
@@ -106,18 +225,18 @@ export async function getJobBySlug(slug: string) {
 // slow enough to fail deploys. These return only what each page needs.
 
 // One row per company with published jobs: its name, how many and where.
-export async function getCompanySummaries(): Promise<{ company: string; count: number; locations: string[] }[]> {
+export async function getCompanySummaries(): Promise<{ company: string; count: number; locations: string[]; newest?: string }[]> {
   "use cache";
   cacheLife("hours");
   await connectDB();
-  const rows = await SavedJob.aggregate<{ _id: string; count: number; locations: string[] }>([
+  const rows = await SavedJob.aggregate<{ _id: string; count: number; locations: string[]; newest?: Date }>([
     { $match: { featured: true } },
-    { $group: { _id: "$company", count: { $sum: 1 }, locations: { $addToSet: "$location" } } },
+    { $group: { _id: "$company", count: { $sum: 1 }, locations: { $addToSet: "$location" }, newest: { $max: "$createdAt" } } },
     { $sort: { _id: 1 } },
   ]);
   return rows
     .filter((r) => r._id)
-    .map((r) => ({ company: r._id, count: r.count, locations: r.locations.filter(Boolean).sort().slice(0, 8) }));
+    .map((r) => ({ company: r._id, count: r.count, locations: r.locations.filter(Boolean).sort().slice(0, 8), newest: r.newest?.toISOString() }));
 }
 
 // One company's published jobs, for its page.
@@ -179,6 +298,19 @@ export async function getCompanyLogo(company: string): Promise<string> {
   return own?.logo || feed?.logo || "";
 }
 
+// The logos of the companies on one page of a list.
+export async function getLogosFor(companies: string[]): Promise<Record<string, string>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(COMPANY_LOGOS_TAG);
+  await connectDB();
+  const [own, feed] = (await Promise.all([
+    Company.find({ name: { $in: companies }, logo: { $ne: "" } }).select("name logo -_id").lean(),
+    CompanyLogo.find({ name: { $in: companies } }).select("name logo -_id").lean(),
+  ])) as unknown as { name: string; logo: string }[][];
+  return Object.fromEntries([...feed, ...own].map((c) => [c.name, c.logo]));
+}
+
 // Employer-uploaded logos win over the logos saved for feed companies.
 export async function getCompanyLogos(): Promise<Record<string, string>> {
   "use cache";
@@ -205,6 +337,7 @@ export async function getPaginatedFeaturedJobs(page: number, pageSize: number, f
     .sort({ createdAt: -1 })
     .skip((page - 1) * pageSize)
     .limit(pageSize)
+    .select("-_id slug title company location salary link experienceType createdAt source applyUrl")
     .lean();
   return JSON.parse(JSON.stringify(jobs));
 }
@@ -317,6 +450,15 @@ export async function getFeaturedJobsCount(filters: JobFilters = {}) {
   await connectDB();
   const query = await buildFilterQuery(filters);
   return SavedJob.countDocuments(query);
+}
+
+// What the filters beside a list offer: the kinds of job, and whole countries rather than every location.
+export async function getFilterChoices(): Promise<{ countries: string[]; types: string[] }> {
+  "use cache";
+  cacheLife("hours");
+  await connectDB();
+  const [byCountry, types] = await Promise.all([locationsByCountry(), SavedJob.distinct("experienceType", { featured: true }) as unknown as Promise<string[]>]);
+  return { countries: [...byCountry.keys()].sort(), types: types.filter((t) => t && t !== "Co-op").sort() };
 }
 
 export async function getJobFilterOptions() {

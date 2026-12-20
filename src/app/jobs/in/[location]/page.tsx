@@ -1,95 +1,48 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { FilteredJobsPage } from "@/lib/filtered-jobs";
-import { getJobFilterOptions } from "@/lib/data";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getFeaturedJobsCount, getPlaces } from "@/lib/data";
+import { FilteredJobsPage, listMetadata } from "@/lib/filtered-jobs";
+import { findPlace } from "@/lib/job-lists";
+import { placeLinks, placePath, placeRoleLinks } from "@/lib/list-links";
 
 export const instant = false;
 
-function extractCity(location: string): string {
-  return location
-    .replace(/\s*\(.*?\)\s*/g, "")
-    .split(",")[0]
-    .trim();
+type Props = { params: Promise<{ location: string }>; searchParams: Promise<Record<string, string | undefined>> };
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const place = findPlace(await getPlaces(), (await params).location);
+  if (!place) return { title: "Not found | Reblet", robots: { index: false } };
+  const total = await getFeaturedJobsCount({ listPlace: place.slug });
+  return listMetadata({
+    path: placePath(place.slug),
+    title: `Jobs in ${place.name}: ${total.toLocaleString("en-US")} Open Now`,
+    description: `Jobs open now in ${place.name}: engineering, sales, product, operations, internships and more, from company career pages, updated daily.`,
+    total,
+    searchParams,
+  });
 }
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-function citySlug(location: string): string {
-  return slugify(extractCity(location));
-}
-
-export async function generateStaticParams() {
-  const options = await getJobFilterOptions();
-  const seen = new Set<string>();
-  const params: { location: string }[] = [];
-  for (const loc of options.locations) {
-    const slug = citySlug(loc);
-    if (!slug || slug === "remote" || seen.has(slug)) continue;
-    seen.add(slug);
-    params.push({ location: slug });
-    if (params.length >= 30) break;
-  }
-  return params;
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ location: string }>;
-}): Promise<Metadata> {
+export default async function LocationJobsPage({ params, searchParams }: Props) {
   const { location } = await params;
-  const options = await getJobFilterOptions();
-  const matched = options.locations.find(
-    (loc: string) => citySlug(loc) === location
-  );
-  const city = matched ? extractCity(matched) : location.split("-").map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-
-  return {
-    title: `Software Engineering Jobs in ${city} | Reblet`,
-    description: `SWE internships and full-time roles in ${city}. Salary info included where available.`,
-    openGraph: {
-      title: `Software Engineering Jobs in ${city}`,
-      description: `SWE internships and full-time roles in ${city}.`,
-      type: "website",
-      url: `https://www.reblet.com/jobs/in/${location}`,
-      siteName: "Reblet",
-    },
-    alternates: {
-      canonical: `https://www.reblet.com/jobs/in/${location}`,
-    },
-  };
-}
-
-export default async function LocationJobsPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ location: string }>;
-  searchParams: Promise<Record<string, string | undefined>>;
-}) {
-  const { location } = await params;
-  const options = await getJobFilterOptions();
-
-  const matched = options.locations.find(
-    (loc: string) => citySlug(loc) === location
-  );
-
-  if (!matched) notFound();
-
-  const city = extractCity(matched);
-  const escaped = city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
+  const place = findPlace(await getPlaces(), location);
+  if (!place) notFound();
+  if (place.slug !== location) permanentRedirect(placePath(place.slug));
+  const [roles, cities, regions] = await Promise.all([placeRoleLinks(place, 24), placeLinks(["city"], 12, place.slug), placeLinks(["country", "region"], 12, place.slug)]);
   return (
     <FilteredJobsPage
-      filters={{ location: `^${escaped}` }}
+      filters={{ listPlace: place.slug }}
       searchParams={searchParams}
-      heading={`SWE Jobs in ${city}`}
-      subheading={`SWE internships and full-time roles in ${city}.`}
+      path={placePath(place.slug)}
+      heading={`Jobs in ${place.name}`}
+      what={`jobs in ${place.name}`}
+      currency={place.country === "CA" ? "CAD" : "USD"}
+      crumbs={[["Places", "/jobs/in"]]}
+      base={place.kind === "country" ? `location=${place.country === "CA" ? "Canada" : "United+States"}` : `q=${encodeURIComponent(place.short.replace(/ State$/, ""))}`}
+      links={[
+        { title: `Jobs in ${place.short} by role`, links: roles },
+        { title: "Other cities", links: cities },
+        { title: "States, provinces and countries", links: regions },
+      ]}
     />
   );
 }

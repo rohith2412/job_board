@@ -3,17 +3,11 @@
 // that it becomes an index naming the files: /sitemaps/pages.xml for everything but jobs, and /sitemaps/jobs-<n>.xml for each 22,000 jobs,
 // oldest first so a file's contents stay put as new jobs arrive. Those files are always served.
 import type { MetadataRoute } from "next";
-import { getCompanySummaries, getJobFilterOptions, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
+import { getCompanySummaries, getPlaces, getRoleCounts, getRolePlaceCounts, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
+import { MIN_COMBO_JOBS, MIN_LIST_JOBS } from "@/lib/job-lists";
 import { slugifyCompany } from "@/lib/utils";
 import { getAllPosts } from "@/lib/blog";
 import { getIndexablePosts, getIndexableTopics, postUrl, profileUrl, topicUrl, SITE_URL } from "@/lib/post-seo";
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 type Entry = MetadataRoute.Sitemap[number];
 
@@ -63,111 +57,33 @@ export async function sitemapFileXml(file: string) {
 export async function jobEntries(chunk: number): Promise<Entry[]> {
   return (await getSitemapJobs(chunk)).map((job) => ({
     url: `https://www.reblet.com/jobs/${job.slug}`,
-    lastModified: job.createdAt ? new Date(job.createdAt) : new Date(),
+    ...(job.createdAt && { lastModified: new Date(job.createdAt) }),
     // No changefreq or priority: Google ignores both, and on every job they're a third of the file.
   }));
 }
 
-// Everything but the jobs.
+// Everything but the jobs. Dates are when a page last gained something; pages with no such date carry none, since
+// Google stops trusting dates that always say "today".
 export async function pageEntries(): Promise<Entry[]> {
-  const [companySummaries, filterOptions, posts, topics] = await Promise.all([
-    getCompanySummaries(),
-    getJobFilterOptions(),
-    getIndexablePosts(),
-    getIndexableTopics(),
-  ]);
+  const [companies, places, roles, combos, posts, topics] = await Promise.all([getCompanySummaries(), getPlaces(), getRoleCounts(), getRolePlaceCounts(), getIndexablePosts(), getIndexableTopics()]);
+  const page = (path: string, newest?: string): Entry => ({ url: `${SITE_URL}${path}`, ...(newest && { lastModified: new Date(newest) }) });
+  const newest = places.reduce((max, p) => (p.newest > max ? p.newest : max), "");
 
-  const companies = companySummaries.map((c) => c.company);
-
-  const staticPages: MetadataRoute.Sitemap = [
-    // reblet.com redirects to the feed, so the feed is the home page search engines should list.
-    {
-      url: `${SITE_URL}/feed`,
-      lastModified: posts[0] ? new Date(posts[0].lastModified) : new Date(),
-      changeFrequency: "hourly",
-      priority: 1,
-    },
-    // /jobs itself needs sign-in, so it isn't listed; each job and the internship, new-grad, remote and city lists are.
-    {
-      url: "https://www.reblet.com/companies",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: "https://www.reblet.com/employers",
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
-    {
-      url: "https://www.reblet.com/hiring-report",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-    {
-      url: "https://www.reblet.com/jobs/internships",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: "https://www.reblet.com/jobs/new-grad",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: "https://www.reblet.com/jobs/remote",
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-    {
-      url: "https://www.reblet.com/blog",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.6,
-    },
-    {
-      url: "https://www.reblet.com/about",
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.3,
-    },
-    {
-      url: "https://www.reblet.com/contact",
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.3,
-    },
+  const staticPages: Entry[] = [
+    page("/jobs", newest),
+    page("/feed", posts[0]?.lastModified),
+    ...["/jobs/internships", "/jobs/new-grad", "/jobs/remote", "/jobs/roles", "/jobs/in", "/companies", "/hiring-report"].map((p) => page(p, newest)),
+    ...["/employers", "/blog", "/about", "/contact"].map((p) => page(p)),
   ];
 
-  const companyPages: MetadataRoute.Sitemap = companies.map(
-    (company: string) => ({
-      url: `https://www.reblet.com/companies/${slugifyCompany(company)}`,
-      lastModified: new Date(),
-      changeFrequency: "weekly" as const,
-      priority: 0.6,
-    })
-  );
+  // Only lists with enough jobs; the rest ask to stay out of search until they have more.
+  const listPages: Entry[] = [
+    ...roles.filter((r) => r.jobs >= MIN_LIST_JOBS).map((r) => page(`/jobs/roles/${r.slug}`, r.newest)),
+    ...places.filter((p) => p.jobs >= MIN_LIST_JOBS).map((p) => page(`/jobs/in/${p.slug}`, p.newest)),
+    ...combos.filter((c) => c.jobs >= MIN_COMBO_JOBS).map((c) => page(`/jobs/roles/${c.slug}/${c.place}`, c.newest)),
+  ];
 
-  const seenCitySlugs = new Set<string>();
-  const locationPages: MetadataRoute.Sitemap = [];
-  for (const location of filterOptions.locations) {
-    const city = location.replace(/\s*\(.*?\)\s*/g, "").split(",")[0].trim();
-    const cs = slugify(city);
-    if (!cs || cs === "remote" || seenCitySlugs.has(cs)) continue;
-    seenCitySlugs.add(cs);
-    locationPages.push({
-      url: `https://www.reblet.com/jobs/in/${cs}`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
-      priority: 0.6,
-    });
-    if (locationPages.length >= 50) break;
-  }
+  const companyPages: Entry[] = companies.map((c) => page(`/companies/${slugifyCompany(c.company)}`, c.newest));
 
   const blogPages: MetadataRoute.Sitemap = getAllPosts().map((post) => ({
     url: `https://www.reblet.com/blog/${post.slug}`,
@@ -202,5 +118,5 @@ export async function pageEntries(): Promise<Entry[]> {
     priority: 0.4,
   }));
 
-  return [...staticPages, ...topicPages, ...postPages, ...profilePages, ...companyPages, ...locationPages, ...blogPages];
+  return [...staticPages, ...topicPages, ...postPages, ...profilePages, ...listPages, ...companyPages, ...blogPages];
 }

@@ -36,6 +36,22 @@ describe("parseJobLocation for Google's job listings", () => {
     ["San Diego, CA - Remote", { locality: "San Diego", region: "CA", country: "US" }],
     ["California", { locality: "", region: "California", country: "US" }],
     ["Ontario", { locality: "", region: "Ontario", country: "CA" }],
+    ["New York", { locality: "New York", region: "NY", country: "US" }],
+    ["Albuquerque, New Mexico", { locality: "Albuquerque", region: "New Mexico", country: "US" }],
+    ["Paris, TX", { locality: "Paris", region: "TX", country: "US" }],
+    ["London, Ontario, Canada", { locality: "London", region: "Ontario", country: "CA" }],
+    ["Toronto, CA", { locality: "Toronto", region: "ON", country: "CA" }],
+    ["Hybrid - Denver", { locality: "Denver", region: "CO", country: "US" }],
+    ["San Francisco Hub", { locality: "San Francisco", region: "CA", country: "US" }],
+    ["WA - Seattle", { locality: "Seattle", region: "WA", country: "US" }],
+    ["California, Santa Clara", { locality: "Santa Clara", region: "California", country: "US" }],
+    ["319 N Bernardo Ave, Mountain View, CA 94043", { locality: "Mountain View", region: "CA", country: "US" }],
+    ["Cambridge, MA USA", { locality: "Cambridge", region: "MA", country: "US" }],
+    ["Dallas, TX - Headquarters", { locality: "Dallas", region: "TX", country: "US" }],
+    ["Washington, District of Columbia", { locality: "Washington", region: "District of Columbia", country: "US" }],
+    ["Wilmington, DE", { locality: "Wilmington", region: "DE", country: "US" }],
+    ["Olathe KS", { locality: "Olathe", region: "KS", country: "US" }],
+    ["California, United States", { locality: "", region: "California", country: "US" }],
   ])("%s", (raw, place) => {
     expect(parseJobLocation(raw).places).toEqual([place]);
   });
@@ -52,6 +68,18 @@ describe("parseJobLocation for Google's job listings", () => {
     expect(p.countries).toEqual(countries);
     expect(p.remote).toBe(remote);
     if (remote) expect(p.remoteCountries).toEqual(countries);
+  });
+
+  it.each(["London", "London, United Kingdom", "Brazil - Rio de Janeiro", "Perth, WA, Australia", "San Jose, Costa Rica", "São Paulo", "Antwerp", "Remote - UK", "Berlin, DE", "IN - Jaipur"])("claims no US or Canadian place for %s", (raw) => {
+    const p = parseJobLocation(raw);
+    expect([p.places, p.countries, p.remoteCountries]).toEqual([[], [], []]);
+  });
+
+  it("never takes a Canadian city for a US one", () => {
+    for (const city of ["Edmonton", "Burnaby, BC", "Waterloo / Ontario", "Toronto, CAN"]) {
+      const p = parseJobLocation(city);
+      expect(new Set([...p.places.map((x) => x.country), ...p.countries])).toEqual(new Set(["CA"]));
+    }
   });
 
   it("keeps several places", () => {

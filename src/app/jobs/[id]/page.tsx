@@ -6,6 +6,11 @@ import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
 import { prettyLocation } from "@/lib/place-names";
 import JobView from "@/components/JobView";
 import { jobSeoTitle, jobSeoDescription } from "@/lib/job-seo";
+import { listsFor } from "@/lib/job-lists";
+import { parsePay } from "@/lib/pay";
+
+// The job boards the engine reads every few hours (lib/career-pages), closing what's gone.
+const WATCHED_SOURCES = new Set(["Greenhouse", "Lever", "Ashby", "SmartRecruiters", "Workday", "Workable", "Recruitee", "BambooHR", "Personio", "Company career page"]);
 
 // Build only the newest jobs ahead of time; building every job page made deploys slow and fail at thousands of jobs.
 // Any other job page is built on its first visit and cached.
@@ -78,15 +83,11 @@ export default async function JobDetailPage({
 
   const parsedLocation = parseJobLocation(prettyLocation(job.location));
 
-  const postedDate = job.createdAt
-    ? new Date(job.createdAt).toISOString().split("T")[0]
-    : "2026-10-25";
-
-  const validThrough = job.createdAt
-    ? new Date(new Date(job.createdAt).getTime() + 90 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0]
-    : "2027-01-23";
+  const day = (ms: number) => new Date(ms).toISOString().split("T")[0];
+  const posted = job.createdAt ? new Date(job.createdAt).getTime() : null;
+  // Jobs read from a company's own board leave the site when the company takes them down, so they carry no end date
+  // (Google asks for none when it isn't known). Others are taken as open for 90 days.
+  const watched = WATCHED_SOURCES.has(job.source);
 
   const employmentTypeMap: Record<string, string> = {
     "Full-time": "FULL_TIME",
@@ -105,30 +106,15 @@ export default async function JobDetailPage({
     return "FULL_TIME";
   };
 
-  const parseSalary = (salary: string) => {
-    const nums = salary.match(/[\d,]+\.?\d*/g)?.map((n) => parseFloat(n.replace(/,/g, ""))) || [];
-    let unitText = "YEAR";
-    if (/\/\s*h(ou)?r\b|per hour|an hour|hourly/i.test(salary)) unitText = "HOUR";
-    else if (/\/mo|per month|monthly/i.test(salary)) unitText = "MONTH";
-    else if (/\/wk|per week|weekly/i.test(salary)) unitText = "WEEK";
-    if (nums.length >= 2) {
-      return { minValue: nums[0], maxValue: nums[1], unitText };
-    }
-    if (nums.length === 1) {
-      return { value: nums[0], unitText };
-    }
-    return { value: salary, unitText };
-  };
-
-  const salaryData = job.salary ? parseSalary(job.salary) : null;
+  const pay = parsePay(job.salary);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
     title: job.title || "Software Engineering Position",
     description: snippet || job.title || "Software engineering role",
-    datePosted: postedDate,
-    validThrough,
+    ...(posted && { datePosted: day(posted), ...(!watched && { validThrough: day(posted + 90 * 24 * 60 * 60 * 1000) }) }),
+    identifier: { "@type": "PropertyValue", name: job.company, value: job.slug },
     hiringOrganization: {
       "@type": "Organization",
       name: job.company || "Unknown",
@@ -161,16 +147,13 @@ export default async function JobDetailPage({
         name: country,
       })),
     }),
-    baseSalary: salaryData
-      ? {
-          "@type": "MonetaryAmount",
-          currency: salaryCurrency(job.salary, parsedLocation),
-          value: {
-            "@type": "QuantitativeValue",
-            ...salaryData,
-          },
-        }
-      : undefined,
+    ...(pay && {
+      baseSalary: {
+        "@type": "MonetaryAmount",
+        currency: pay.currency ?? salaryCurrency(job.salary, parsedLocation),
+        value: { "@type": "QuantitativeValue", unitText: pay.unit, ...(pay.min === pay.max ? { value: pay.min } : { minValue: pay.min, maxValue: pay.max }) },
+      },
+    }),
     employmentType: getEmploymentType(),
     url: `https://www.reblet.com/jobs/${job.slug}`,
   };
@@ -179,6 +162,9 @@ export default async function JobDetailPage({
   // as before; what shrinks is the copy of the page Next stores beside the HTML (three times per page), which
   // otherwise repeats every class name and icon. Vercel bills each stored page by size.
   const text = job.description || snippet;
+  // A job somewhere else, or with nowhere Google could place it, isn't offered as a US or Canadian listing.
+  const placed = parsedLocation.places.length > 0 || parsedLocation.countries.length > 0 || parsedLocation.remoteCountries.length > 0;
+  const lists = listsFor(job.title, job.experienceType || "", job.location || "");
   return (
     <JobView
       id={id}
@@ -203,7 +189,8 @@ export default async function JobDetailPage({
         ...(r.company !== job.company && { company: r.company, logo: logos[r.company] }),
       }))}
       // The description is sent once: left empty here when it's the text above.
-      jsonLd={{ ...jsonLd, description: jsonLd.description === text ? "" : jsonLd.description }}
+      jsonLd={placed ? { ...jsonLd, description: jsonLd.description === text ? "" : jsonLd.description } : null}
+      lists={lists}
     />
   );
 }

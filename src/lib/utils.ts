@@ -18,7 +18,8 @@ export function cleanSnippet(html: string): string {
 }
 
 export function formatSalary(salary: string): string {
-  return salary.replace(/[\d,]+/g, (match) =>
-    Number(match.replace(/,/g, "")).toLocaleString()
+  // Whole numbers only: read as a number, the cents of "$20.05" would become "$20.5".
+  return salary.replace(/(?<![\d.,])\d[\d,]*/g, (match) =>
+    Number(match.replace(/,/g, "")).toLocaleString("en-US") + (match.endsWith(",") ? "," : "")
   );
 }

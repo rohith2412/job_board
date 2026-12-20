@@ -29,12 +29,22 @@ type Props = {
   // company and logo only when it's another company's.
   related: { slug: string; title: string; location: string; company?: string; logo?: string }[];
   // Google's JobPosting data; an empty description means `text`.
-  jsonLd: { description: string; [key: string]: unknown };
+  // Null when the job is nowhere Google lists for.
+  jsonLd: { description: string; [key: string]: unknown } | null;
+  // The list pages this job is in.
+  lists: { href: string; label: string }[];
 };
 
 // A job page's layout. Everything here is in the page's HTML, for people and search engines alike.
-export default function JobView({ id, slug, title, company, companySlug, logo, location, salary, type, remote, createdAt, text, applyHref, prev, next, related, jsonLd }: Props) {
+export default function JobView({ id, slug, title, company, companySlug, logo, location, salary, type, remote, createdAt, text, applyHref, prev, next, related, jsonLd, lists }: Props) {
   const jobUrl = `https://www.reblet.com/jobs/${slug}`;
+  // Jobs / Software Engineer Jobs / this job. Made here from what the page already carries, so it isn't stored twice.
+  const role = lists.find((l) => l.href.startsWith("/jobs/roles/"));
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [{ label: "Jobs", href: "/jobs" }, ...(role ? [role] : []), { label: title, href: `/jobs/${slug}` }].map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.label, item: `https://www.reblet.com${c.href}` })),
+  };
 
   // The apply button, full size in the card and compact in the side panel. Anyone can read the job; applying asks a
   // signed-out visitor to sign in first.
@@ -60,10 +70,13 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
   return (
     <>
       {/* "<" escaped, so a job's text can't close the tag. */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify({ ...jsonLd, description: jsonLd.description || text }).replace(/</g, "\\u003c") }}
-      />
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify({ ...jsonLd, description: asHtml(jsonLd.description || text) }).replace(/</g, "\\u003c") }}
+        />
+      )}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb).replace(/</g, "\\u003c") }} />
       <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:max-w-6xl">
           <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5">
@@ -211,6 +224,19 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                 </section>
               )}
 
+              {lists.length > 0 && (
+                <section aria-labelledby="more-lists" className={`${CARD} p-5`}>
+                  <h2 id="more-lists" className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Keep looking</h2>
+                  <ul className="mt-2 flex flex-col">
+                    {lists.map((l) => (
+                      <li key={l.href}>
+                        <Link href={l.href} prefetch={false} className="block py-1.5 text-sm font-medium text-gray-600 underline-offset-4 hover:text-gray-950 hover:underline dark:text-zinc-400 dark:hover:text-white">{l.label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <section aria-labelledby="share-role" className={`${CARD} p-5`}>
                 <h2 id="share-role" className="text-sm font-semibold text-gray-900 dark:text-zinc-100">Know someone who&apos;d fit?</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">Send this role to a friend.</p>
@@ -227,6 +253,13 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
     </>
   );
 }
+
+// Google wants a job's description as HTML, with its paragraphs marked.
+const asHtml = (text: string) =>
+  text
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${p.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")}</p>`)
+    .join("");
 
 // Square, thin-bordered and black and white, like the job list and the tracker.
 const CARD = "border border-gray-200 bg-white dark:border-white/10 dark:bg-[#09090b]";

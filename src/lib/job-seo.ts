@@ -39,6 +39,8 @@ export function shortLocation(location: string | undefined) {
   const parsed = parseJobLocation(location);
   const first = parsed.places[0];
   if (!first && parsed.remote) return `Remote${parsed.remoteCountries.length ? ` (${parsed.remoteCountries.join(", ")})` : ""}`;
+  // Outside the US and Canada: as the company wrote it.
+  if (!first && !parsed.countries.length) return (location ?? "").trim();
   if (!first) return parsed.countries.map((c) => (c === "CA" ? "Canada" : "United States")).join(" or ");
   const place = [first.locality, first.region].filter(Boolean).join(", ");
   const more = parsed.places.length - 1;
@@ -115,4 +117,18 @@ export function companySeo(company: string, jobs: JobLike[]) {
     158,
   );
   return { title, description };
+}
+
+// ---- Structured data ----
+
+// JSON for a script tag, with "<" escaped so a job's text can't close it.
+export const jsonLdString = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+
+// The trail of pages above this one, which Google shows in place of the address.
+export function breadcrumbJsonLd(trail: [name: string, path: string][]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `https://www.reblet.com${path}` })),
+  };
 }

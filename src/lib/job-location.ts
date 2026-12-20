@@ -24,18 +24,28 @@ function isCanadian(text: string, region: string) {
 
 const COUNTRY_WORDS: Record<string, "US" | "CA"> = {
   "united states": "US", "united states of america": "US", us: "US", usa: "US", "u.s.": "US", "u.s.a.": "US", america: "US",
-  canada: "CA",
+  canada: "CA", can: "CA",
 };
 const countryOf = (text: string) => COUNTRY_WORDS[text.trim().toLowerCase()];
 const isRegion = (text: string) => {
   const t = text.trim();
-  return CA_PROVINCE_CODES.has(t) || US_STATE_SET.has(t) || new RegExp(`^(${US_STATE_NAMES})$`, "i").test(t) || new RegExp(`^${CA_PROVINCE_NAMES.source}$`, "i").test(t);
+  return CA_PROVINCE_CODES.has(t) || US_STATE_SET.has(t) || REGION_NAME.test(t);
 };
 
+// A known city named anywhere in a label ("Hybrid - Denver", "San Francisco Hub"), as "Denver, CO". Short names ("LA",
+// "DC") only count as the whole label: inside one they are usually something else.
+const KNOWN_CITIES = new RegExp(`(?<![a-z])(${Object.keys(CITIES).filter((c) => c.length > 4).sort((a, b) => b.length - a.length).join("|").replace(/\./g, "\\.")})(?![a-z])`);
+function knownCity(text: string): string | undefined {
+  const t = text.toLowerCase();
+  return CITIES[t] ?? CITIES[t.match(KNOWN_CITIES)?.[1] ?? ""];
+}
+
 // One place from a location: "San Francisco Office" → San Francisco, CA; "Canada - Toronto" → Toronto, ON;
-// "Boston - Massachusetts" → Boston, Massachusetts; "Remote - US" or "United States" → only the country.
-// Google's job listings want the state or province with every city, so well-known cities get theirs.
+// "Boston - Massachusetts" → Boston, Massachusetts; "319 N Bernardo Ave, Mountain View, CA 94043" → Mountain View, CA;
+// "Remote - US" or "United States" → only the country. Nothing for anywhere outside the US and Canada, or for a name
+// that could be anywhere: these go to Google as the job's address, so a guess is worse than a gap.
 function placeFrom(part: string): { place?: JobPlace; country?: "US" | "CA" } {
+  if (ABROAD_CODED.test(part)) return {};
   let p = part
     .replace(/\s*[-–]?\s*\b(office|hq|headquarters)\b\.?$/i, "")
     .replace(/\s*[-–]?\s*\bremote\b(\s+(within|in|from|only))?\s*[-–]?\s*/gi, " ")
@@ -48,19 +58,47 @@ function placeFrom(part: string): { place?: JobPlace; country?: "US" | "CA" } {
     if (countryOf(a)) [country, p] = [countryOf(a), b];
     else if (countryOf(b)) [country, p] = [countryOf(b), a];
     else if (isRegion(b)) p = `${a}, ${b}`;
+    else if (isRegion(a)) p = `${b}, ${a}`;
   }
-  if (!p) return country ? { country } : {};
-  let [locality = "", region = ""] = p.split(",").map((s) => s.trim());
-  if (!region && countryOf(locality)) return { country: countryOf(locality) };
-  // A state or province alone ("California", "Ontario"); "CA" alone could be California or Canada, so it stays as is.
-  if (!region && locality !== "CA" && isRegion(locality)) return { place: { locality: "", region: locality, country: country ?? (isCanadian(part, locality) ? "CA" : "US") } };
-  if (region && countryOf(region) && !isRegion(region)) [country, region] = [countryOf(region), ""];
-  if (!region) {
-    const known = CITIES[locality.toLowerCase()];
-    if (known) [locality, region] = known.split(",").map((s) => s.trim());
+  const segments: string[] = [];
+  for (const raw of p.split(",")) {
+    // "TX - Headquarters", "IL 60607", "MA USA", "D.C."
+    let seg = raw.replace(/\s+-\s+.*$/, (rest) => (isRegion(raw.trim().split(/\s+-\s+/)[0]) ? "" : rest)).replace(/\s+(\d{5}(-\d{4})?|[A-Z]\d[A-Z] ?\d[A-Z]\d)$/, "").trim();
+    const named = seg.match(/^(.+?)\s+(USA?|United States|Canada)$/i);
+    if (named && isRegion(named[1])) [seg, country] = [named[1], countryOf(named[2])];
+    if (/^D\.C\.?$/i.test(seg)) seg = "DC";
+    if (countryOf(seg)) country ??= countryOf(seg);
+    else if (seg) segments.push(seg);
   }
-  if (!locality) return country ? { country } : {};
-  return { place: { locality, region, country: country ?? (isCanadian(part, region) ? "CA" : "US") } };
+  if (!segments.length) return country ? { country } : {};
+  const last = segments[segments.length - 1];
+  if (!country && !isRegion(last) && last.replace(ELSEWHERE, "").trim() === "") return {};
+
+  const at = segments.findIndex((seg, i) => i > 0 && isRegion(seg));
+  let locality = "", region = "";
+  // "CA, OR" is two states, not a city.
+  if (at > 0) [locality, region] = [/^[A-Z]{2}$/.test(segments[at - 1]) && isRegion(segments[at - 1]) ? "" : segments[at - 1], segments[at]];
+  // "California, Santa Clara"
+  else if (segments.length > 1 && isRegion(segments[0])) [region, locality] = segments;
+  else [locality] = segments;
+  // "Olathe KS"
+  const tail = !region && locality.match(/^(.+?)\s+([A-Z]{2})$/);
+  if (tail && US_STATE_SET.has(tail[2]) && !/^US$/.test(tail[1])) [, locality, region] = tail;
+  // "Toronto, CA" is Canada's CA, not California's.
+  if (region === "CA" && /, (ON|BC|QC|AB)$/.test(CITIES[locality.toLowerCase()] ?? "")) region = "";
+  if (region) return { place: { locality, region, country: country ?? (isCanadian(part, region) ? "CA" : "US") } };
+
+  // A city the label gives no state for. Companies write "New York" for the city, not the state.
+  const known = ELSEWHERE.test(part) && !country ? undefined : knownCity(segments.join(" , "));
+  if (known) {
+    [locality, region] = known.split(",").map((s) => s.trim());
+    return { place: { locality, region, country: isCanadian("", region) ? "CA" : "US" } };
+  }
+  // A state or province alone ("California", "Ontario"); "CA" alone could be California or Canada, so it isn't a place.
+  if (segments.length === 1 && locality !== "CA" && isRegion(locality)) return { place: { locality: "", region: locality, country: country ?? (isCanadian(part, locality) ? "CA" : "US") } };
+  const [named] = jobCountries(part);
+  country ??= named === "Canada" ? "CA" : named === "United States" ? "US" : undefined;
+  return country ? { country } : {};
 }
 
 export function parseJobLocation(location: string | undefined): ParsedJobLocation {
@@ -70,7 +108,7 @@ export function parseJobLocation(location: string | undefined): ParsedJobLocatio
   const withoutNotes = raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
 
   const found = withoutNotes
-    .split(/\s+or\s+|;|\s·\s|\s\|\s/i)
+    .split(/\s+or\s+|;|\s[·•|/]\s/i)
     .map((part) => part.trim())
     .filter((part) => part && !/^remote$/i.test(part))
     .map(placeFrom);
@@ -83,7 +121,7 @@ export function parseJobLocation(location: string | undefined): ParsedJobLocatio
     if (US_MENTION.test(scope)) remoteCountries.push("US");
     if (/canada/i.test(scope) || CA_PROVINCE_NAMES.test(scope)) remoteCountries.push("CA");
     if (remoteCountries.length === 0) remoteCountries.push(...new Set([...places.map((p) => p.country), ...countries]));
-    if (remoteCountries.length === 0) remoteCountries.push("US");
+    if (remoteCountries.length === 0 && !ELSEWHERE.test(raw)) remoteCountries.push("US");
   }
 
   return { places, remote, remoteCountries, countries };
@@ -91,7 +129,7 @@ export function parseJobLocation(location: string | undefined): ParsedJobLocatio
 
 // Currency for structured data: explicit in the salary text, otherwise inferred from where the job is.
 export function salaryCurrency(salary: string, parsed: ParsedJobLocation): "USD" | "CAD" {
-  if (/\bCAD\b|C\$/.test(salary)) return "CAD";
+  if (/\bCAD\b|CA?\$/.test(salary)) return "CAD";
   if (/\bUSD\b|US\$/.test(salary)) return "USD";
   const countries = new Set([...parsed.places.map((p) => p.country), ...parsed.remoteCountries]);
   return countries.size === 1 && countries.has("CA") ? "CAD" : "USD";
@@ -102,6 +140,10 @@ const US_STATE_CODES =
 const US_STATE_NAMES =
   "alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming";
 const US_STATE_SET = new Set(US_STATE_CODES.split("|"));
+const REGION_NAME = new RegExp(`^(${US_STATE_NAMES}|district of columbia|${CA_PROVINCE_NAMES.source})$`, "i");
+// Cities abroad whose country or province code is also a state's: "Berlin, DE", "Jaipur, IN", "Hilversum, NH".
+const ABROAD = /\b(berlin|munich|m[üu]nchen|hamburg|frankfurt|cologne|k[öo]ln|d[üu]sseldorf|stuttgart|india|bangalore|bengaluru|hyderabad|pune|mumbai|jaipur|chennai|gurgaon|gurugram|noida|delhi|kolkata|hilversum|amsterdam|haarlem)\b/i;
+const ABROAD_CODED = new RegExp(`${ABROAD.source},\\s*(DE|IN|NH)\\b|\\b(DE|IN)\\s*[-–]\\s*${ABROAD.source}`, "i");
 // Names match in any case; state codes and "US" only in capitals, so words like "or" and "us" don't count.
 const US_NAMES = new RegExp(`\\b(united states|usa|u\\.s\\.|d\\.c\\.|${US_STATE_NAMES})\\b`, "i");
 const US_CODES = new RegExp(`(^|[\\s,(])(US|${US_STATE_CODES})\\b`);
@@ -122,7 +164,7 @@ const ELSEWHERE =
 // Country names a job location mentions ("Toronto, ON or Palo Alto, CA" → Canada and United States).
 // Locations that name no country, like "Remote" or "Multiple Locations", get none.
 export function jobCountries(location: string | undefined): string[] {
-  const text = location ?? "";
+  const text = (location ?? "").replace(ABROAD_CODED, "");
   const countries: string[] = [];
   const canada = CANADA_PATTERN.test(text) || /\bCAN\b/.test(text);
   const us = US_NAMES.test(text) || US_CODES.test(text);
@@ -176,7 +218,7 @@ export function locationSearchTerms(query: string): { patterns: string[]; countr
 
 // A state or province as its two-letter code: "California" → "CA", "Québec" → "QC", "TX" → "TX". Unknown → "".
 export function regionCode(region: string): string {
-  const r = region.trim();
+  const r = region.trim().replace(/^D\.C\.?$/i, "DC");
   if (US_STATE_SET.has(r.toUpperCase()) || CA_PROVINCE_CODES.has(r.toUpperCase())) return r.toUpperCase();
   const name = r.toLowerCase();
   const us = Object.entries(STATES).find(([, n]) => n === name);

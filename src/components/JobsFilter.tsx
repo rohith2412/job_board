@@ -125,6 +125,7 @@ export default function JobsFilter({
   hasFilters,
   heading,
   startQs,
+  base,
   signedIn = true,
 }: {
   jobs: Job[];
@@ -138,6 +139,8 @@ export default function JobsFilter({
   heading?: React.ReactNode;
   // The filters the page opened with on its own, when the address names none.
   startQs?: string;
+  // A list page's own filters as /jobs knows them: choosing a filter there opens /jobs, which keeps these too.
+  base?: string;
   // Signed out on /jobs, Apply asks you to sign in. Pages that don't pass it (the landing pages) let anyone apply.
   signedIn?: boolean;
 }) {
@@ -172,6 +175,7 @@ export default function JobsFilter({
 
   const updateFilters = useCallback((updates: Record<string, string | null>, { replace = false } = {}) => {
     const params = new URLSearchParams(searchParams.toString());
+    for (const [k, v] of new URLSearchParams(base)) if (!params.has(k)) params.set(k, v);
     params.delete("page");
     params.delete("all");
     for (const [key, value] of Object.entries(updates)) {
@@ -190,7 +194,7 @@ export default function JobsFilter({
       if (replace) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
     });
-  }, [searchParams, router, setShownQs]);
+  }, [searchParams, router, setShownQs, base]);
 
   useEffect(() => {
     if (searchInput === sentSearch.current) return;
