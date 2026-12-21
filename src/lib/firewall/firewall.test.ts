@@ -11,6 +11,7 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
 const GOOGLEBOT = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 const BINGBOT = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)";
 const META = "meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)";
+const PERPLEXITY = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)";
 
 // What a real Chrome sends.
 const browser = { secFetchMode: "navigate", secChUa: '"Chromium";v="156", "Google Chrome";v="156"', acceptLanguage: "en-US,en;q=0.9" };
@@ -154,8 +155,23 @@ describe("the whole firewall", () => {
   });
 
   it("gives declared crawlers a higher limit", async () => {
-    for (let i = 0; i < 120; i++) expect(await inspect(person({ userAgent: META, ip: "31.13.103.1", now: NOW }), { fetcher })).toBeNull();
-    expect(await inspect(person({ userAgent: META, ip: "31.13.103.1", now: NOW }), { fetcher })).toBe("too many pages");
+    for (let i = 0; i < 120; i++) expect(await inspect(person({ userAgent: PERPLEXITY, ip: "31.13.103.1", now: NOW }), { fetcher })).toBeNull();
+    expect(await inspect(person({ userAgent: PERPLEXITY, ip: "31.13.103.1", now: NOW }), { fetcher })).toBe("too many pages");
+  });
+
+  it("keeps Meta's search crawler to its budget across all its addresses, without banning it", async () => {
+    const meta = (i: number, now: number) => person({ userAgent: META, ip: `31.13.${100 + (i % 20)}.${i % 250}`, now });
+    // Ten a minute, from any number of addresses.
+    for (let i = 0; i < 10; i++) expect(await inspect(meta(i, NOW), { fetcher })).toBeNull();
+    expect(await inspect(meta(10, NOW), { fetcher })).toBe("slow down: meta-webindexer");
+    // 250 an hour, spread over the minutes (the refused try above counts toward the hour too).
+    let allowed = 10;
+    for (let m = 1; m < 60; m++) for (let i = 0; i < 10; i++) if ((await inspect(meta(i, NOW + m * 60_000), { fetcher })) === null) allowed++;
+    expect(allowed).toBe(249);
+    // Welcome again the next hour; people and other crawlers are never affected.
+    expect(await inspect(meta(1, NOW + 3_600_000), { fetcher })).toBeNull();
+    expect(await inspect(person({ ip: "31.13.100.1", now: NOW + 30 * 60_000 }), { fetcher })).toBeNull();
+    expect(await inspect(person({ userAgent: PERPLEXITY, ip: "31.13.100.2", now: NOW + 30 * 60_000 }), { fetcher })).toBeNull();
   });
 });
 

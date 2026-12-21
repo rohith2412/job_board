@@ -1,6 +1,6 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { clientIp } from "@/lib/blocked-ips";
-import { firewallMode, inspect, worthLogging } from "@/lib/firewall";
+import { firewallMode, inspect, SLOW_DOWN, worthLogging } from "@/lib/firewall";
 import { currentRules, refreshRules } from "@/lib/firewall/admin-rules";
 import { neighbourhood } from "@/lib/firewall/ip";
 import { firewallKey, KEY_HEADER, reportingEnabled } from "@/lib/firewall/key";
@@ -69,6 +69,13 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     console.warn(`[firewall] ${mode === "log" ? "would refuse" : "refused"} (${reason}) ${ip || "?"} ${country} ${path} ${userAgent.slice(0, 120)}`);
   }
   if (mode === "log") return NextResponse.next();
+  // A crawler over its budget is welcome back later: 429 asks it to slow down without dropping the pages it knows.
+  if (reason.startsWith(SLOW_DOWN)) {
+    return new NextResponse("Too Many Requests", {
+      status: 429,
+      headers: { "Cache-Control": "no-store", "Retry-After": "3600", "X-Blocked": reason },
+    });
+  }
   return new NextResponse("Forbidden", {
     status: 403,
     headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Blocked": reason },

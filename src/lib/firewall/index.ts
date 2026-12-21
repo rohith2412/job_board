@@ -7,7 +7,9 @@
 //   4. Crawlers that claim to be Google or Bing must come from Google's or Bing's published addresses. Only that
 //      request is refused, not the address: one fake claim from a shared network shouldn't lock everyone out.
 //   5. The bot trap: a link hidden from people and forbidden to crawlers by robots.txt. Only scrapers follow it.
-//   6. Page limits: too many full page loads from one neighbourhood of addresses in a minute or an hour.
+//   6. Crawler budgets: crawlers we want, but that reread every page every day, get a number of pages an hour across
+//      all their addresses. Past it they're told to come back later (429), never banned.
+//   7. Page limits: too many full page loads from one neighbourhood of addresses in a minute or an hour.
 // FIREWALL_MODE=log (in Vercel's environment variables) only logs what would be refused; FIREWALL_MODE=off turns
 // the firewall off. Refusals show in Vercel's logs as lines starting with "[firewall]".
 import { matches } from "./admin-rules";
@@ -28,6 +30,15 @@ const HOUR = 60 * MINUTE;
 // few a minute; a whole office or campus behind one address still stays well under these.
 const PEOPLE: Limits = { perMinute: 40, perHour: 400 };
 const DECLARED_BOTS: Limits = { perMinute: 120, perHour: 3000 };
+
+// Meta AI's search crawler read all of Reblet's ~21,000 pages more than once a day (30,000+ visits a day in Dec 2026,
+// six times Googlebot), and every page it opens that isn't cached is a billed render. 250 an hour is up to 6,000 a day
+// for each running copy of the site: still the whole site every few days. Its robots.txt entry asks it to wait too.
+const BUDGETS: { name: string; agent: RegExp; limits: Limits }[] = [
+  { name: "meta-webindexer", agent: /meta-webindexer/i, limits: { perMinute: 10, perHour: 250 } },
+];
+// The start of the reason given to a crawler over its budget; src/proxy.ts answers it with 429, not 403.
+export const SLOW_DOWN = "slow down";
 
 export type FirewallMode = "block" | "log" | "off";
 export function firewallMode(): FirewallMode {
@@ -64,6 +75,9 @@ export async function inspect(r: Request, options: Parameters<typeof isRealCrawl
     banFor(r.ip, "bot trap", HOUR, now);
     return "bot trap";
   }
+
+  const budget = BUDGETS.find((b) => b.agent.test(r.userAgent));
+  if (budget && overLimit(`crawler:${budget.name}`, budget.limits, now)) return `${SLOW_DOWN}: ${budget.name}`;
 
   if (r.isPageLoad && overLimit(area, DECLARED_BOT.test(r.userAgent) ? DECLARED_BOTS : PEOPLE, now)) {
     banFor(area, "too many pages", 30 * MINUTE, now);

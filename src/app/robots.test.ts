@@ -32,6 +32,12 @@ describe("robots.txt", () => {
       expect(rulesFor(bot), bot).not.toContain("/");
     }
   });
+  it("keeps every crawler it lets in out of the private pages and the bot trap", () => {
+    for (const bot of ["Googlebot", "meta-webindexer", "SomeNewBot"]) expect(rulesFor(bot), bot).toEqual(expect.arrayContaining(["/admin", "/api/", "/internal/"]));
+  });
+  it("asks Meta's search crawler to slow down", () => {
+    expect(resolveRobots(robots())).toMatch(/User-Agent: meta-webindexer\nAllow: \/\n(Disallow: .*\n)+Crawl-delay: 15/);
+  });
   it("keeps out crawlers that send no visitors", () => {
     for (const bot of ["GPTBot", "ClaudeBot", "AhrefsBot", "Amazonbot", "meta-externalagent", "GoogleOther"]) {
       expect(rulesFor(bot), bot).toEqual(["/"]);

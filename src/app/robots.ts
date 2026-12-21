@@ -10,6 +10,9 @@ const NO_VISITORS = [
   "Barkrowler", "PetalBot", "YandexBot", "ShapBot", "ReflectionBot", "KeenableBot",
 ];
 
+// /internal/ holds the firewall's bot trap (src/lib/firewall): only crawlers that ignore this line open it.
+const PRIVATE = ["/admin", "/api/", "/internal/"];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
@@ -17,9 +20,11 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        // /internal/ holds the firewall's bot trap (src/lib/firewall): only crawlers that ignore this line open it.
-        disallow: ["/admin", "/api/", "/internal/"],
+        disallow: PRIVATE,
       },
+      // Meta AI's search crawler is welcome, but it reread every page more than once a day. Asked to wait 15 seconds
+      // between pages (Meta doesn't say it honours this; the firewall also holds it to 250 pages an hour).
+      { userAgent: "meta-webindexer", allow: "/", disallow: PRIVATE, crawlDelay: 15 },
     ],
     sitemap: "https://www.reblet.com/sitemap.xml",
   };
