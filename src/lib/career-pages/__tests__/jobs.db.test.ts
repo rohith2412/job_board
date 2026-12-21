@@ -179,11 +179,12 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
     const { MonitoredCompany } = await import("@/models/MonitoredCompany");
     const { publishQueued, purgeClosedTexts, syncTrackedJobs } = await import("../jobs");
     const { readJobText } = await import("@/lib/job-text");
+    const { JobContact } = await import("@/models/JobContact");
     const c = await MonitoredCompany.create({ name: `${NAME} Text`, careerPageUrl: `https://jobs.lever.co/${TOKEN}text`, careerPageType: "lever", atsToken: `${TOKEN}text` });
     const long = Array.from({ length: 60 }, (_, i) => `Paragraph ${i} says what the work is like, and who would enjoy doing it.`).join("\n\n");
     const job = (id: string, description: string) => ({ externalId: id, title: `Writer ${id}`, url: `https://x.test/${TOKEN}/${id}`, locations: ["Austin, TX"], remote: false, department: "", employmentType: "", postedAt: new Date(Date.now() - DAY), description, salary: "" });
     try {
-      await syncTrackedJobs(c.toObject(), { jobs: [job("long", long), job("short", "A short note.")], complete: true });
+      await syncTrackedJobs(c.toObject(), { jobs: [job("long", long), job("short", "A short note. Write to jobs@acme.com.")], complete: true });
       expect(await publishQueued({ company: c._id, limit: 10, logos: false })).toMatchObject({ published: 2 });
       const find = (id: string) => models.SavedJob.findOne({ link: `https://x.test/${TOKEN}/${id}` }).lean() as unknown as Promise<{ slug: string; snippet: string; fullText?: boolean }>;
       const saved = await find("long");
@@ -191,8 +192,14 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
       expect(saved.snippet.length).toBeLessThanOrEqual(1500);
       expect(long.startsWith(saved.snippet)).toBe(true);
       expect(await readJobText(saved.slug)).toBe(long);
-      expect((await find("short")).fullText).toBeUndefined();
-      expect(await readJobText((await find("short")).slug)).toBeNull();
+      // Nothing was left out of the short one: there's no more text to look for.
+      expect((await find("short")).fullText).toBe(false);
+      const short = (await find("short")).slug;
+      expect(await readJobText(short)).toBeNull();
+      // The address the post gives applicants, kept apart from the job.
+      const contacts = () => JobContact.find({ slug: { $in: [saved.slug, short] } }).lean();
+      expect(await contacts()).toMatchObject([{ slug: short, company: `${NAME} Text`, emails: [{ email: "jobs@acme.com", kind: "hiring" }] }]);
+      expect(JSON.stringify(await find("short"))).not.toContain("emails");
 
       const closed = (daysAgo: number) => models.SavedJob.updateOne({ slug: saved.slug }, { $set: { featured: false, closedAt: new Date(Date.now() - daysAgo * DAY) } });
       await closed(3);
@@ -202,10 +209,74 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
       await purgeClosedTexts();
       expect(await readJobText(saved.slug)).toBeNull();
       expect((await find("long")).fullText).toBeUndefined();
+      await models.SavedJob.updateOne({ slug: short }, { $set: { featured: false, closedAt: new Date(Date.now() - 15 * DAY) } });
+      await purgeClosedTexts();
+      expect(await contacts()).toEqual([]);
     } finally {
+      await JobContact.deleteMany({ company: `${NAME} Text` });
       await models.SavedJob.deleteMany({ company: `${NAME} Text` });
       await models.TrackedJob.deleteMany({ company: c._id });
       await MonitoredCompany.deleteOne({ _id: c._id });
+    }
+  });
+
+  it("fills in full descriptions recent jobs are missing, and stops when a board asks it to", async () => {
+    const { MonitoredCompany } = await import("@/models/MonitoredCompany");
+    const { fillMissingTexts } = await import("../texts");
+    const { readJobText } = await import("@/lib/job-text");
+    const make = (type: string, n: number) => MonitoredCompany.create({ name: `${NAME} ${type} ${n}`, careerPageUrl: `https://${type}${n}.test/${TOKEN}`, careerPageType: type, atsToken: `${TOKEN}${type}${n}` });
+    const [board, slow, other] = await Promise.all([make("greenhouse", 1), make("workable", 2), make("workable", 3)]);
+    const long = (n: string) => Array.from({ length: 60 }, (_, i) => `Job ${n}, paragraph ${i}, says what the work is like.`).join("\n\n");
+    const companies = [board, slow, other].map((c) => c._id);
+    const publish = async (c: typeof board, id: string, over: Record<string, unknown> = {}) => {
+      const slug = `${c.careerPageType}-${id}-${RUN}`.toLowerCase();
+      await models.SavedJob.create({ slug, title: id, company: c.name, link: `https://x.test/${c._id}/${id}`, source: "Test", featured: true, snippet: "", createdAt: new Date(Date.now() - DAY), ...over });
+      await models.TrackedJob.create({ company: c._id, externalId: id, title: id, url: `https://x.test/${c._id}/${id}`, publication: "published", jobSlug: slug });
+      return slug;
+    };
+    const find = (slug: string) => models.SavedJob.findOne({ slug }).lean() as unknown as Promise<{ snippet: string; fullText?: boolean; textTriedAt?: Date }>;
+    try {
+      const start = long("a").slice(0, 1400);
+      const a = await publish(board, "a", { snippet: start });
+      const b = await publish(board, "b");
+      const gone = await publish(board, "gone");
+      const old = await publish(board, "old", { createdAt: new Date(Date.now() - 9 * DAY) });
+      const w = await publish(slow, "w");
+      const w2 = await publish(other, "w2");
+      const routes = {
+        [`https://boards-api.greenhouse.io/v1/boards/${board.atsToken}/jobs?content=true`]: () => json({ jobs: [{ id: "a", content: long("a") }, { id: "b", content: "A short one. Ask jo@acme.com." }, { id: "old", content: long("old") }] }),
+        [`https://apply.workable.com/api/v1/widget/accounts/${slow.atsToken}?details=true`]: () => new Response("slow down", { status: 429 }),
+        [`https://apply.workable.com/api/v1/widget/accounts/${other.atsToken}?details=true`]: () => new Response("slow down", { status: 429 }),
+      };
+      const { deps, calls } = fakeDeps(routes);
+      const r = await fillMissingTexts({ companies, deps, concurrency: 1 });
+      expect(r).toMatchObject({ missing: 5, full: 1, whole: 1, unknown: 1, emails: 1 });
+      expect(r.slugs.sort()).toEqual([a, b].sort());
+      // The start that was there stays; the full text is in D1.
+      expect(await find(a)).toMatchObject({ fullText: true, snippet: start });
+      expect(await readJobText(a)).toBe(long("a"));
+      expect(await find(b)).toMatchObject({ fullText: false, snippet: "A short one. Ask jo@acme.com." });
+      expect((await find(gone)).textTriedAt).toBeInstanceOf(Date);
+      expect((await find(old)).fullText).toBeUndefined();
+      // Workable said to slow down: its other board isn't asked, and both jobs are first in line next time.
+      expect(calls.filter((c) => c.url.includes("workable") && !c.url.endsWith("robots.txt"))).toHaveLength(1);
+      for (const slug of [w, w2]) expect((await find(slug)).textTriedAt).toBeUndefined();
+
+      // Next run: the job that couldn't be found isn't asked about again so soon.
+      const next = fakeDeps({ [`https://apply.workable.com/api/v1/widget/accounts/${slow.atsToken}?details=true`]: () => json({ jobs: [{ shortcode: "w", description: long("w") }] }), [`https://apply.workable.com/api/v1/widget/accounts/${other.atsToken}?details=true`]: () => json({ jobs: [{ shortcode: "w2", description: long("w2") }] }) });
+      expect(await fillMissingTexts({ companies, deps: next.deps })).toMatchObject({ missing: 2, full: 2 });
+      expect((await find(w)).snippet.length).toBeGreaterThan(500);
+      expect(await readJobText(w)).toBe(long("w"));
+
+      // Older jobs, when asked for.
+      const all = fakeDeps({ [`https://boards-api.greenhouse.io/v1/boards/${board.atsToken}/jobs/old`]: () => json({ content: long("old") }) });
+      expect(await fillMissingTexts({ companies, days: 0, deps: all.deps })).toMatchObject({ missing: 1, full: 1 });
+      expect(await readJobText(old)).toBe(long("old"));
+    } finally {
+      await (await import("@/models/JobContact")).JobContact.deleteMany({ company: { $in: [board, slow, other].map((c) => c.name) } });
+      await models.SavedJob.deleteMany({ company: { $in: [board, slow, other].map((c) => c.name) } });
+      await models.TrackedJob.deleteMany({ company: { $in: companies } });
+      await MonitoredCompany.deleteMany({ _id: { $in: companies } });
     }
   });
 

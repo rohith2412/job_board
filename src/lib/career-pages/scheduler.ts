@@ -4,6 +4,7 @@ import { checkCompany } from "./check";
 import { defaultDeps, type Deps } from "./http";
 import { discover } from "./discovery";
 import { publishQueued, purgeClosedTexts, refreshJobPages } from "./jobs";
+import { fillMissingTexts } from "./texts";
 
 const LEASE_MS = 10 * 60_000;
 
@@ -110,7 +111,9 @@ export async function runDueChecks(
   const pub = await publishQueued({ limit: publishLimit, deps, logos, deadline });
   report.published += pub.published;
   report.duplicates += pub.duplicates;
-  refreshJobPages(pub.slugs);
+  // Recent jobs whose full description is still missing (their board didn't answer when they were published).
+  const filled = opts.only ? { slugs: [] } : await fillMissingTexts({ limit: 1_000, deadline, deps });
+  refreshJobPages([...pub.slugs, ...filled.slugs]);
   if (!opts.only) await purgeClosedTexts();
 
   report.stillDue = await MonitoredCompany.countDocuments({ status: "active", nextCheckAt: { $lte: new Date() } });

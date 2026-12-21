@@ -19,11 +19,29 @@ export type ExtractedJob = {
   salary: string;
 };
 
-const ENTITY = /&(amp|lt|gt|quot|apos|nbsp|#39|#x27|#\d+);/g;
-const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#x27": "'" };
+const ENTITY = /&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z][a-z0-9]{1,9});/gi;
+const NAMED: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", shy: "", zwnj: "", zwj: "",
+  mdash: "—", ndash: "–", minus: "−", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", laquo: "«", raquo: "»", lsaquo: "‹", rsaquo: "›",
+  bull: "•", middot: "·", hellip: "…", rarr: "→", larr: "←", check: "✓", copy: "©", reg: "®", trade: "™", deg: "°", sect: "§", para: "¶", ordm: "º", ordf: "ª",
+  euro: "€", pound: "£", yen: "¥", cent: "¢", times: "×", divide: "÷", plusmn: "±", le: "≤", ge: "≥", ne: "≠", frac12: "½", frac14: "¼", frac34: "¾", sup2: "²", sup3: "³", micro: "µ",
+  iexcl: "¡", iquest: "¿", szlig: "ß", oelig: "œ", OElig: "Œ", scaron: "š", Scaron: "Š",
+};
+// Letters with accents: &eacute; is e with an acute accent, and so on for every letter that has one.
+const ACCENTS: Record<string, string> = { acute: "\u0301", grave: "\u0300", circ: "\u0302", tilde: "\u0303", uml: "\u0308", cedil: "\u0327", ring: "\u030a", caron: "\u030c" };
+const SPECIAL: Record<string, string> = { aelig: "æ", AElig: "Æ", oslash: "ø", Oslash: "Ø" };
+
+function entity(code: string): string | null {
+  if (code.startsWith("#")) {
+    const n = /^#x/i.test(code) ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : null;
+  }
+  const letter = code.match(/^([a-z])(acute|grave|circ|tilde|uml|cedil|ring|caron)$/i);
+  return NAMED[code] ?? SPECIAL[code] ?? (letter && ACCENTS[letter[2]] ? (letter[1] + ACCENTS[letter[2]]).normalize("NFC") : null);
+}
 
 export function decodeEntities(s: string) {
-  return s.replace(ENTITY, (m, e: string) => NAMED[e] ?? (e.startsWith("#") ? String.fromCharCode(Number(e.slice(1))) : m));
+  return s.replace(ENTITY, (m, e: string) => entity(e) ?? m);
 }
 
 // Titles without the gender tags and stray spacing some boards add, e.g. "Engineer (m/f/d)".
@@ -36,7 +54,8 @@ export function cleanTitle(title: string) {
 }
 
 export function textOf(html: string, max = 20_000) {
-  return htmlToText(decodeEntities(html)).slice(0, max);
+  // Decoded again at the end: some boards send their HTML with its own codes escaped too ("&amp;mdash;").
+  return decodeEntities(htmlToText(decodeEntities(html))).replace(/[ \t]+/g, " ").trim().slice(0, max);
 }
 
 export function place(...parts: (string | null | undefined)[]) {

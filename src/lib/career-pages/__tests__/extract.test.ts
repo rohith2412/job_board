@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { extractJobs } from "../extract";
-import { workdayPostedOn } from "../extract/ats";
+import { READERS, workdayPostedOn } from "../extract/ats";
+import { makeIo } from "../extract/io";
 import { detectEmbedded } from "../extract/embedded";
 import { readJsonLd } from "../extract/jsonld";
-import { cleanTitle, experienceType, inRegion, locationLabel, salaryText, tidyPlace } from "../extract/normalize";
+import { cleanTitle, experienceType, inRegion, locationLabel, salaryText, textOf, tidyPlace } from "../extract/normalize";
 import { resetHostSpacing } from "../fetcher";
 import { clearRobotsCache } from "../robots";
 import { fakeDeps, html, json } from "./fakes";
@@ -25,6 +26,11 @@ const company = (over: Record<string, unknown>) => ({
 });
 
 describe("normalize", () => {
+  it("turns HTML and its codes into plain text, also when a board escapes them twice", () => {
+    expect(textOf("&lt;p&gt;Build &amp;mdash; and ship&amp;nbsp;it&amp;rsquo;s &amp;eacute;lan &amp;Uuml;ber&lt;/p&gt;&lt;ul&gt;&lt;li&gt;R&amp;amp;D&lt;/li&gt;&lt;/ul&gt;")).toBe("Build — and ship it’s élan Über\n• R&D");
+    expect(textOf("<p>Caf&eacute; &#8217;til late &#x1F680; AT&T; &bogus;</p>")).toBe("Café ’til late 🚀 AT&T; &bogus;");
+  });
+
   it("cleans titles", () => {
     expect(cleanTitle("  Software Engineer (m/f/d) ")).toBe("Software Engineer");
     expect(cleanTitle("Data &amp; ML Engineer (all genders)")).toBe("Data & ML Engineer");
@@ -125,6 +131,26 @@ describe("extractJobs", () => {
     expect((await read("recruitee"))[0]).toMatchObject({ externalId: "7", description: "Run ops" });
     expect((await read("bamboohr"))[0]).toMatchObject({ url: "https://acme.bamboohr.com/careers/5", locations: ["Calgary, Alberta, Canada"] });
     expect((await read("personio"))[0]).toMatchObject({ externalId: "9", title: "Sales", locations: ["Berlin", "Toronto"], description: "About\nSell" });
+  });
+
+  it("reads a Personio job's description in the company's own language when there's none in English", async () => {
+    const xml = (parts: string) => new Response(`<workzag-jobs><position><id>9</id><office>Berlin</office><name>Sales</name><jobDescriptions>${parts}</jobDescriptions></position></workzag-jobs>`, { headers: { "content-type": "application/xml" } });
+    const { deps } = fakeDeps({
+      "https://acme.jobs.personio.de/xml?language=en": () => xml(""),
+      "https://acme.jobs.personio.de/xml": () => xml("<jobDescription><name>Aufgaben</name><value><![CDATA[<p>Verkaufen</p>]]></value></jobDescription>"),
+    });
+    expect((await extractJobs(company({ careerPageType: "personio", atsToken: "acme" }), deps)).jobs).toMatchObject([{ title: "Sales", description: "Aufgaben\nVerkaufen" }]);
+  });
+
+  it("reads every description of a Greenhouse or Workable board in one request", async () => {
+    const { deps, calls } = fakeDeps({
+      "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true": () => json({ jobs: [{ id: 1, content: "&lt;p&gt;Build&lt;/p&gt;" }, { id: 2 }] }),
+      "https://apply.workable.com/api/v1/widget/accounts/acme?details=true": () => json({ jobs: [{ shortcode: "W1", description: "<p>Analyse</p>" }] }),
+    });
+    const io = makeIo(deps);
+    expect(await READERS.greenhouse!.describeAll!("acme", io)).toEqual([{ externalId: "1", description: "Build" }, { externalId: "2", description: "" }]);
+    expect(await READERS.workable!.describeAll!("acme", io)).toEqual([{ externalId: "W1", description: "Analyse" }]);
+    expect(calls.filter((c) => !c.url.endsWith("robots.txt"))).toHaveLength(2);
   });
 
   it("pages through Workday and reads places from the job page", async () => {

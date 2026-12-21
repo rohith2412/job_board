@@ -12,8 +12,10 @@ export interface ISavedJob {
   featured: boolean;
   experienceType: string;
   description: string;
-  // The full description is in D1 (lib/job-text); the snippet is its start.
+  // true: the full description is in D1 (lib/job-text), and the snippet is its start. false: the snippet is all of it.
+  // Not set: not known yet; the job engine looks for it (career-pages/texts), last at textTriedAt.
   fullText?: boolean;
+  textTriedAt?: Date;
   applyUrl: string;
   postedByEmail: string;
   // When the company took the job down (set for jobs read from career pages); closed jobs are no longer featured.
@@ -35,6 +37,7 @@ const SavedJobSchema = new Schema<ISavedJob>(
     experienceType: { type: String, default: "Full-time" },
     description: { type: String, default: "" },
     fullText: { type: Boolean },
+    textTriedAt: { type: Date },
     applyUrl: { type: String, default: "" },
     postedByEmail: { type: String, default: "" },
     closedAt: { type: Date },

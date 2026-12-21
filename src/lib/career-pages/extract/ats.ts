@@ -6,10 +6,14 @@ import { sitemapReader } from "./sitemap";
 // Readers for the public job feeds job-board systems publish for companies' career pages. Each lists every open
 // job; those that list without descriptions can fetch one job's description (done only for jobs we publish).
 export type ReadResult = { jobs: ExtractedJob[]; complete: boolean };
+export type Described = Pick<ExtractedJob, "externalId" | "description">;
 export type Reader = {
   // sample: read only the first page, enough to tell whether a board has jobs here (finding new companies).
   list(token: string, io: Io, opts?: { sample?: boolean }): Promise<ReadResult>;
   describe?(job: ExtractedJob, token: string, io: Io): Promise<Partial<ExtractedJob>>;
+  // Every job's description in one request, where the list leaves them out but the feed can include them: kinder to
+  // the board than asking for many jobs one by one (Workable refuses that after a few).
+  describeAll?(token: string, io: Io): Promise<Described[]>;
 };
 
 const enc = encodeURIComponent;
@@ -42,6 +46,11 @@ const greenhouse: Reader = {
   async describe(job, token, io) {
     const data = await io.json<{ content?: string }>(`https://boards-api.greenhouse.io/v1/boards/${enc(token)}/jobs/${enc(job.externalId)}`);
     return { description: textOf(data.content ?? "") };
+  },
+  async describeAll(token, io) {
+    const data = await io.json<{ jobs?: { id: number; content?: string }[] }>(`https://boards-api.greenhouse.io/v1/boards/${enc(token)}/jobs?content=true`, { maxBytes: 60_000_000 });
+    if (!Array.isArray(data.jobs)) throw shape("Greenhouse");
+    return data.jobs.map((j) => ({ externalId: String(j.id), description: textOf(j.content ?? "") }));
   },
 };
 
@@ -285,6 +294,11 @@ const workable: Reader = {
     const data = await io.json<{ description?: string; requirements?: string; benefits?: string }>(`https://apply.workable.com/api/v2/accounts/${enc(token)}/jobs/${enc(job.externalId)}`);
     return { description: textOf([data.description, data.requirements, data.benefits].filter(Boolean).join("<br>")) };
   },
+  async describeAll(token, io) {
+    const data = await io.json<{ jobs?: { shortcode: string; description?: string }[] }>(`https://apply.workable.com/api/v1/widget/accounts/${enc(token)}?details=true`);
+    if (!Array.isArray(data.jobs)) throw shape("Workable");
+    return data.jobs.map((j) => ({ externalId: j.shortcode, description: textOf(j.description ?? "") }));
+  },
 };
 
 // ---- Recruitee ----
@@ -373,17 +387,26 @@ function tag(xml: string, name: string) {
   const m = xml.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
   return m ? decodeEntities(m[1].replace(/^<!\[CDATA\[|\]\]>$/g, "")).trim() : "";
 }
+const personioDescription = (position: string) =>
+  textOf([...position.matchAll(/<jobDescription>([\s\S]*?)<\/jobDescription>/g)].map((m) => `${tag(m[1], "name")}\n${tag(m[1], "value")}`).join("<br>"));
 const personio: Reader = {
   async list(token, io) {
-    const xml = await io.text(`https://${enc(token)}.jobs.personio.de/xml?language=en`, { headers: { Accept: "application/xml" } });
-    if (!/<workzag-jobs/.test(xml)) throw shape("Personio");
-    const positions = [...xml.matchAll(/<position>([\s\S]*?)<\/position>/g)].map((m) => m[1]);
+    const read = async (query: string) => {
+      const xml = await io.text(`https://${enc(token)}.jobs.personio.de/xml${query}`, { headers: { Accept: "application/xml" } });
+      if (!/<workzag-jobs/.test(xml)) throw shape("Personio");
+      return [...xml.matchAll(/<position>([\s\S]*?)<\/position>/g)].map((m) => m[1]);
+    };
+    const positions = await read("?language=en");
+    // A job the company didn't write in English comes without its description there; the company's own language has it.
+    const own = new Map<string, string>();
+    if (positions.some((p) => !personioDescription(p))) {
+      for (const p of await read("").catch(() => [])) own.set(tag(p, "id"), personioDescription(p));
+    }
     return {
       complete: true,
       jobs: positions.map((p) => {
         const id = tag(p, "id");
         const offices = [tag(p, "office"), ...[...(tag(p, "additionalOffices").matchAll(/<office>([\s\S]*?)<\/office>/g))].map((m) => decodeEntities(m[1]))];
-        const descriptions = [...p.matchAll(/<jobDescription>([\s\S]*?)<\/jobDescription>/g)].map((m) => `${tag(m[1], "name")}\n${tag(m[1], "value")}`);
         return finish({
           externalId: id,
           title: tag(p, "name"),
@@ -393,7 +416,7 @@ const personio: Reader = {
           department: tag(p, "department"),
           employmentType: [tag(p, "employmentType"), tag(p, "schedule")].filter(Boolean).join(", "),
           postedAt: postedDate(tag(p, "createdAt")),
-          description: textOf(descriptions.join("<br>")),
+          description: personioDescription(p) || (own.get(id) ?? ""),
           salary: "",
         });
       }),

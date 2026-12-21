@@ -7,6 +7,7 @@ import { connectDB } from "@/lib/mongodb";
 import { MonitoredCompany, type CareerPageType, type IMonitoredCompany } from "@/models/MonitoredCompany";
 import { SavedJob } from "@/models/SavedJob";
 import { TrackedJob, type ITrackedJob } from "@/models/TrackedJob";
+import { deleteContacts, saveContacts } from "./contacts";
 import { READERS } from "./extract/ats";
 import { makeIo } from "./extract/io";
 import { experienceType, fingerprint, hasPlace, inRegion, locationLabel, roleKey, type ExtractedJob } from "./extract/normalize";
@@ -278,7 +279,11 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
   const logoDone = new Set<string>();
   // Full descriptions, saved together every so often. A job whose text can't be saved keeps its start.
   let texts: { slug: string; text: string }[] = [];
+  // Emails the posts give applicants, saved with them.
+  let posts: { slug: string; company: string; text: string }[] = [];
   const saveTexts = async () => {
+    await saveContacts(posts, now).catch((err) => console.error("Emails not saved:", (err as Error).message));
+    posts = [];
     const saved = await saveJobTexts(texts);
     texts = [];
     if (saved.length) await SavedJob.updateMany({ slug: { $in: saved } }, { $set: { fullText: true } });
@@ -364,6 +369,8 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
         applyUrl: job.url,
         source: SOURCE_LABEL[company.careerPageType] ?? "Company career page",
         featured: true,
+        // Nothing was cut off: there's no longer text to keep or look for.
+        ...(snippet && snippet.length >= job.description.trim().length ? { fullText: false } : {}),
         experienceType: experienceType(job.employmentType, job.title),
         // Dated by the company's own posting, so "Posted", sorting and Google's job listings show when the job
         // really went up, not when Reblet first read it.
@@ -383,6 +390,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
     counts.published++;
     counts.slugs.push(slug);
     budget--;
+    if (job.description.includes("@")) posts.push({ slug, company: company.name, text: job.description });
     if (jobTextEnabled() && snippet.length < job.description.trim().length) texts.push({ slug, text: job.description.trim() });
     if (texts.length >= TEXT_BATCH) await saveTexts();
     // The logo, from the company's website or, when that isn't known yet, from its job board page.
@@ -391,7 +399,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
       await ensureMonitoredCompanyLogo(company, deps).catch(() => "");
     }
   }
-  if (texts.length) await saveTexts();
+  if (texts.length || posts.length) await saveTexts();
   counts.leftToday = Math.max(0, counts.leftToday - counts.published);
   return counts;
 }
@@ -400,9 +408,13 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
 // because a job sometimes comes back.)
 const KEEP_CLOSED_TEXT_DAYS = 14;
 export async function purgeClosedTexts(now = new Date(), limit = 2_000) {
-  if (!jobTextEnabled()) return 0;
   await connectDB();
-  const old = (await SavedJob.find({ featured: false, fullText: true, closedAt: { $lt: new Date(now.getTime() - KEEP_CLOSED_TEXT_DAYS * DAY) } }).select("slug").limit(limit).lean()) as unknown as { slug: string }[];
+  // The emails in those posts go too.
+  const gone = new Date(now.getTime() - KEEP_CLOSED_TEXT_DAYS * DAY);
+  const closed = await SavedJob.find({ featured: false, closedAt: { $lt: gone, $gte: new Date(gone.getTime() - 14 * DAY) } }).select("slug").lean();
+  await deleteContacts(closed.map((j) => String((j as unknown as { slug: string }).slug)));
+  if (!jobTextEnabled()) return 0;
+  const old = (await SavedJob.find({ featured: false, fullText: true, closedAt: { $lt: gone } }).select("slug").limit(limit).lean()) as unknown as { slug: string }[];
   const slugs = old.map((j) => j.slug);
   if (!slugs.length || !(await deleteJobTexts(slugs))) return 0;
   await SavedJob.updateMany({ slug: { $in: slugs } }, { $unset: { fullText: "" } });

@@ -106,6 +106,21 @@ function sameSite(url: string, host: string) {
   }
 }
 
+// What's inside an element, given the page from just after its opening tag: up to its own closing tag, not that of an
+// element of the same kind inside it (a description is often a <span> full of <span>s).
+function insideOf(html: string, tag: string) {
+  let depth = 1;
+  let first = -1;
+  for (const m of html.matchAll(new RegExp(`<(/?)${tag}\\b[^>]*?(/?)>`, "gi"))) {
+    if (m[1]) {
+      if (first < 0) first = m.index;
+      if (--depth === 0) return html.slice(0, m.index);
+    } else if (!m[2]) depth++;
+  }
+  // Never closed properly: up to the first closing tag, rather than the rest of the page.
+  return first < 0 ? "" : html.slice(0, first);
+}
+
 // schema.org JobPosting written as microdata (itemprop attributes), as some career-site platforms do.
 export function readMicrodata(html: string, pageUrl: string): ExtractedJob | null {
   const start = html.search(/itemtype=["']https?:\/\/schema\.org\/JobPosting["']/i);
@@ -117,9 +132,7 @@ export function readMicrodata(html: string, pageUrl: string): ExtractedJob | nul
     if (!m) return "";
     const content = m[0].match(/\bcontent=["']([^"']*)["']/i)?.[1];
     if (content != null) return decodeEntities(content);
-    const rest = scope.slice((m.index ?? 0) + m[0].length);
-    const close = rest.search(new RegExp(`</${m[1]}>`, "i"));
-    return close >= 0 ? rest.slice(0, close) : "";
+    return insideOf(scope.slice((m.index ?? 0) + m[0].length), m[1]);
   };
   const title = textOf(prop("title"), 300);
   if (!title) return null;

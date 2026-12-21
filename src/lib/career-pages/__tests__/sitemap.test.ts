@@ -44,6 +44,14 @@ describe("job pages", () => {
     expect(job.postedAt!.getTime()).toBeGreaterThan(Date.now() - 3 * day);
   });
 
+  it("reads the whole description when it's made of nested elements of the same kind", () => {
+    const page = (inside: string) => `<div itemtype="http://schema.org/JobPosting"><h1 itemprop="title">Engineer</h1><span class="d" itemprop="description">${inside}</span><footer><span>Not the job</span></footer></div>`;
+    const read = (inside: string) => readJobPage(page(inside), "https://jobs.acme.com/job/x/1/")!.description;
+    expect(read(`<span><b>Job Title:</b> Engineer</span><p><span>Build <span>radios</span>.</span></p><p>Test them.</p>`)).toMatch(/^Job Title: Engineer\s*Build radios\.\s*Test them\.$/);
+    // A page that never closes its elements properly: not the whole rest of the page.
+    expect(read(`Build radios.</span><span><span>`)).toBe("Build radios.");
+  });
+
   it("reads a sitemap and a sitemap index", () => {
     const xml = `<sitemapindex><sitemap><loc>https://a.com/jobs.xml</loc><lastmod>2026-12-20</lastmod></sitemap></sitemapindex>
       <urlset><url><loc><![CDATA[https://a.com/job/x/123456]]></loc><lastmod>2026-12-19</lastmod></url></urlset>`;
