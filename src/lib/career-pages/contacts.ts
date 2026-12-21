@@ -12,17 +12,17 @@ export type Contact = { email: string; kind: ContactKind };
 const EMAIL = /[a-z0-9][a-z0-9._%+-]*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,15}(?![a-z0-9-])/gi;
 // What the address itself is for.
 const NOT_FOR_APPLICANTS =
-  /^(?:.*[._-])?(?:accommodations?|accomodations?|accessib\w*|ada|adaaa|disab\w*|privacy|datenschutz\w*|dataprivacy|dataprotection|gdpr|dpo|legal|compliance|security|abuse|fraud\w*|phishing|scams?|no-?reply|do-?not-?reply|eeo|eeoc|oeo|unsubscribe|press|media|invest\w*|billing|support|helpdesk|webmaster|postmaster)(?:[._-].*)?$/i;
+  /accomm?odation|accessib|amenagement|^(?:.*[._-])?(?:ada|adaaa|disab\w*|privacy|datenschutz\w*|dataprivacy|dataprotection|gdpr|dpo|legal|compliance|security|abuse|fraud\w*|phishing|scams?|no-?reply|do-?not-?reply|eeo|eeoc|oeo|unsubscribe|press|media|invest\w*|billing|support|helpdesk|webmaster|postmaster)(?:[._-].*)?$/i;
 const EXAMPLE = /@(?:example|email|domain|yourcompany|company|test)\.[a-z]+$|\.(?:gov|mil)$|@(?:.*\.)?(?:sentry|wixpress|greenhouse|lever|ashbyhq|workable|workablemail|smartrecruiters|recruitee|personio|bamboohr|myworkday)\.[a-z]+$/i;
 // What the sentence around it is about.
 const OTHER_MATTER =
-  /accommodat|accomodat|disabilit|accessib|reasonable adjust|privacy|personal data|data protection|datenschutz|gdpr|ccpa|fraud|scam|phish|impersonat|legitimate|official (?:company )?(?:e-?mail|domain)|e-?mail(?:s)? (?:address(?:es)? )?(?:ending|that ends?|from)|only (?:come|contact|email)|unsolicited|(?:staffing|recruit\w+|third[- ]party) (?:agenc|firm|vendor)|suspicious|report (?:it|any|this)|equal (?:employment )?opportunit/i;
+  /accommodat|accomodat|disabilit|accessib|reasonable adjust|privacy|personal data|data protection|datenschutz|gdpr|ccpa|fraud|scam|phish|impersonat|legitimate|official (?:company )?(?:e-?mail|domain)|e-?mail(?:s)? (?:address(?:es)? )?(?:ending|that ends?|from)|only (?:come|contact|email)|unsolicited|(?:staffing|recruit\w+|third[- ]party) (?:agenc|firm|vendor)|suspicious|seems? off|purported|on behalf of|impost[eo]r|remove (?:it|your)|data we (?:collect|hold)|opt(?:ing)?[- ]out|alternative (?:method|format|means)|fair chance|am[ée]nagement|handicap|behinder|personenbezogen|report (?:it|any|this)|equal (?:employment )?opportunit/i;
 const HIRING = /(?:^|[._-])(?:jobs?|careers?|career|karriere|hr|hiring|recruit\w*|talent\w*|people\w*|bewerbung\w*|apply|applications?|resumes?|cvs?|work|join\w*|personal|rrhh|rh|emplois?|recrutement|vacatures?|internships?|interns?|campus)(?:[._-]|$)/i;
 const GENERAL = /^(?:info|hello|hi|contact|office|admin|mail|team|enquiries|inquiries|general|kontakt)$/i;
 
 // The sentence or line an address is in, with a little of what comes before.
 function around(text: string, at: number, length: number) {
-  const before = text.slice(Math.max(0, at - 220), at);
+  const before = text.slice(Math.max(0, at - 320), at);
   const after = text.slice(at + length, at + length + 90);
   const from = Math.max(before.lastIndexOf("\n\n"), 0);
   const to = after.search(/\n/);

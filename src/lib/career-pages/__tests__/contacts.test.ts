@@ -16,6 +16,9 @@ describe("emails in a job post", () => {
     for (const text of [
       "If you need a reasonable accommodation because of a disability, email talent@acme.com.",
       "accommodations@acme.com",
+      "Écrivez à raisonnableaccommodations@acme.com",
+      "If something seems off, or an unexpected third party contacts you, reach out to careers@acme.com",
+      "We keep your resume unless you ask us to remove it: careers@acme.com",
       "Read how we use your personal data or write to people@acme.com",
       "Beware of scams: our recruiters only write from recruiting@acme.com",
       "We don't accept unsolicited resumes from staffing agencies. Contact hr@acme.com.",
