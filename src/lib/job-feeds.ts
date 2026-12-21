@@ -1,5 +1,5 @@
 // Reads companies' public job boards (Greenhouse, Lever, Ashby, SmartRecruiters) and keeps
-// early-career software roles in the US and Canada. These are the feeds the platforms publish
+// early-career software roles, in any country. These are the feeds the platforms publish
 // for embedding careers pages, so no scraping of HTML is involved.
 
 export type Ats = "greenhouse" | "lever" | "ashby" | "smartrecruiters";
@@ -232,7 +232,7 @@ export type CrawlResult = {
   failures: { company: string; error: string }[];
 };
 
-// Reads every source a few at a time and returns the early-career US/Canada software roles.
+// Reads every source a few at a time and returns the early-career software roles, in any country.
 export async function crawlFeeds(sources: FeedSource[], concurrency = 8): Promise<CrawlResult> {
   const result: CrawlResult = { scanned: 0, matches: [], failures: [] };
   const queue = [...sources];
@@ -242,7 +242,7 @@ export async function crawlFeeds(sources: FeedSource[], concurrency = 8): Promis
         const jobs = await readFeed(src);
         result.scanned += jobs.length;
         for (const job of jobs) {
-          if (isEarlyCareerTech(job.title) && inUsOrCanada(job.location)) result.matches.push(job);
+          if (isEarlyCareerTech(job.title)) result.matches.push(job);
         }
       } catch (err) {
         result.failures.push({ company: src.company, error: err instanceof Error ? err.message : String(err) });

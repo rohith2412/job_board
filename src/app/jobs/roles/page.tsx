@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ListHub from "@/components/ListHub";
 import { roleLinks } from "@/lib/list-links";
 
-const title = "Jobs by Role in the US & Canada";
+const title = "Jobs by Role, Worldwide";
 const description = "Browse open jobs by role: software, data, hardware, product, sales, marketing, finance, internships and more, with how many each has right now.";
 
 export const metadata: Metadata = {

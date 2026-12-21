@@ -72,7 +72,26 @@ describe("parseJobLocation for Google's job listings", () => {
 
   it.each(["London", "London, United Kingdom", "Brazil - Rio de Janeiro", "Perth, WA, Australia", "San Jose, Costa Rica", "São Paulo", "Antwerp", "Remote - UK", "Berlin, DE", "IN - Jaipur"])("claims no US or Canadian place for %s", (raw) => {
     const p = parseJobLocation(raw);
-    expect([p.places, p.countries, p.remoteCountries]).toEqual([[], [], []]);
+    expect([p.places, p.countries, p.remoteCountries.filter((c) => c === "US" || c === "CA")]).toEqual([[], [], []]);
+  });
+
+  it.each([
+    ["London, United Kingdom", [{ locality: "London", country: "GB" }], []],
+    ["Brazil - Rio de Janeiro", [{ locality: "Rio de Janeiro", country: "BR" }], []],
+    ["São Paulo", [{ locality: "São Paulo", country: "BR" }], []],
+    ["Berlin, DE", [{ locality: "Berlin", country: "DE" }], []],
+    ["IN - Jaipur", [{ locality: "Jaipur", country: "IN" }], []],
+    ["Remote - UK", [{ locality: "", country: "GB" }], ["GB"]],
+    ["Bengaluru, Karnataka", [{ locality: "Bengaluru", country: "IN" }], []],
+    ["Mexico City, Mexico", [{ locality: "Mexico City", country: "MX" }], []],
+    ["Toronto, ON or London, UK", [{ locality: "London", country: "GB" }], []],
+  ])("places %s abroad", (raw, abroad, remote) => {
+    const p = parseJobLocation(raw);
+    expect([p.abroad, p.remoteCountries]).toEqual([abroad, remote]);
+  });
+
+  it.each(["London, ON", "Paris, TX", "Dublin, CA", "Remote", "Panama City, FL", "New Mexico"])("places nothing abroad for %s", (raw) => {
+    expect(parseJobLocation(raw).abroad).toEqual([]);
   });
 
   it("never takes a Canadian city for a US one", () => {

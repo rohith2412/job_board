@@ -172,7 +172,7 @@ export default async function HiringReportPage() {
 
         <Section title="How it's made">
           <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-gray-600 dark:text-zinc-400">
-            <li>Reblet reads the public career pages of {n(r.companies)}+ companies several times a day and keeps every US and Canada role.</li>
+            <li>Reblet reads the public career pages of {n(r.companies)}+ companies several times a day and keeps every role, in every country. This report covers the US and Canada.</li>
             <li>A role leaves the count as soon as the company takes it down.</li>
             <li>
               Levels come from job titles: intern or co-op; manager, director or VP; senior, staff, principal or lead; new grad, junior or

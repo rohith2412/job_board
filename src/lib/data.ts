@@ -121,7 +121,7 @@ export async function getRolePlaceCounts(role?: string): Promise<(Count & { plac
 }
 
 // What a list page says about its own jobs: who has the most, what they pay, how many are remote or new.
-export async function getListFacts(filters: JobFilters, currency: "USD" | "CAD" = "USD"): Promise<ListFacts> {
+export async function getListFacts(filters: JobFilters, currency = "USD"): Promise<ListFacts> {
   "use cache: remote";
   cacheLife("hours");
   await connectDB();
@@ -452,13 +452,17 @@ export async function getFeaturedJobsCount(filters: JobFilters = {}) {
   return SavedJob.countDocuments(query);
 }
 
-// What the filters beside a list offer: the kinds of job, and whole countries rather than every location.
+// What the filters beside a list offer: the kinds of job, and whole countries rather than every location, the ones
+// with the most jobs first.
 export async function getFilterChoices(): Promise<{ countries: string[]; types: string[] }> {
   "use cache";
   cacheLife("hours");
   await connectDB();
-  const [byCountry, types] = await Promise.all([locationsByCountry(), SavedJob.distinct("experienceType", { featured: true }) as unknown as Promise<string[]>]);
-  return { countries: [...byCountry.keys()].sort(), types: types.filter((t) => t && t !== "Co-op").sort() };
+  const [rows, types] = await Promise.all([getListRows(), SavedJob.distinct("experienceType", { featured: true }) as unknown as Promise<string[]>]);
+  const jobs = new Map<string, number>();
+  for (const { label, jobs: n } of rows) for (const country of jobCountries(label)) jobs.set(country, (jobs.get(country) ?? 0) + n);
+  const countries = [...jobs].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
+  return { countries, types: types.filter((t) => t && t !== "Co-op").sort() };
 }
 
 export async function getJobFilterOptions() {

@@ -15,7 +15,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return listMetadata({
     path: PATH,
     title: "New Grad & Entry-Level Jobs 2027: Software Engineer & More",
-    description: "New grad and entry-level jobs for 2027 in the US, Canada and remote: software engineer, data, sales, finance and more, many with pay, with direct apply links.",
+    description: "New grad and entry-level jobs for 2027 worldwide and remote: software engineer, data, sales, finance and more, many with pay, with direct apply links.",
     total: await getFeaturedJobsCount(FILTERS),
     searchParams,
   });

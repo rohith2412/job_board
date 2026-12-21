@@ -46,7 +46,7 @@ export async function FilteredJobsPage({
   path: string;
   heading: string;
   what: string;
-  currency?: "USD" | "CAD";
+  currency?: string;
   // The pages above this one, after Jobs.
   crumbs?: [name: string, path: string][];
   // The same list as /jobs filters, so narrowing it further there keeps what this page is about.

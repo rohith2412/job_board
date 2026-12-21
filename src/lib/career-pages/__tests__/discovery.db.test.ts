@@ -37,13 +37,13 @@ describe.skipIf(!enabled)("finding companies in the demo database", () => {
     await mongoose.disconnect();
   });
 
-  it("adds boards with enough US/Canada jobs and records why the rest weren't", async () => {
+  it("adds boards with jobs open in any country and records why the rest weren't", async () => {
     clearRobotsCache();
     resetHostSpacing();
     const api = (t: string) => `https://boards-api.greenhouse.io/v1/boards/${t}${RUN}/jobs`;
     const { deps } = fakeDeps({
       [api("big")]: () => json({ jobs: [job(1, "Austin, TX"), job(2, "Toronto, ON"), job(3, "Remote - US"), job(4, "Berlin")] }),
-      [api("small")]: () => json({ jobs: [job(1, "London, UK"), job(2, "Paris")] }),
+      [api("small")]: () => json({ jobs: [] }),
       [api("busy")]: () => json({ error: "slow down" }, { status: 429, headers: { "retry-after": "60" } }),
     });
     const { verifyCandidates } = await import("../discovery");

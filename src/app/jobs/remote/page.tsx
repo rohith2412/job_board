@@ -13,8 +13,8 @@ type Props = { searchParams: Promise<Record<string, string | undefined>> };
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   return listMetadata({
     path: PATH,
-    title: "Remote Jobs in the US & Canada: Software, Sales, Product & More",
-    description: "Remote jobs open to people in the US and Canada: software engineering, product, sales, support, marketing, internships and more, from company career pages.",
+    title: "Remote Jobs: Software, Sales, Product & More, From Company Career Pages",
+    description: "Remote jobs from company career pages: software engineering, product, sales, support, marketing, internships and more, from company career pages.",
     total: await getFeaturedJobsCount(FILTERS),
     searchParams,
   });
@@ -27,7 +27,7 @@ export default async function RemotePage({ searchParams }: Props) {
       filters={FILTERS}
       searchParams={searchParams}
       path={PATH}
-      heading="Remote Jobs in the US & Canada"
+      heading="Remote Jobs"
       what="remote jobs"
       base="remote=true"
       links={[{ title: "All jobs by role", links: roles }, { title: "All jobs by country", links: places }]}

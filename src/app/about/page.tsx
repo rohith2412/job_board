@@ -3,10 +3,10 @@ import Link from "next/link";
 import { getCompanySummaries } from "@/lib/data";
 
 export const metadata: Metadata = {
-  title: "About Reblet | Jobs & Internships in the US & Canada",
-  description: "Reblet lists jobs, internships and new grad roles in the US and Canada, read from company career pages every day, with pay where it's listed.",
+  title: "About Reblet | Jobs & Internships Worldwide, From Company Career Pages",
+  description: "Reblet lists jobs, internships and new grad roles in every country, read from company career pages every day, with pay where it's listed.",
   openGraph: {
-    title: "About Reblet | Jobs & Internships in the US & Canada",
+    title: "About Reblet | Jobs & Internships Worldwide, From Company Career Pages",
     description: "Jobs, internships and new grad roles read from company career pages every day.",
     type: "website",
     url: "https://www.reblet.com/about",
@@ -36,7 +36,7 @@ export default async function AboutPage() {
 
         <div className="flex flex-col gap-8 text-base text-gray-600 leading-relaxed dark:text-zinc-400">
           <p className="text-lg">
-            Reblet is a job board for the United States and Canada. It started with software internships and new grad roles, and now lists every kind of job from the companies it follows.
+            Reblet is a job board for every country. It started with software internships and new grad roles, and now lists every kind of job from the companies it follows.
           </p>
 
           <section>

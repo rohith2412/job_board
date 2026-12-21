@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { getFeaturedJobsCount, getPlaces } from "@/lib/data";
 import { FilteredJobsPage, listMetadata } from "@/lib/filtered-jobs";
 import { findPlace } from "@/lib/job-lists";
+import { countryByCode } from "@/lib/world-countries";
 import { placeLinks, placePath, placeRoleLinks } from "@/lib/list-links";
 
 export const instant = false;
@@ -35,9 +36,9 @@ export default async function LocationJobsPage({ params, searchParams }: Props) 
       path={placePath(place.slug)}
       heading={`Jobs in ${place.name}`}
       what={`jobs in ${place.name}`}
-      currency={place.country === "CA" ? "CAD" : "USD"}
+      currency={place.country === "CA" ? "CAD" : (countryByCode(place.country)?.currency ?? "USD")}
       crumbs={[["Places", "/jobs/in"]]}
-      base={place.kind === "country" ? `location=${place.country === "CA" ? "Canada" : "United+States"}` : `q=${encodeURIComponent(place.short.replace(/ State$/, ""))}`}
+      base={place.kind === "country" ? `location=${encodeURIComponent(place.country === "CA" ? "Canada" : place.country === "US" ? "United States" : place.short)}` : `q=${encodeURIComponent(place.short.replace(/ State$/, ""))}`}
       links={[
         { title: `Jobs in ${place.short} by role`, links: roles },
         { title: "Other cities", links: cities },

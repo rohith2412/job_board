@@ -4,7 +4,7 @@ import { boardsFromLinks } from "../discovery";
 import { spacingFor } from "../fetcher";
 
 describe("boardsFromLinks", () => {
-  it("finds readable job boards, names them, and counts US/Canada listings", () => {
+  it("finds readable job boards, names them, and counts their listings", () => {
     const boards = boardsFromLinks(
       [
         { url: "https://jobs.ashbyhq.com/hinge-health/079f/application?embed=true", company: "Hinge Health", locations: ["Montreal, QC, Canada"] },
@@ -19,7 +19,7 @@ describe("boardsFromLinks", () => {
       "test"
     );
     const by = Object.fromEntries(boards.map((b) => [b.key, b]));
-    expect(by["ashby:hinge-health"]).toMatchObject({ name: "Hinge Health", regionHits: 2 });
+    expect(by["ashby:hinge-health"]).toMatchObject({ name: "Hinge Health", regionHits: 3 });
     expect(by["workday:nvidia.wd5/nvidiaexternalcareersite"]).toMatchObject({ token: "nvidia.wd5/NVIDIAExternalCareerSite", regionHits: 1 });
     // Oracle and Jobvite boards have no feed we read; Greenhouse's embed path isn't a company.
     expect(Object.keys(by).sort()).toEqual(["ashby:hinge-health", "greenhouse:acme", "workday:nvidia.wd5/nvidiaexternalcareersite"]);

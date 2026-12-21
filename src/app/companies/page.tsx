@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getCompanySummaries } from "@/lib/data";
 import { slugifyCompany } from "@/lib/utils";
 
-const title = "Companies Hiring in the US & Canada Right Now";
+const title = "Companies Hiring Right Now, Worldwide";
 const description = "Every company with open jobs on Reblet, how many roles each has and where they are. Read from their own career pages, with pay where it's listed.";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export default async function CompaniesPage() {
       <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
         <div className="px-6 py-8 border-b border-gray-100 dark:border-white/10">
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">
-            Companies hiring in the US &amp; Canada
+            Companies hiring now
           </h1>
           <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">
             {companies.length.toLocaleString("en-US")} companies have open jobs right now

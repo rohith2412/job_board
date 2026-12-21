@@ -179,7 +179,7 @@ const FACTS = `Reblet (reblet.com) is a free platform for students and new grads
 - Feed (/feed): students and working engineers post questions, OA questions, interview experiences, offers, rejections, resources and wins.
 - Notes (/notes): free pages, to-do lists, tables, code blocks, drawings, AI writing help, share any page with a link.
 - Rank (/rank): paste a portfolio, GitHub or LinkedIn link and get a score with tips.
-- Jobs (/jobs): reviewed software engineering internships and new grad roles in the US and Canada, plus remote roles.`;
+- Jobs (/jobs): jobs, internships and new grad roles from company career pages in every country, plus remote roles.`;
 
 // Adds the next hand-written draft not added yet; once they're all in, the AI writes a new draft every hour while
 // fewer than five are waiting, so they don't pile up when nobody is reviewing. Called from the hourly cron.

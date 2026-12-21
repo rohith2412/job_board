@@ -31,11 +31,12 @@ describe("buildPlaces", () => {
     expect(at("mountain-view-ca")).toMatchObject({ jobs: 1 });
   });
 
-  it("knows the countries, and leaves out everywhere else", () => {
+  it("knows the countries, in the US, Canada and everywhere else", () => {
     expect(at("canada")!.jobs).toBe(7);
     expect(at("united-states")!.labels).toContain("Remote - US");
-    expect(at("london")).toBeUndefined();
-    expect(places.flatMap((p) => p.labels)).not.toContain("London");
+    expect(at("united-kingdom")).toMatchObject({ name: "the United Kingdom", kind: "country", country: "GB", jobs: 9 });
+    expect(at("london")).toMatchObject({ slug: "london-united-kingdom", name: "London, United Kingdom", kind: "city", jobs: 9 });
+    expect(at("united-states")!.labels).not.toContain("London");
   });
 });
 

@@ -42,7 +42,7 @@ export default function TermsPage() {
             <p className="mb-3">Reblet has three parts:</p>
             <ul className={list}>
               <li>
-                <strong>Job board:</strong> software engineering internships and new grad roles in the United States and Canada, with application tools, job alerts and employer
+                <strong>Job board:</strong> jobs, internships and new grad roles from company career pages in every country, with application tools, job alerts and employer
                 posting features.
               </li>
               <li>

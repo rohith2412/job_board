@@ -1,9 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { splitMulti, toggleMulti } from "@/lib/multi-filter";
 import { JOB_LEVELS } from "@/lib/job-levels";
 
 // The jobs page's filters: a left column on wide screens, and the panel behind the Filters button on phones.
+
+// Countries come with the most jobs first; the rest stay behind "All countries" so the list stays short.
+const FIRST_COUNTRIES = 6;
 
 const POSTED = [
   { label: "Any", days: null },
@@ -64,6 +68,8 @@ function Option({ on, label, onToggle }: { on: boolean; label: string; onToggle:
 
 export function FilterOptions({ date, types, type, level, locations, location, remote, withPay, update }: FilterValues) {
   const chosen = { type: splitMulti(type), level: splitMulti(level), location: splitMulti(location) };
+  const [allCountries, setAllCountries] = useState(false);
+  const shown = allCountries ? locations : locations.filter((l, i) => i < FIRST_COUNTRIES || chosen.location.includes(l));
   return (
     <div>
       <Section title="Posted">
@@ -97,9 +103,18 @@ export function FilterOptions({ date, types, type, level, locations, location, r
       )}
       <Section title="Location">
         <Option label="Remote" on={remote} onToggle={() => update({ remote: remote ? null : "true" })} />
-        {locations.map((l) => (
+        {shown.map((l) => (
           <Option key={l} label={l} on={chosen.location.includes(l)} onToggle={() => update({ location: toggleMulti(location, l) })} />
         ))}
+        {locations.length > shown.length && (
+          <button
+            type="button"
+            onClick={() => setAllCountries(true)}
+            className="mt-1 min-h-11 cursor-pointer text-sm font-medium text-gray-900 underline underline-offset-4 lg:min-h-8 dark:text-zinc-100"
+          >
+            All {locations.length} countries
+          </button>
+        )}
       </Section>
       <Section title="Pay">
         <Option label="Salary listed" on={withPay} onToggle={() => update({ pay: withPay ? null : "1" })} />

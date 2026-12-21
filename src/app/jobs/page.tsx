@@ -13,9 +13,9 @@ import NewRoleToast from "@/components/NewRoleToast";
 
 export const instant = false;
 
-const title = "Jobs in the US & Canada, Internships & New Grad Roles Daily";
+const title = "Jobs Worldwide, Internships & New Grad Roles, Updated Daily";
 const description =
-  "Jobs, internships and new grad roles in the US, Canada and remote, from company career pages, updated daily. See pay and apply on the company's site.";
+  "Jobs, internships and new grad roles in every country and remote, from company career pages, updated daily. See pay and apply on the company's site.";
 
 export const metadata: Metadata = {
   title: `${title} | Reblet`,
@@ -133,7 +133,7 @@ export default async function JobsPage({
               startQs={startQs || undefined}
               heading={
                 <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
-                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs in the USA &amp; Canada</h1>
+                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs from company career pages</h1>
                   <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">From company career pages, updated daily.</p>
                 </div>
               }

@@ -122,19 +122,26 @@ export default async function JobDetailPage({
       // Google shows the company's logo beside the listing in its job search.
       ...(/^https:\/\//.test(companyLogo) && { logo: companyLogo }),
     },
-    ...(parsedLocation.places.length > 0 && {
-      jobLocation: parsedLocation.places.map((place) => ({
-        "@type": "Place",
-        address: {
-          "@type": "PostalAddress",
-          ...(place.locality && { addressLocality: place.locality }),
-          ...(place.region && { addressRegion: place.region }),
-          addressCountry: place.country,
-        },
-      })),
+    ...(parsedLocation.places.length + parsedLocation.abroad.length > 0 && {
+      jobLocation: [
+        ...parsedLocation.places.map((place) => ({
+          "@type": "Place",
+          address: {
+            "@type": "PostalAddress",
+            ...(place.locality && { addressLocality: place.locality }),
+            ...(place.region && { addressRegion: place.region }),
+            addressCountry: place.country,
+          },
+        })),
+        // Outside the US and Canada: the city when the label names one, and the country.
+        ...parsedLocation.abroad.map((place) => ({
+          "@type": "Place",
+          address: { "@type": "PostalAddress", ...(place.locality && { addressLocality: place.locality }), addressCountry: place.country },
+        })),
+      ],
     }),
     // "United States" with no city: the country is all Google can be told.
-    ...(parsedLocation.places.length === 0 && !parsedLocation.remote && parsedLocation.countries.length > 0 && {
+    ...(parsedLocation.places.length + parsedLocation.abroad.length === 0 && !parsedLocation.remote && parsedLocation.countries.length > 0 && {
       jobLocation: parsedLocation.countries.map((country) => ({
         "@type": "Place",
         address: { "@type": "PostalAddress", addressCountry: country },
@@ -162,8 +169,8 @@ export default async function JobDetailPage({
   // as before; what shrinks is the copy of the page Next stores beside the HTML (three times per page), which
   // otherwise repeats every class name and icon. Vercel bills each stored page by size.
   const text = job.description || snippet;
-  // A job somewhere else, or with nowhere Google could place it, isn't offered as a US or Canadian listing.
-  const placed = parsedLocation.places.length > 0 || parsedLocation.countries.length > 0 || parsedLocation.remoteCountries.length > 0;
+  // A job with nowhere Google could place it isn't offered to Google's job search: a guessed country is worse than none.
+  const placed = parsedLocation.places.length + parsedLocation.abroad.length + parsedLocation.countries.length + parsedLocation.remoteCountries.length > 0;
   const lists = listsFor(job.title, job.experienceType || "", job.location || "");
   return (
     <JobView

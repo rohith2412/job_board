@@ -2,6 +2,7 @@
 // filter over the open jobs, at /jobs/roles/<role>, /jobs/in/<place> and /jobs/roles/<role>/<place>.
 import { jobCountries, parseJobLocation, regionCode } from "./job-location";
 import { parsePay } from "./pay";
+import { countriesNamed, countryByCode, countryByName, countryPhrase } from "./world-countries";
 import { CITIES, prettyLocation } from "./place-names";
 
 // Fewer open jobs than this and a list isn't worth a search result: it stays out of Google and the sitemap until it
@@ -88,7 +89,8 @@ export type ListPlace = {
   // Without the state, for titles: "Austin".
   short: string;
   kind: "city" | "region" | "country";
-  country: "US" | "CA";
+  // Two-letter country code: "US", "CA", "GB", "IN"…
+  country: string;
   jobs: number;
   newest: string;
   // The location labels, as companies write them, that are in this place.
@@ -133,6 +135,16 @@ export function buildPlaces(rows: LabelRow[]): ListPlace[] {
     const countries = new Set([...parsed.places.map((p) => p.country), ...parsed.countries, ...named.map((c) => (c === "Canada" ? "CA" : c === "United States" ? "US" : null))]);
     if (countries.has("US")) add("US", row, { name: "the United States", short: "the US", kind: "country", country: "US" });
     if (countries.has("CA")) add("CA", row, { name: "Canada", short: "Canada", kind: "country", country: "CA" });
+    // Everywhere else: the country, and the city when the label names one ("London, United Kingdom").
+    for (const name of named) {
+      const c = countryByName(name);
+      if (c) add(`w:${c.code}`, row, { name: countryPhrase(c), short: c.name, kind: "country", country: c.code });
+    }
+    for (const { locality, country } of parsed.abroad) {
+      const c = countryByCode(country);
+      const city = cityName(locality);
+      if (c && city && !countriesNamed(city).length) add(`c:${slugify(city)}:${c.code}`, row, { name: `${city}, ${c.name}`, short: city, kind: "city", country: c.code });
+    }
     for (const { locality, region, country } of parsed.places) {
       const code = regionCode(region);
       if (!code) continue;
@@ -143,7 +155,7 @@ export function buildPlaces(rows: LabelRow[]): ListPlace[] {
     }
   }
   return [...found]
-    .map(([key, p]) => ({ ...p, slug: key === "US" ? "united-states" : slugify(p.name) }))
+    .map(([key, p]) => ({ ...p, slug: key === "US" ? "united-states" : slugify(p.name.replace(/^the /, "")) }))
     .sort((a, b) => b.jobs - a.jobs || a.slug.localeCompare(b.slug));
 }
 
@@ -176,12 +188,12 @@ export type ListFacts = {
   companies: { name: string; jobs: number }[];
   companyCount: number;
   // The middle half of yearly pay among jobs that state it in the place's own currency.
-  pay: { low: number; high: number; currency: "USD" | "CAD" } | null;
+  pay: { low: number; high: number; currency: string } | null;
   remote: number;
   newWeek: number;
 };
 
-export function payRange(salaries: string[], currency: "USD" | "CAD"): ListFacts["pay"] {
+export function payRange(salaries: string[], currency: string): ListFacts["pay"] {
   const mids = salaries
     .map(parsePay)
     .filter((p) => p && p.unit === "YEAR" && (p.currency ?? "USD") === currency)
@@ -194,7 +206,8 @@ export function payRange(salaries: string[], currency: "USD" | "CAD"): ListFacts
 
 const n = (v: number) => v.toLocaleString("en-US");
 const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-const money = (v: number, c: string) => `${c === "CAD" ? "CA$" : "$"}${n(v)}`;
+const SIGNS: Record<string, string> = { USD: "$", CAD: "CA$", GBP: "£", EUR: "€", INR: "₹", AUD: "A$", JPY: "¥" };
+const money = (v: number, c: string) => (SIGNS[c] ? `${SIGNS[c]}${n(v)}` : `${n(v)} ${c}`);
 
 // The paragraph under a list's title: only what its jobs say right now.
 export function listIntro(what: string, total: number, f: ListFacts): string {

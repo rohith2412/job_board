@@ -69,6 +69,12 @@ export function inRegion(job: Pick<ExtractedJob, "locations" | "remote"> & { tit
   return TITLE_HERE.test(title) || !TITLE_ELSEWHERE.test(title);
 }
 
+// Whether a job says where it is at all: a place, or remote. Reblet takes jobs from every country, so this is the
+// only place rule left; a job with neither (Workday's "3 Locations" before its own page is read) can't be listed.
+export function hasPlace(job: Pick<ExtractedJob, "locations" | "remote">) {
+  return job.remote || job.locations.some((l) => /\S/.test(l));
+}
+
 // The label shown on Reblet: up to three places, US and Canada first.
 export function locationLabel(job: Pick<ExtractedJob, "locations" | "remote">) {
   const ours = job.locations.filter(inUsOrCanada);

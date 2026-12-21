@@ -18,7 +18,7 @@ export default function Footer() {
               Reblet
             </Link>
             <p className="mt-1.5 text-xs text-gray-400 dark:text-zinc-500">
-              Jobs and internships in the USA &amp; Canada
+              Jobs and internships worldwide, from company career pages
             </p>
           </div>
 

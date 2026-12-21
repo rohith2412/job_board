@@ -8,17 +8,20 @@ import { SavedJob } from "@/models/SavedJob";
 import { TrackedJob, type ITrackedJob } from "@/models/TrackedJob";
 import { READERS } from "./extract/ats";
 import { makeIo } from "./extract/io";
-import { experienceType, fingerprint, inRegion, locationLabel, roleKey, type ExtractedJob } from "./extract/normalize";
+import { experienceType, fingerprint, hasPlace, inRegion, locationLabel, roleKey, type ExtractedJob } from "./extract/normalize";
 import { defaultDeps, type Deps } from "./http";
 
 const DAY = 86_400_000;
-// On a company's first read, jobs posted this recently are published too (older ones are likely filled).
-const BASELINE_NEW_DAYS = 30;
-// A job that appears now but was posted this long ago is an old listing resurfacing, not a new one.
-const STALE_POSTING_DAYS = 45;
+// Only new jobs go on Reblet: posted in the last 7 days. A job with no posting date counts as new when it first
+// appears on a page Reblet already reads; on a page read for the first time its age is unknown, so it's left off.
+const NEW_DAYS = 7;
+// Jobs outside the US and Canada were ignored before this day, so on pages already read then they appear "for the
+// first time" though they may be old: undated ones there are left off like on a first read.
+const WORLD_FROM = Date.UTC(2026, 11, 21);
 // Queued jobs not published within this long are dropped.
 const QUEUE_DAYS = 14;
-// No daily limit: every new US/Canada job is published, as fast as each run's time allows.
+// No limit on how many: every new job on a monitored career page, in any country, is published, as fast as each run's
+// time allows.
 export const PUBLISH_PER_DAY = Number.POSITIVE_INFINITY;
 // Per company per check; the run's deadline is the real bound. Leftovers are published by the next run.
 export const PUBLISH_PER_CHECK = 500;
@@ -72,10 +75,10 @@ function fields(job: ExtractedJob) {
 }
 
 // Whether a job just seen for the first time should go on Reblet.
-function publishable(job: ExtractedJob, baseline: boolean, now: number) {
+function publishable(job: ExtractedJob, firstRead: boolean, now: number) {
   const posted = job.postedAt?.getTime();
-  if (posted && posted < now - STALE_POSTING_DAYS * DAY) return { ok: false, note: "posted long ago" };
-  if (baseline && !(posted && posted >= now - BASELINE_NEW_DAYS * DAY)) return { ok: false, note: "listed before monitoring started" };
+  if (posted && posted < now - NEW_DAYS * DAY) return { ok: false, note: "posted long ago" };
+  if (!posted && firstRead) return { ok: false, note: "listed before monitoring started" };
   return { ok: true, note: "" };
 }
 
@@ -99,11 +102,13 @@ export async function syncTrackedJobs(
     return { ...NO_CHANGE, closedSlugs: [] };
   }
   const t = now.getTime();
-  const baseline = !company.jobsSyncedAt;
+  const synced = company.jobsSyncedAt?.getTime();
+  const firstRead = (job: ExtractedJob) => !synced || (synced < WORLD_FROM && !inRegion(job));
   const listed = new Set(read.jobs.map((j) => j.externalId));
   const byId = new Map<string, ExtractedJob>();
-  // Jobs whose place isn't known yet (Workday's "3 Locations") are kept too; their own page says where they are.
-  for (const j of read.jobs) if (inRegion(j) || (!j.locations.length && !j.remote)) byId.set(j.externalId, j);
+  // Every job, in every country. Ones whose place isn't known yet (Workday's "3 Locations") are kept too; their own
+  // page says where they are.
+  for (const j of read.jobs) byId.set(j.externalId, j);
 
   const existing = (await TrackedJob.find({ company: company._id }).select("externalId fingerprint closedAt publication jobSlug note missedChecks").lean()) as unknown as Tracked[];
   const known = new Map(existing.map((e) => [e.externalId, e]));
@@ -115,7 +120,7 @@ export async function syncTrackedJobs(
     const seen = known.get(id);
     if (!seen) {
       counts.new++;
-      const { ok, note } = publishable(job, baseline, t);
+      const { ok, note } = publishable(job, firstRead(job), t);
       if (ok) counts.queued++;
       ops.push({
         insertOne: {
@@ -310,8 +315,8 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
       const more = await reader.describe(job, company.atsToken, ios.get(key)!).catch(() => ({}));
       Object.assign(job, more);
     }
-    if (!inRegion(job)) {
-      await settle({ publication: "skipped", note: job.locations.length ? "not in US/Canada" : "place unknown", locations: job.locations });
+    if (!hasPlace(job)) {
+      await settle({ publication: "skipped", note: "place unknown", locations: job.locations });
       counts.skipped++;
       continue;
     }

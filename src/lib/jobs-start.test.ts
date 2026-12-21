@@ -6,19 +6,21 @@ const none = { date: false, location: false };
 const q = (s: string) => new URLSearchParams(s);
 
 describe("jobsStarts", () => {
-  it("starts on the last 24 hours in the visitor's country, then 7 days, then any time", () => {
+  it("starts on the last 24 hours in the visitor's country, then 7 days, then any time, then every country", () => {
     const US = { location: "United States" };
-    expect(jobsStarts({}, "US", none)).toEqual([{ dateDays: 1, ...US }, { dateDays: 7, ...US }, US]);
+    expect(jobsStarts({}, "US", none)).toEqual([{ dateDays: 1, ...US }, { dateDays: 7, ...US }, US, { dateDays: 1 }, { dateDays: 7 }, {}]);
     expect(jobsStarts({ utm_source: "newsletter" }, "ca", none)[0]).toEqual({ dateDays: 1, location: "Canada" });
   });
-  it("picks no country for visitors from elsewhere", () => {
-    for (const c of ["IN", null]) expect(jobsStarts({}, c, none)).toEqual([{ dateDays: 1 }, { dateDays: 7 }, {}]);
+  it("picks the visitor's country anywhere, and none when it isn't known", () => {
+    expect(jobsStarts({}, "IN", none)[0]).toEqual({ dateDays: 1, location: "India" });
+    expect(jobsStarts({}, "gb", none)[0]).toEqual({ dateDays: 1, location: "United Kingdom" });
+    for (const c of ["XX", null]) expect(jobsStarts({}, c, none)).toEqual([{ dateDays: 1 }, { dateDays: 7 }, {}]);
   });
   it("leaves the list alone once something is chosen", () => {
     for (const params of [{ q: "nurse" }, { roles: "Data" }, { date: "7" }, { page: "2" }, { all: "1" }]) expect(jobsStarts(params, "US", none)).toEqual([]);
   });
   it("doesn't bring back what was cleared", () => {
-    expect(jobsStarts({}, "US", { date: true, location: false })).toEqual([{ location: "United States" }]);
+    expect(jobsStarts({}, "US", { date: true, location: false })).toEqual([{ location: "United States" }, {}]);
     expect(jobsStarts({}, "US", { date: false, location: true })[0]).toEqual({ dateDays: 1 });
     expect(jobsStarts({}, "US", { date: true, location: true })).toEqual([{}]);
   });
@@ -29,8 +31,13 @@ describe("jobCountries for cities with no state", () => {
     for (const l of ["San Francisco", "San Francisco-HQ (Remote)", "NYC Office", "Chicago (Headquarters); Seattle", "SF Office (Remote)", "Remote in the U.S."]) expect(jobCountries(l)).toEqual(["United States"]);
     expect(jobCountries("Vancouver")).toEqual(["Canada"]);
   });
-  it("leaves other places and plain Remote alone", () => {
-    for (const l of ["Remote", "San Jose, Costa Rica", "London or Boston", "Brazil - Rio de Janeiro"]) expect(jobCountries(l)).toEqual([]);
+  it("names countries elsewhere too, and leaves plain Remote alone", () => {
+    expect(jobCountries("Remote")).toEqual([]);
+    expect(jobCountries("San Jose, Costa Rica")).toEqual(["Costa Rica"]);
+    expect(jobCountries("London or Boston")).toEqual(["United States", "United Kingdom"]);
+    expect(jobCountries("Brazil - Rio de Janeiro")).toEqual(["Brazil"]);
+    expect(jobCountries("Bengaluru, Karnataka, India")).toEqual(["India"]);
+    expect(jobCountries("London, ON")).toEqual(["Canada"]);
     expect(jobCountries("Vancouver, WA")).toEqual(["United States"]);
     expect(jobCountries("Boston, MA or Toronto, ON")).toEqual(["United States", "Canada"]);
   });

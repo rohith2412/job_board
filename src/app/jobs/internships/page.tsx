@@ -14,7 +14,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return listMetadata({
     path: PATH,
     title: "Summer 2027 Internships: Software Engineering, Data & More",
-    description: "Open summer 2027 internships and co-ops in the US, Canada and remote: software engineering, data, AI, hardware, business and more, with pay and apply links.",
+    description: "Open summer 2027 internships and co-ops worldwide and remote: software engineering, data, AI, hardware, business and more, with pay and apply links.",
     total: await getFeaturedJobsCount(FILTERS),
     searchParams,
   });

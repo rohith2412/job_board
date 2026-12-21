@@ -611,7 +611,7 @@ Write the list into your tracker now. Having names in front of you makes the wee
 - **LinkedIn.** Use job alerts for "software engineer fresher", "SDE 1" and "graduate engineer trainee", and follow your target companies. Read [how to use LinkedIn for software jobs](/blog/how-to-use-linkedin-for-swe-jobs).
 - **Hiring posts.** Engineers and recruiters often post "we're hiring freshers" with a form or email. These posts fill quickly, so act within a day.
 - **Hiring challenges and coding contests.** Some companies hire through contests on coding platforms. A good rank can lead straight to an interview.
-- **Job boards.** [Reblet's job board](/jobs) lists reviewed software engineering roles in the US and Canada plus [remote roles](/jobs/remote); some remote roles accept candidates in India, so check the location rules on each.
+- **Job boards.** [Reblet's job board](/jobs) lists jobs from company career pages in every country plus [remote roles](/jobs/remote); some remote roles accept candidates in India, so check the location rules on each.
 - **Student communities.** People share openings, referral offers and recent interview experiences on the [Reblet feed](/feed). Follow the Interview and OA topics.
 
 ## Step 4: Apply the right way
@@ -1420,7 +1420,7 @@ If you don't have an internship, don't panic. Plenty of new grads are hired with
 ## Where to find 2027 new grad roles
 
 - **Company careers pages.** Search for "new grad", "university graduate", "early career", "2027" and "entry level".
-- **[Reblet's new grad jobs page](/jobs/new-grad)** lists reviewed full-time roles for recent grads in the US, Canada and remote, many with posted salary ranges.
+- **[Reblet's new grad jobs page](/jobs/new-grad)** lists full-time roles for recent grads in every country and remote, many with posted salary ranges.
 - **LinkedIn job alerts and hiring posts.** Read our guide on [using LinkedIn for software jobs](/blog/how-to-use-linkedin-for-swe-jobs).
 - **University career fairs and your career centre.**
 - **Referrals** from alumni and former internship teammates. See our [referral templates](/blog/how-to-ask-for-a-referral-linkedin-email-templates).
@@ -1606,7 +1606,7 @@ ML internships follow the same calendar as software internships: many open betwe
 
 - **AI lab and AI chip company careers pages,** which often post internships in the autumn.
 - **Big tech university programmes,** where ML roles sit alongside software internships.
-- **[Reblet's internships page](/jobs/internships),** which includes reviewed ML, AI, data and research internships in the US and Canada.
+- **[Reblet's internships page](/jobs/internships),** which includes ML, AI, data and research internships from company career pages.
 - **Professors and research groups,** for research-heavy roles.
 - **Referrals** from people on ML teams. Use our [referral templates](/blog/how-to-ask-for-a-referral-linkedin-email-templates).
 - **The [Reblet feed](/feed),** where students share openings and interview experiences.
@@ -1695,7 +1695,7 @@ If a tool makes those five things easy, you'll keep using it. Everything else (c
 
 ## What is Reblet Notes?
 
-Reblet is a free platform for students and new grads in tech. It has a community feed where students share experiences and questions, a job board with reviewed software engineering roles in the US, Canada and remote, and Notes, a page-based writing space that works a lot like Notion.
+Reblet is a free platform for students and new grads in tech. It has a community feed where students share experiences and questions, a job board with roles from company career pages in every country and remote, and Notes, a page-based writing space that works a lot like Notion.
 
 You open [Reblet Notes](/notes), sign in, and start with a blank page or a template. Each page has a title, an optional emoji icon and a body made of blocks. Press / on an empty line and a menu opens with every block you can add. Pages can live inside other pages, so you can build a tree like "Placements → DSA → Graphs" without any setup.
 
@@ -1942,7 +1942,7 @@ Notes work best when they're connected to what you're working towards. Once your
       },
       {
         q: "Does Reblet list jobs in India?",
-        a: "Reblet's job board lists reviewed software engineering roles in the US and Canada plus remote roles. Some remote roles are open to candidates in India, so check the location rules on each posting. The notes, feed and profile tools work for everyone, wherever you are.",
+        a: "Reblet's job board lists roles from company career pages in every country plus remote roles. Some remote roles are open to candidates in India, so check the location rules on each posting. The notes, feed and profile tools work for everyone, wherever you are.",
       },
     ],
     content: `Placement season doesn't usually go wrong because students don't work hard. It goes wrong because everything is scattered. The DSA sheet is in one app, core subject notes in another, the list of off-campus applications in your email, interview experiences in a WhatsApp group, and when two offers finally arrive, the comparison happens in your head at 1 am.
@@ -2063,7 +2063,7 @@ Add a callout above the table that defines your statuses, so you always use the 
 - Company careers pages, checked weekly for the companies on your wishlist.
 - Referrals from seniors and alumni. Draft the message in your notes first, then select it and use Make it professional to tidy it up.
 - LinkedIn job posts and recruiters. Our guide on [using LinkedIn for software jobs](/blog/how-to-use-linkedin-for-swe-jobs) covers what works.
-- [Reblet's job board](/jobs), which lists reviewed software engineering roles in the US and Canada plus remote roles, including [internships](/jobs/internships) and [new grad roles](/jobs/new-grad). Check each remote posting's location rules before applying.
+- [Reblet's job board](/jobs), which lists roles from company career pages in every country plus remote roles, including [internships](/jobs/internships) and [new grad roles](/jobs/new-grad). Check each remote posting's location rules before applying.
 - The [Reblet feed](/feed), where students share openings, referrals and interview experiences.
 
 ### The Sunday review

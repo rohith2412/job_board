@@ -95,7 +95,9 @@ export function buildReport(jobs: ReportJob[], now = new Date()): HiringReport {
 
     const p = payOf(job.salary);
     if (p && (level === "Internship" || level === "Entry level")) {
+      // The report compares US and Canadian pay; pay in other currencies isn't mixed in.
       const currency = salaryCurrency(job.salary ?? "", place);
+      if (currency !== "USD" && currency !== "CAD") continue;
       if (level === "Internship" && p.unit === "hour") pay.intern[currency].push(p.value);
       if (level === "Entry level" && p.unit === "year") pay.entry[currency].push(p.value);
     }

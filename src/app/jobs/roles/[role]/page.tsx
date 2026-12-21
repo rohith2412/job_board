@@ -16,8 +16,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const jobs = roleJobs(role);
   return listMetadata({
     path: rolePath(role.slug),
-    title: `${total.toLocaleString("en-US")} ${jobs} in the US & Canada`,
-    description: `${jobs} open now in the US, Canada and remote, read from company career pages daily. See pay and places, then apply on the company's site.`,
+    title: `${total.toLocaleString("en-US")} ${jobs} Open Now, Worldwide`,
+    description: `${jobs} open now in every country and remote, read from company career pages daily. See pay and places, then apply on the company's site.`,
     total,
     searchParams,
   });
@@ -33,7 +33,7 @@ export default async function RolePage({ params, searchParams }: Props) {
       filters={{ listRole: role.slug }}
       searchParams={searchParams}
       path={rolePath(role.slug)}
-      heading={`${jobs} in the US & Canada`}
+      heading={jobs}
       what={jobs.replace(/ Jobs$/, " jobs")}
       crumbs={[["Roles", "/jobs/roles"]]}
       links={[

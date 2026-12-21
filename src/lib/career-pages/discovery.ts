@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import { inUsOrCanada } from "@/lib/job-feeds";
 import { connectDB } from "@/lib/mongodb";
 import { DiscoveredBoard, type IDiscoveredBoard } from "@/models/DiscoveredBoard";
 import { JobCandidate } from "@/models/JobCandidate";
@@ -9,14 +8,13 @@ import { boardUrl, detectFromUrl } from "./detect";
 import { extractJobs } from "./extract";
 import { READERS } from "./extract/ats";
 import { makeIo } from "./extract/io";
-import { inRegion } from "./extract/normalize";
+import { hasPlace } from "./extract/normalize";
 import { defaultDeps, type Deps } from "./http";
 import { validateCompany } from "./registry";
 
 // Finds companies to monitor without anyone importing them. Public job lists (SimplifyJobs' listings, updated
 // daily on GitHub) and the job links Reblet already has name thousands of company job boards; each new one is read
-// once, and the company is added when it has at least a few US or Canada jobs open. Adding stops once enough
-// companies are monitored for the monthly goal.
+// once, and the company is added when it has any job open, in any country. There is no limit on how many.
 
 export const DISCOVERY_SOURCES = [
   { name: "SimplifyJobs new grad", url: "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json" },
@@ -24,7 +22,7 @@ export const DISCOVERY_SOURCES = [
 ];
 // No cap on how many companies are monitored: every qualifying board found is added.
 export const DISCOVERY_TARGET = Number.POSITIVE_INFINITY;
-// A company is added when its board has at least this many US/Canada jobs open.
+// A company is added when its board has at least this many jobs open, in any country.
 export const MIN_REGION_JOBS = 1;
 // Boards that didn't qualify are read again after this long.
 const RECHECK_DAYS = 30;
@@ -55,7 +53,7 @@ export async function setDiscovery(enabled: boolean) {
 export type FoundBoard = { key: string; type: CareerPageType; token: string; name: string; source: string; regionHits: number };
 
 // Boards in a list of job links: keeps the systems we can read, the company name seen most, and how many of the
-// links were for jobs in the US or Canada.
+// links point at each (boards named most are read first).
 export function boardsFromLinks(links: { url: string; company: string; locations?: string[] }[], source: string): FoundBoard[] {
   const found = new Map<string, FoundBoard & { names: Map<string, number> }>();
   for (const link of links) {
@@ -68,7 +66,7 @@ export function boardsFromLinks(links: { url: string; company: string; locations
     const key = `${d.type}:${d.token.toLowerCase()}`;
     const entry = found.get(key) ?? { key, type: d.type, token: d.token, name: "", source, regionHits: 0, names: new Map() };
     entry.names.set(link.company.trim(), (entry.names.get(link.company.trim()) ?? 0) + 1);
-    if (!link.locations || link.locations.some(inUsOrCanada)) entry.regionHits++;
+    entry.regionHits++;
     found.set(key, entry);
   }
   return [...found.values()].map(({ names, ...b }) => ({ ...b, name: [...names.entries()].sort((a, z) => z[1] - a[1])[0][0].slice(0, 120) }));
@@ -157,8 +155,7 @@ async function claimNext(now: Date, skipTypes: Set<string>) {
   ).lean()) as unknown as (IDiscoveredBoard & { _id: mongoose.Types.ObjectId }) | null;
 }
 
-// Reads waiting boards until the time budget is spent, adding companies with enough US/Canada jobs, until the
-// target number of active companies is reached.
+// Reads waiting boards until the time budget is spent, adding every company with a job open.
 export async function verifyCandidates(opts: { budgetMs: number; concurrency?: number; deps?: Deps; now?: Date }): Promise<VerifyReport> {
   await connectDB();
   const deps = opts.deps ?? defaultDeps;
@@ -209,9 +206,9 @@ export async function verifyCandidates(opts: { budgetMs: number; concurrency?: n
         report.unreadable++;
         continue;
       }
-      const ours = x.jobs.filter(inRegion).length;
+      const ours = x.jobs.filter(hasPlace).length;
       if (ours < MIN_REGION_JOBS) {
-        await settle({ status: "too_few", regionJobs: ours, note: `${ours} US/Canada jobs open` });
+        await settle({ status: "too_few", regionJobs: ours, note: `${ours} jobs open` });
         report.tooFew++;
         continue;
       }

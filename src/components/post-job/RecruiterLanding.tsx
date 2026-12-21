@@ -374,7 +374,7 @@ const FEATURES = [
 
 const FAQ = [
   ["Does it cost anything?", "No. Posting is free and there's no card to enter. Post as many roles as you're hiring for."],
-  ["Who will see my role?", "Reblet is where CS students and early-career engineers look for internships and new grad jobs in the US and Canada. Your role sits in the same job board they browse every day."],
+  ["Who will see my role?", "Reblet is where CS students and early-career engineers look for internships and new grad jobs. Your role sits in the same job board they browse every day."],
   ["Can I use my own applicant tracking system?", "Yes. Add your apply link (Greenhouse, Lever, Ashby or your careers page) and the Apply button sends candidates there. Leave it empty to take applications on Reblet."],
   ["Do candidates need an account to apply?", "No. They can apply with their name, email, resume and a note. Signed-in members apply in one step."],
   ["Can I edit or take down a role?", "Any time, from your dashboard. Hide a role when it's filled and make it live again if you reopen it."],

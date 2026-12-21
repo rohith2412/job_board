@@ -2,6 +2,7 @@
 // into the places and countries Google for Jobs structured data expects.
 
 import { CITIES } from "./place-names";
+import { countriesByCity, countriesNamed, countryByCode, COUNTRIES, titleCase } from "./world-countries";
 
 const CA_PROVINCE_CODES = new Set(["ON", "BC", "QC", "AB", "MB", "SK", "NB", "NS", "PE", "NL", "YT", "NT", "NU"]);
 const CA_PROVINCE_NAMES =
@@ -10,13 +11,40 @@ const US_MENTION = /\b(us|usa|u\.s\.|united states)\b/i;
 
 export type JobPlace = { locality: string; region: string; country: "US" | "CA" };
 
+// A place outside the US and Canada: a city when the label names one ("Berlin, Germany" → Berlin), and the country's
+// two-letter code ("DE").
+export type AbroadPlace = { locality: string; country: string };
+
 export type ParsedJobLocation = {
   places: JobPlace[];
+  // Places in other countries ("London, UK", "Bengaluru").
+  abroad: AbroadPlace[];
   remote: boolean;
-  remoteCountries: ("US" | "CA")[];
+  // Two-letter codes of the countries a remote job is open in ("US", "CA", "GB").
+  remoteCountries: string[];
   // Countries named with no city ("United States", "Canada - Remote"), for jobs that give nothing more exact.
   countries: ("US" | "CA")[];
 };
+
+// A place abroad from one part of a label: the country it names, or failing that the one its city is in, and the city.
+// Nothing when it names two countries or none: a guess is worse than a gap in what Google is told.
+function abroadFrom(part: string): AbroadPlace | null {
+  const text = part.replace(/\b(remote|hybrid|on-?site|office|hq|headquarters)\b/gi, " ");
+  const named = countriesNamed(text);
+  const byCity = countriesByCity(text);
+  if (named.length > 1) return null;
+  const country = named[0] ?? (byCity.length === 1 ? byCity[0].country : undefined);
+  if (!country) return null;
+  const city = byCity.find((c) => c.country === country)?.city;
+  // The first piece that isn't the country itself: "Berlin" in "Berlin, Germany", "Germany - Berlin" or "Berlin, BE, DE".
+  const words = new Set([...country.words, country.name.toLowerCase(), country.code.toLowerCase()]);
+  const piece = text
+    .split(/,|\s[-–|]\s|\//)
+    .map((s) => s.trim())
+    .find((s) => s && !words.has(s.toLowerCase()) && /^\p{L}[\p{L}\s.'’-]{1,40}$/u.test(s) && !/^[A-Z]{2,3}$/.test(s));
+  const locality = city ? titleCase(city.toLowerCase()) : piece && !countriesNamed(piece).length ? piece : "";
+  return { locality, country: country.code };
+}
 
 function isCanadian(text: string, region: string) {
   return /canada/i.test(text) || CA_PROVINCE_CODES.has(region.toUpperCase()) || CA_PROVINCE_NAMES.test(region);
@@ -107,32 +135,49 @@ export function parseJobLocation(location: string | undefined): ParsedJobLocatio
   const notes = [...raw.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]).join(" ");
   const withoutNotes = raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
 
-  const found = withoutNotes
+  const parts = withoutNotes
     .split(/\s+or\s+|;|\s[·•|/]\s/i)
     .map((part) => part.trim())
-    .filter((part) => part && !/^remote$/i.test(part))
-    .map(placeFrom);
+    .filter((part) => part && !/^remote$/i.test(part));
+  const found = parts.map(placeFrom);
   const places = found.flatMap((f) => (f.place ? [f.place] : []));
   const countries = [...new Set(found.flatMap((f) => (f.country && !f.place ? [f.country] : [])))];
+  const abroad: AbroadPlace[] = [];
+  parts.forEach((part, i) => {
+    if (found[i].place || found[i].country) return;
+    const a = abroadFrom(part);
+    if (a && !abroad.some((b) => b.country === a.country && b.locality === a.locality)) abroad.push(a);
+  });
 
-  const remoteCountries: ("US" | "CA")[] = [];
+  const remoteCountries: string[] = [];
   if (remote) {
     const scope = `${notes} ${withoutNotes}`;
     if (US_MENTION.test(scope)) remoteCountries.push("US");
     if (/canada/i.test(scope) || CA_PROVINCE_NAMES.test(scope)) remoteCountries.push("CA");
     if (remoteCountries.length === 0) remoteCountries.push(...new Set([...places.map((p) => p.country), ...countries]));
+    if (remoteCountries.length === 0) remoteCountries.push(...new Set([...abroad.map((a) => a.country), ...countriesNamed(scope).map((c) => c.code)]));
     if (remoteCountries.length === 0 && !ELSEWHERE.test(raw)) remoteCountries.push("US");
   }
 
-  return { places, remote, remoteCountries, countries };
+  return { places, abroad, remote, remoteCountries, countries };
 }
 
+const CURRENCY_CODES = new RegExp(`\\b(${[...new Set(COUNTRIES.map((c) => c.currency))].join("|")})\\b`);
+const CURRENCY_SIGNS: [RegExp, string][] = [[/£/, "GBP"], [/€/, "EUR"], [/₹/, "INR"], [/¥/, "JPY"], [/₩/, "KRW"], [/A\$/, "AUD"], [/S\$/, "SGD"], [/NZ\$/, "NZD"], [/R\$/, "BRL"], [/zł/, "PLN"]];
+
 // Currency for structured data: explicit in the salary text, otherwise inferred from where the job is.
-export function salaryCurrency(salary: string, parsed: ParsedJobLocation): "USD" | "CAD" {
+export function salaryCurrency(salary: string, parsed: ParsedJobLocation): string {
   if (/\bCAD\b|CA?\$/.test(salary)) return "CAD";
   if (/\bUSD\b|US\$/.test(salary)) return "USD";
-  const countries = new Set([...parsed.places.map((p) => p.country), ...parsed.remoteCountries]);
-  return countries.size === 1 && countries.has("CA") ? "CAD" : "USD";
+  const code = salary.match(CURRENCY_CODES)?.[1] ?? CURRENCY_SIGNS.find(([re]) => re.test(salary))?.[1];
+  if (code) return code;
+  const countries = new Set([...parsed.places.map((p) => p.country), ...parsed.abroad.map((a) => a.country), ...parsed.remoteCountries]);
+  if (countries.size === 1) {
+    const [only] = countries;
+    if (only === "CA") return "CAD";
+    if (only !== "US") return countryByCode(only)?.currency ?? "USD";
+  }
+  return "USD";
 }
 
 const US_STATE_CODES =
@@ -170,11 +215,15 @@ export function jobCountries(location: string | undefined): string[] {
   const us = US_NAMES.test(text) || US_CODES.test(text);
   if (us) countries.push("United States");
   if (canada) countries.push("Canada");
-  if (/\bindia\b/i.test(text)) countries.push("India");
-  if (countries.length === 0 && !ELSEWHERE.test(text)) {
+  // Everywhere else: countries named outright, and ones a city points at when the label names no state or province
+  // ("Berlin" yes; "London, ON" and "Paris, TX" are Canada and the US).
+  const named = countriesNamed(text);
+  const world = [...named, ...(us || canada ? [] : countriesByCity(text).map((c) => c.country))];
+  if (countries.length === 0 && named.length === 0 && !/\b(emea|apac|latam)\b/i.test(text)) {
     if (US_CITIES.test(text)) countries.push("United States");
     if (CA_CITIES.test(text)) countries.push("Canada");
   }
+  for (const c of world) if (!countries.includes(c.name)) countries.push(c.name);
   return countries;
 }
 
