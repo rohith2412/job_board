@@ -17,14 +17,11 @@ describe("payOf", () => {
 
 describe("buildReport", () => {
   const now = new Date("2026-12-18T12:00:00Z");
-  const job = (title: string, company: string, location: string, salary = "", daysAgo = 1) => ({
-    title, company, location, salary, createdAt: new Date(now.getTime() - daysAgo * 86_400_000),
-  });
+  const job = (title: string, company: string, location: string, salary = "") => ({ title, company, location, salary });
   const interns = Array.from({ length: 6 }, (_, i) => job("Software Engineer Intern", i < 4 ? "Acme" : "Beta", "San Francisco, California", `$${40 + i}/hr`));
-  const r = buildReport(
-    [...interns, job("New Grad Software Engineer", "Acme", "Toronto, ON", "", 20), job("Senior Engineer", "Gamma", "Remote - US"), job("Engineering Manager", "Gamma", "New York City")],
-    now,
-  );
+  const counts = { companies: 3, newThisWeek: 8, withPay: 6, byLevel: { Internship: 6, "Entry level": 1, "Mid level": 0, Senior: 1, "Manager & above": 1 } };
+  const locations = [{ label: "San Francisco, California", jobs: 6 }, { label: "Toronto, ON", jobs: 1 }, { label: "Remote - US", jobs: 1 }, { label: "New York City", jobs: 1 }];
+  const r = buildReport({ ...counts, locations }, [...interns, job("New Grad Software Engineer", "Acme", "Toronto, ON")], now);
 
   it("counts roles, companies, levels and the week's new ones", () => {
     expect(r).toMatchObject({ openRoles: 9, companies: 3, newThisWeek: 8, withPay: 6, remote: 1 });

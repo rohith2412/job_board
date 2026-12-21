@@ -163,7 +163,7 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
     try {
       let links: Link[];
       if (src.format === "file") {
-        const file = path.join(process.cwd(), src.url);
+        const file = path.join(/*turbopackIgnore: true*/ process.cwd(), src.url);
         if (!existsSync(file)) continue;
         const [, ...rows] = parseCsv(readFileSync(file, "utf8"));
         links = rows.filter((r) => r[0] && r[1]).map((r) => ({ url: r[0], company: r[1] }));

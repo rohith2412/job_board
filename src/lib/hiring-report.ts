@@ -4,11 +4,24 @@
 import { cacheLife } from "next/cache";
 import { connectDB } from "./mongodb";
 import { SavedJob } from "@/models/SavedJob";
-import { levelOf, type JobLevel } from "./job-levels";
+import { getListRows } from "./data";
+import { internCondition, JOB_LEVELS, levelOf, levelsCondition, type JobLevel } from "./job-levels";
 import { parseJobLocation, regionCode, salaryCurrency } from "./job-location";
 import { prettyLocation } from "./place-names";
 
-export type ReportJob = { title: string; company: string; location?: string; salary?: string; experienceType?: string; createdAt?: string | Date };
+// What the report is counted from. The database counts all jobs itself and sends only the early-career ones whole:
+// it sends about 100 KB a second, so sending every job's details took longer than a build waits for a page.
+export type ReportCounts = {
+  companies: number;
+  newThisWeek: number;
+  withPay: number;
+  byLevel: HiringReport["byLevel"];
+  // Every location the open jobs name, and how many jobs name it.
+  locations: { label: string; jobs: number }[];
+};
+
+// An internship or entry-level job.
+export type ReportJob = { title: string; company: string; location?: string; salary?: string; experienceType?: string };
 
 export type Ranked = { name: string; count: number };
 export type PayStat = { median: number; low: number; high: number; count: number } | null;
@@ -61,36 +74,35 @@ function top(counts: Map<string, number>, n: number): Ranked[] {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([name, count]) => ({ name, count }));
 }
 
-const bump = (m: Map<string, number>, key: string) => m.set(key, (m.get(key) ?? 0) + 1);
+const bump = (m: Map<string, number>, key: string, by = 1) => m.set(key, (m.get(key) ?? 0) + by);
 
-export function buildReport(jobs: ReportJob[], now = new Date()): HiringReport {
-  const byLevel = { Internship: 0, "Entry level": 0, "Mid level": 0, Senior: 0, "Manager & above": 0 } as HiringReport["byLevel"];
+const placeOf = (location: string | undefined) => parseJobLocation(prettyLocation(location ?? ""));
+// A place's cities, each once, as "City, ST".
+const citiesOf = (place: ReturnType<typeof placeOf>) => new Set(place.places.filter((p) => p.locality).map((p) => [p.locality, regionCode(p.region)].filter(Boolean).join(", ")));
+
+export function buildReport({ locations, ...counts }: ReportCounts, earlyCareer: ReportJob[], now = new Date()): HiringReport {
   const internCo = new Map<string, number>(), entryCo = new Map<string, number>();
   const internCity = new Map<string, number>(), allCity = new Map<string, number>();
   const pay = { intern: { USD: [] as number[], CAD: [] as number[] }, entry: { USD: [] as number[], CAD: [] as number[] } };
-  const companies = new Set<string>();
-  let newThisWeek = 0, withPay = 0, remote = 0, us = 0, canada = 0;
+  let openRoles = 0, remote = 0, us = 0, canada = 0;
 
-  for (const job of jobs) {
-    const level = levelOf(job.title, job.experienceType);
-    byLevel[level]++;
-    if (job.company) companies.add(job.company);
-    if (job.createdAt && now.getTime() - new Date(job.createdAt).getTime() <= 7 * DAY) newThisWeek++;
-    if (job.salary) withPay++;
-
-    const place = parseJobLocation(prettyLocation(job.location ?? ""));
-    if (place.remote) remote++;
+  for (const { label, jobs } of locations) {
+    openRoles += jobs;
+    const place = placeOf(label);
+    if (place.remote) remote += jobs;
     const countries = new Set([...place.places.map((p) => p.country), ...place.remoteCountries, ...place.countries]);
-    if (countries.has("US")) us++;
-    if (countries.has("CA")) canada++;
-    // Each city once per job, by "City, ST".
-    const cities = new Set(place.places.filter((p) => p.locality).map((p) => [p.locality, regionCode(p.region)].filter(Boolean).join(", ")));
-    for (const city of cities) {
-      bump(allCity, city);
-      if (level === "Internship") bump(internCity, city);
-    }
+    if (countries.has("US")) us += jobs;
+    if (countries.has("CA")) canada += jobs;
+    for (const city of citiesOf(place)) bump(allCity, city, jobs);
+  }
 
-    if (level === "Internship") bump(internCo, job.company);
+  for (const job of earlyCareer) {
+    const level = levelOf(job.title, job.experienceType);
+    const place = placeOf(job.location);
+    if (level === "Internship") {
+      bump(internCo, job.company);
+      for (const city of citiesOf(place)) bump(internCity, city);
+    }
     if (level === "Entry level") bump(entryCo, job.company);
 
     const p = payOf(job.salary);
@@ -105,12 +117,9 @@ export function buildReport(jobs: ReportJob[], now = new Date()): HiringReport {
 
   return {
     asOf: now.toISOString(),
-    openRoles: jobs.length,
-    companies: companies.size,
-    newThisWeek,
-    withPay,
+    openRoles,
+    ...counts,
     remote,
-    byLevel,
     byCountry: { us, canada },
     internCompanies: top(internCo, 15),
     entryCompanies: top(entryCo, 15),
@@ -126,6 +135,18 @@ export async function getHiringReport(): Promise<HiringReport> {
   "use cache";
   cacheLife("hours");
   await connectDB();
-  const jobs = (await SavedJob.find({ featured: true }).select("title company location salary experienceType createdAt -_id").lean()) as unknown as ReportJob[];
-  return buildReport(jobs);
+  const open = (condition: Record<string, unknown> | null = {}) => SavedJob.countDocuments({ featured: true, ...condition });
+  const [locations, companies, newThisWeek, withPay, interns, levels, earlyCareer] = await Promise.all([
+    getListRows(),
+    SavedJob.aggregate<{ n: number }>([{ $match: { featured: true, company: { $nin: ["", null] } } }, { $group: { _id: "$company" } }, { $count: "n" }]),
+    open({ createdAt: { $gte: new Date(Date.now() - 7 * DAY) } }),
+    open({ salary: { $nin: ["", null] } }),
+    open(internCondition),
+    Promise.all(JOB_LEVELS.map((level) => open(levelsCondition([level])))),
+    SavedJob.find({ featured: true, $or: [internCondition, levelsCondition(["Entry level"])!] })
+      .select("title company location salary experienceType -_id")
+      .lean() as unknown as Promise<ReportJob[]>,
+  ]);
+  const byLevel = { Internship: interns, ...Object.fromEntries(JOB_LEVELS.map((level, i) => [level, levels[i]])) } as HiringReport["byLevel"];
+  return buildReport({ companies: companies[0]?.n ?? 0, newThisWeek, withPay, byLevel, locations }, earlyCareer);
 }

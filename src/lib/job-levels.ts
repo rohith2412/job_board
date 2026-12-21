@@ -29,6 +29,9 @@ function levelCondition(level: JobLevel): Record<string, unknown> {
   }
 }
 
+// The database condition for internships, the ones no level counts.
+export const internCondition = { $or: [{ experienceType: "Internship" }, has(INTERN)] };
+
 // Jobs in any of the chosen levels; unknown names are ignored. Null when none is chosen.
 export function levelsCondition(levels: string[]): Record<string, unknown> | null {
   const chosen = JOB_LEVELS.filter((l) => levels.includes(l));
