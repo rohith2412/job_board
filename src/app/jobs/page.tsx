@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getFilterChoices, getLogosFor, type JobFilters } from "@/lib/data";
-import { CLEARED, SAVED, jobsStarts, lastingChoices, startQuery, type JobsStart } from "@/lib/jobs-start";
+import { ASKED, CLEARED, SAVED, jobsStarts, lastingChoices, shouldAsk, startQuery, type JobsStart } from "@/lib/jobs-start";
 import { jsonLdString } from "@/lib/job-seo";
 import { placeLinks, roleLinks } from "@/lib/list-links";
 import LinkGrid from "@/components/LinkGrid";
@@ -53,8 +53,10 @@ export default async function JobsPage({
   // place rather than by a redirect, so /jobs stays the address search engines know.
   const jar = await cookies();
   const country = (await headers()).get("x-vercel-ip-country");
-  // Signed in, the choices they last made come back too (a cookie the filters write as they change).
-  const saved = signedIn ? lastingChoices(new URLSearchParams(jar.get(SAVED)?.value ?? "")) : "";
+  // The choices they last made come back too (a cookie the filters write as they change), signed in or not.
+  const saved = lastingChoices(new URLSearchParams(jar.get(SAVED)?.value ?? ""));
+  // A first visit: ask which field they're after (search engines are never asked; the box checks that in the browser).
+  const askField = !signedIn && shouldAsk(params, jar.has(ASKED), saved);
   let start: JobsStart = {};
   for (const s of jobsStarts(params, country, { date: jar.has(CLEARED.date), location: jar.has(CLEARED.location) }, saved)) {
     start = s;
@@ -124,10 +126,11 @@ export default async function JobsPage({
               hasFilters={hasFilters}
               signedIn={signedIn}
               startQs={startQs || undefined}
+              askField={askField}
               heading={
                 <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
                   <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">{firstName ? `Welcome back, ${firstName}` : "Jobs worldwide"}</h1>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">{start.saved ? "Picking up where you left off, with your filters from last time." : firstName ? "Jobs worldwide, straight from company career pages, updated daily." : "Straight from company career pages, updated daily."}</p>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">{start.saved ? "Showing your picks. Change them anytime." : firstName ? "Jobs worldwide, straight from company career pages, updated daily." : "Straight from company career pages, updated daily."}</p>
                 </div>
               }
             />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jobCountries } from "./job-location";
-import { clearedBetween, jobsStarts, lastingChoices, startQuery } from "./jobs-start";
+import { clearedBetween, jobsStarts, lastingChoices, shouldAsk, startQuery } from "./jobs-start";
 
 const none = { date: false, location: false };
 const q = (s: string) => new URLSearchParams(s);
@@ -70,5 +70,15 @@ describe("the choices someone signed in last made", () => {
   });
   it("give way to anything in the address", () => {
     expect(jobsStarts({ roles: "Data" }, "US", none, "roles=Nursing")).toEqual([]);
+  });
+});
+
+describe("asking a first-time visitor what they're after", () => {
+  it("asks once, on a plain /jobs, when nothing is remembered", () => {
+    expect(shouldAsk({}, false, "")).toBe(true);
+    expect(shouldAsk({ utm_source: "newsletter" }, false, "")).toBe(true);
+    expect(shouldAsk({}, true, "")).toBe(false);
+    expect(shouldAsk({}, false, "roles=Data")).toBe(false);
+    expect(shouldAsk({ roles: "Data" }, false, "")).toBe(false);
   });
 });

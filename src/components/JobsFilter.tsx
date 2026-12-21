@@ -10,6 +10,7 @@ import JobsSignInWall from "./JobsSignInWall";
 import { formatSalary } from "@/lib/utils";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
 import { clearedBetween, rememberChoices, rememberCleared } from "@/lib/jobs-start";
+import AskField from "./AskField";
 
 interface Job {
   slug: string;
@@ -126,6 +127,7 @@ export default function JobsFilter({
   hasFilters,
   heading,
   startQs,
+  askField = false,
   base,
   signedIn = true,
 }: {
@@ -140,6 +142,8 @@ export default function JobsFilter({
   heading?: React.ReactNode;
   // The filters the page opened with on its own, when the address names none.
   startQs?: string;
+  // A first visit to /jobs: ask which field they're after.
+  askField?: boolean;
   // A list page's own filters as /jobs knows them: choosing a filter there opens /jobs, which keeps these too.
   base?: string;
   // Signed out on /jobs, Apply asks you to sign in. Pages that don't pass it (the landing pages) let anyone apply.
@@ -187,7 +191,7 @@ export default function JobsFilter({
       }
     }
     rememberCleared(clearedBetween(searchParams, params));
-    if (signedIn && pathname === "/jobs") rememberChoices(params);
+    if (pathname === "/jobs") rememberChoices(params);
     const qs = params.toString();
     // Nothing chosen any more: ?all=1 keeps the page from starting over on its default filters.
     const url = qs ? `/jobs?${qs}` : "/jobs?all=1";
@@ -196,7 +200,7 @@ export default function JobsFilter({
       if (replace) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
     });
-  }, [searchParams, router, setShownQs, base, signedIn, pathname]);
+  }, [searchParams, router, setShownQs, base, pathname]);
 
   useEffect(() => {
     if (searchInput === sentSearch.current) return;
@@ -225,12 +229,21 @@ export default function JobsFilter({
 
   const clearAll = () => {
     rememberCleared(["date", "location"]);
-    if (signedIn) rememberChoices(new URLSearchParams());
+    rememberChoices(new URLSearchParams());
     setSearchInput("");
     sentSearch.current = "";
     startTransition(() => {
       setShownQs("all=1");
       router.push("/jobs?all=1", { scroll: false });
+    });
+  };
+  // An answer to "What are you looking for?": kept as their choices, then the page opens again on them (with the usual
+  // fallback to a longer time and every country when that's too few), the chips showing them at once.
+  const pickField = (query: string) => {
+    rememberChoices(new URLSearchParams(query));
+    startTransition(() => {
+      setShownQs(query);
+      router.refresh();
     });
   };
   const pageHref = (page: number) => {
@@ -399,6 +412,7 @@ export default function JobsFilter({
           )}
         </div>
       </div>
+      {askField && <AskField onPick={pickField} />}
       {signInFor && <JobsSignInWall job={{ title: signInFor.title, company: signInFor.company }} onClose={() => setSignInFor(null)} />}
     </div>
   );

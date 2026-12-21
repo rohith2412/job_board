@@ -5,8 +5,8 @@ import { countryByCode } from "./world-countries";
 // country, wherever that is. Few companies post at weekends, so when that's less than a page it opens on the last 7 days
 // instead, and a country with fewer than a page of jobs at all opens on every country. Whichever of the two they clear, a cookie
 // remembers it, and it isn't filled in again on later visits.
-// Someone signed in also gets back the choices they last made (roles, level, job type, place, remote, pay), so a nurse
-// doesn't come back to software jobs.
+// A visitor also gets back the choices they last made (roles, level, job type, place, remote, pay), signed in or not,
+// so a designer doesn't come back to software jobs. A first-time visitor is asked which field they're after.
 
 export type JobsStart = { dateDays?: number; location?: string; saved?: string };
 
@@ -15,6 +15,8 @@ const countryName = (code: string) => NAMES[code] ?? countryByCode(code)?.name;
 
 export const CLEARED = { date: "jobs_any_time", location: "jobs_any_place" } as const;
 export const SAVED = "jobs_choices";
+// Set once a visitor has answered or skipped "What are you looking for?", so it's asked only once.
+export const ASKED = "jobs_asked";
 
 // The choices worth bringing back next time. A search, a company or a page number is for that moment only.
 const LASTING = ["roles", "level", "type", "location", "remote", "pay"];
@@ -32,6 +34,11 @@ export function lastingChoices(params: URLSearchParams) {
 const CHOICES = ["q", "location", "company", "type", "level", "remote", "pay", "roles", "date", "page", "all"];
 
 // The starts to try, in order: the page opens on the first that fills a page, or on the last one if none does.
+// Whether to ask a visitor which field they're after: only on a plain /jobs, never asked before, nothing remembered.
+export function shouldAsk(params: Record<string, string | string[] | undefined>, asked: boolean, saved: string) {
+  return !asked && !saved && !CHOICES.some((k) => params[k]);
+}
+
 export function jobsStarts(params: Record<string, string | string[] | undefined>, country: string | null, cleared: { date: boolean; location: boolean }, saved = ""): JobsStart[] {
   if (CHOICES.some((k) => params[k])) return [];
   const mine = saved ? { saved } : {};
@@ -60,10 +67,14 @@ export function clearedBetween(before: URLSearchParams, after: URLSearchParams):
   ];
 }
 
-// In the browser, for someone signed in on /jobs: bring these choices back next time (none: forget them).
+// In the browser, on /jobs: bring these choices back next time (none: forget them).
 export function rememberChoices(params: URLSearchParams) {
   const qs = lastingChoices(params);
   document.cookie = qs ? `${SAVED}=${encodeURIComponent(qs)}; path=/; max-age=31536000; samesite=lax` : `${SAVED}=; path=/; max-age=0; samesite=lax`;
+}
+
+export function rememberAsked() {
+  document.cookie = `${ASKED}=1; path=/; max-age=31536000; samesite=lax`;
 }
 
 // In the browser: don't fill these in again.
