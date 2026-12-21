@@ -108,6 +108,21 @@ export default async function AboutPage() {
           </section>
 
           <section>
+            <h2 className="text-xl font-semibold text-gray-800 mb-3 dark:text-zinc-200">Where we find companies</h2>
+            <p>
+              We find company job boards in public job lists on GitHub, in the links of jobs already on Reblet, and in{" "}
+              <a href="https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">
+                LastRound AI&apos;s directory of company job boards
+              </a>{" "}
+              (CC BY 4.0), from their{" "}
+              <a href="https://lastroundai.com/blog/salary-transparency-study-2026" className="text-gray-800 underline hover:text-gray-600 dark:text-zinc-200 dark:hover:text-zinc-300">
+                pay transparency study
+              </a>
+              .
+            </p>
+          </section>
+
+          <section>
             <h2 className="text-xl font-semibold text-gray-800 mb-3 dark:text-zinc-200">Contact</h2>
             <p>
               Have a question, suggestion, or partnership inquiry? Reach out to us at{" "}

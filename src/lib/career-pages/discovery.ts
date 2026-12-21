@@ -10,16 +10,23 @@ import { READERS } from "./extract/ats";
 import { makeIo } from "./extract/io";
 import { hasPlace } from "./extract/normalize";
 import { defaultDeps, type Deps } from "./http";
+import { parseCsv } from "./csv";
 import { validateCompany } from "./registry";
 
-// Finds companies to monitor without anyone importing them. Public job lists (SimplifyJobs' listings, updated
-// daily on GitHub) and the job links Reblet already has name thousands of company job boards; each new one is read
-// once, and the company is added when it has any job open, in any country. There is no limit on how many.
+// Finds companies to monitor without anyone importing them. Public job lists on GitHub, a public directory of company
+// job boards, and the job links Reblet already has name thousands of company job boards, in every country; each new one
+// is read once, and the company is added when it has any job open. There is no limit on how many.
 
+// listings: SimplifyJobs' listings.json format. markdown: a README whose table rows name a company and link its jobs.
+// directory: LastRound AI's ATS company directory (CC BY 4.0, credited on the About page), one board per row.
 export const DISCOVERY_SOURCES = [
-  { name: "SimplifyJobs new grad", url: "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json" },
-  { name: "SimplifyJobs internships", url: "https://raw.githubusercontent.com/SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json" },
-];
+  { name: "SimplifyJobs new grad", format: "listings", url: "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json" },
+  { name: "SimplifyJobs internships", format: "listings", url: "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json" },
+  { name: "vanshb03 internships", format: "listings", url: "https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json" },
+  { name: "vanshb03 new grad", format: "listings", url: "https://raw.githubusercontent.com/vanshb03/New-Grad-2027/dev/.github/scripts/listings.json" },
+  { name: "Canadian Tech Internships", format: "markdown", url: "https://raw.githubusercontent.com/negarprh/Canadian-Tech-Internships-2027/main/README.md" },
+  { name: "LastRound AI ATS directory", format: "directory", url: "https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/_r/-/ats-directory/lastroundai-ats-company-directory-2026-08.csv" },
+] as const;
 // No cap on how many companies are monitored: every qualifying board found is added.
 export const DISCOVERY_TARGET = Number.POSITIVE_INFINITY;
 // A company is added when its board has at least this many jobs open, in any country.
@@ -73,6 +80,39 @@ export function boardsFromLinks(links: { url: string; company: string; locations
 }
 
 type Listing = { company_name?: string; url?: string; locations?: string[] };
+type Link = { url: string; company: string; locations?: string[] };
+
+// A README's table rows: the first cell names the company ("↳" means the one above), every link in the row is a job.
+export function linksFromMarkdown(text: string): Link[] {
+  const links: Link[] = [];
+  let company = "";
+  for (const line of text.split("\n")) {
+    if (!line.trimStart().startsWith("|")) continue;
+    const first = line.split("|")[1] ?? "";
+    const name = first.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/<[^>]+>/g, "").trim();
+    if (name && !/^[-: ]+$/.test(name) && !/^↳/.test(name) && !/^company$/i.test(name)) company = name;
+    for (const url of line.match(/https?:\/\/[^\s)"<>|]+/g) ?? []) if (company && !/shields\.io|simplify\.jobs\/[a-z]/i.test(url)) links.push({ url, company });
+  }
+  return links;
+}
+
+const DIRECTORY_URLS: Record<string, (slug: string) => string> = {
+  greenhouse: (s) => `https://boards.greenhouse.io/${s}`,
+  lever: (s) => `https://jobs.lever.co/${s}`,
+  ashby: (s) => `https://jobs.ashbyhq.com/${s}`,
+};
+
+// The directory's rows: ats_vendor, company_name, board_slug, last_crawled.
+export function linksFromDirectory(text: string): Link[] {
+  const [head, ...rows] = parseCsv(text);
+  const col = (n: string) => head?.indexOf(n) ?? -1;
+  const [v, c, s] = [col("ats_vendor"), col("company_name"), col("board_slug")];
+  if (v < 0 || c < 0 || s < 0) throw new Error("not the directory's columns");
+  return rows.flatMap((r) => {
+    const url = DIRECTORY_URLS[r[v]?.trim().toLowerCase()]?.(encodeURIComponent(r[s]?.trim() ?? ""));
+    return url && r[s]?.trim() && r[c]?.trim() ? [{ url, company: r[c].trim() }] : [];
+  });
+}
 
 // Reads the public lists and Reblet's own job links (at most once a day) and records boards not seen before.
 export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date()) {
@@ -84,9 +124,16 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
   const errors: string[] = [];
   for (const src of DISCOVERY_SOURCES) {
     try {
-      const list = await io.json<Listing[]>(src.url, { maxBytes: 40_000_000 });
-      if (!Array.isArray(list)) throw new Error("not a list");
-      boards.push(...boardsFromLinks(list.map((l) => ({ url: l.url ?? "", company: l.company_name ?? "", locations: l.locations })), src.name));
+      let links: Link[];
+      if (src.format === "listings") {
+        const list = await io.json<Listing[]>(src.url, { maxBytes: 40_000_000 });
+        if (!Array.isArray(list)) throw new Error("not a list");
+        links = list.map((l) => ({ url: l.url ?? "", company: l.company_name ?? "", locations: l.locations }));
+      } else {
+        const text = await io.text(src.url, { maxBytes: 10_000_000 });
+        links = src.format === "markdown" ? linksFromMarkdown(text) : linksFromDirectory(text);
+      }
+      boards.push(...boardsFromLinks(links, src.name));
     } catch (err) {
       errors.push(`${src.name}: ${(err as Error).message}`.slice(0, 200));
     }

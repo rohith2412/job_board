@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boardUrl } from "../detect";
-import { boardsFromLinks } from "../discovery";
+import { boardsFromLinks, linksFromDirectory, linksFromMarkdown } from "../discovery";
 import { spacingFor } from "../fetcher";
 
 describe("boardsFromLinks", () => {
@@ -34,5 +34,27 @@ describe("boardsFromLinks", () => {
   it("spaces every company's Workday board as one site", () => {
     expect(spacingFor("nvidia.wd5.myworkdayjobs.com")).toEqual({ key: "myworkdayjobs.com", minIntervalMs: 2000 });
     expect(spacingFor("boards-api.greenhouse.io")).toEqual({ key: "boards-api.greenhouse.io", minIntervalMs: 0 });
+  });
+});
+
+describe("reading lists of jobs and boards", () => {
+  it("reads a README's table rows, carrying the company down to its ↳ rows", () => {
+    const md = [
+      "| Company | Role | Location | Application | Date Posted |",
+      "| ------- | ---- | -------- | ----------- | ----------- |",
+      "| **[Mirego](https://mirego.com)** | Dev Intern | Montreal, QC | [![Apply](https://img.shields.io/badge/-Apply-blue)](https://jobs.lever.co/mirego/a23b/) | Dec 18 |",
+      "| ↳ | QA Intern | Quebec City, QC | [Apply](https://jobs.lever.co/mirego/c45d) | Dec 18 |",
+      "Not a table line https://jobs.lever.co/nobody/1",
+    ].join("\n");
+    const links = linksFromMarkdown(md);
+    expect(links.filter((l) => l.url.includes("lever")).map((l) => l.company)).toEqual(["Mirego", "Mirego"]);
+    expect(links.some((l) => /shields\.io|nobody/.test(l.url))).toBe(false);
+    expect(boardsFromLinks(links, "md").find((b) => b.type === "lever")).toMatchObject({ key: "lever:mirego", name: "Mirego", regionHits: 2 });
+  });
+
+  it("reads the board directory into one board a row", () => {
+    const csv = 'ats_vendor,company_name,board_slug,last_crawled\nashby,"Acme, Inc",acme,2026-07-12\ngreenhouse,Monzo,monzo,2026-07-20\nlever,Wise,wise,2026-07-21\nworkday,Big,big,2026-07-21\n';
+    expect(boardsFromLinks(linksFromDirectory(csv), "dir").map((b) => `${b.key}=${b.name}`)).toEqual(["ashby:acme=Acme, Inc", "greenhouse:monzo=Monzo", "lever:wise=Wise"]);
+    expect(() => linksFromDirectory("a,b\n1,2\n")).toThrow();
   });
 });
