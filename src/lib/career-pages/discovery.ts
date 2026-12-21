@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { DiscoveredBoard, type IDiscoveredBoard } from "@/models/DiscoveredBoard";
@@ -19,13 +21,19 @@ import { validateCompany } from "./registry";
 
 // listings: SimplifyJobs' listings.json format. markdown: a README whose table rows name a company and link its jobs.
 // directory: LastRound AI's ATS company directory (CC BY 4.0, credited on the About page), one board per row.
+// file: a list in this repo (url,company), such as the boards scripts/find-boards-commoncrawl.mjs found in Common
+// Crawl's index. Read on the Mac only; where the file isn't, it's left out. Last, so a name from another list wins.
 export const DISCOVERY_SOURCES = [
   { name: "SimplifyJobs new grad", format: "listings", url: "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json" },
   { name: "SimplifyJobs internships", format: "listings", url: "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json" },
   { name: "vanshb03 internships", format: "listings", url: "https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json" },
   { name: "vanshb03 new grad", format: "listings", url: "https://raw.githubusercontent.com/vanshb03/New-Grad-2027/dev/.github/scripts/listings.json" },
   { name: "Canadian Tech Internships", format: "markdown", url: "https://raw.githubusercontent.com/negarprh/Canadian-Tech-Internships-2027/main/README.md" },
+  { name: "speedyapply SWE", format: "markdown", url: "https://raw.githubusercontent.com/speedyapply/2026-SWE-College-Jobs/main/README.md" },
+  { name: "speedyapply AI", format: "markdown", url: "https://raw.githubusercontent.com/speedyapply/2026-AI-College-Jobs/main/README.md" },
+  { name: "zshah101 internships", format: "markdown", url: "https://raw.githubusercontent.com/zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships/main/README.md" },
   { name: "LastRound AI ATS directory", format: "directory", url: "https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/_r/-/ats-directory/lastroundai-ats-company-directory-2026-08.csv" },
+  { name: "Common Crawl boards", format: "file", url: "data/commoncrawl-boards.csv" },
 ] as const;
 // No cap on how many companies are monitored: every qualifying board found is added.
 export const DISCOVERY_TARGET = Number.POSITIVE_INFINITY;
@@ -38,7 +46,10 @@ const DAY = 86_400_000;
 // ---- Settings ----
 
 const SETTINGS_ID = "career-pages-discovery";
-type DiscoverySettings = { _id: string; enabled?: boolean; refreshedAt?: Date; updatedAt?: Date };
+type DiscoverySettings = { _id: string; enabled?: boolean; refreshedAt?: Date; sourcesRead?: string; updatedAt?: Date };
+
+// Which lists the last refresh read: a list added since is read on the next run instead of the next day.
+const SOURCES_KEY = DISCOVERY_SOURCES.map((s) => s.url).sort().join(" ");
 function settings() {
   return mongoose.connection.collection<DiscoverySettings>("settings");
 }
@@ -89,7 +100,7 @@ export function linksFromMarkdown(text: string): Link[] {
   for (const line of text.split("\n")) {
     if (!line.trimStart().startsWith("|")) continue;
     const first = line.split("|")[1] ?? "";
-    const name = first.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/<[^>]+>/g, "").trim();
+    const name = first.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s&.,'()+-]/gu, "").replace(/\s+/g, " ").trim();
     if (name && !/^[-: ]+$/.test(name) && !/^↳/.test(name) && !/^company$/i.test(name)) company = name;
     for (const url of line.match(/https?:\/\/[^\s)"<>|]+/g) ?? []) if (company && !/shields\.io|simplify\.jobs\/[a-z]/i.test(url)) links.push({ url, company });
   }
@@ -118,14 +129,20 @@ export function linksFromDirectory(text: string): Link[] {
 export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date()) {
   await connectDB();
   const { refreshedAt } = await getDiscovery();
-  if (refreshedAt && now.getTime() - refreshedAt.getTime() < DAY) return { skipped: true, found: 0, added: 0, errors: [] as string[] };
+  const sourcesRead = (await settings().findOne({ _id: SETTINGS_ID }))?.sourcesRead;
+  if (refreshedAt && now.getTime() - refreshedAt.getTime() < DAY && sourcesRead === SOURCES_KEY) return { skipped: true, found: 0, added: 0, errors: [] as string[] };
   const io = makeIo(deps);
   const boards: FoundBoard[] = [];
   const errors: string[] = [];
   for (const src of DISCOVERY_SOURCES) {
     try {
       let links: Link[];
-      if (src.format === "listings") {
+      if (src.format === "file") {
+        const file = path.join(process.cwd(), src.url);
+        if (!existsSync(file)) continue;
+        const [, ...rows] = parseCsv(readFileSync(file, "utf8"));
+        links = rows.filter((r) => r[0] && r[1]).map((r) => ({ url: r[0], company: r[1] }));
+      } else if (src.format === "listings") {
         const list = await io.json<Listing[]>(src.url, { maxBytes: 40_000_000 });
         if (!Array.isArray(list)) throw new Error("not a list");
         links = list.map((l) => ({ url: l.url ?? "", company: l.company_name ?? "", locations: l.locations }));
@@ -168,7 +185,7 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
     added += res.upsertedCount;
   }
   // Only a successful read counts as the day's refresh, so a failed one is tried again next hour.
-  if (!errors.length || boards.length) await settings().updateOne({ _id: SETTINGS_ID }, { $set: { refreshedAt: now } }, { upsert: true });
+  if (!errors.length || boards.length) await settings().updateOne({ _id: SETTINGS_ID }, { $set: { refreshedAt: now, sourcesRead: SOURCES_KEY } }, { upsert: true });
   return { skipped: false, found: boards.length, added, errors };
 }
 

@@ -44,10 +44,12 @@ describe("reading lists of jobs and boards", () => {
       "| ------- | ---- | -------- | ----------- | ----------- |",
       "| **[Mirego](https://mirego.com)** | Dev Intern | Montreal, QC | [![Apply](https://img.shields.io/badge/-Apply-blue)](https://jobs.lever.co/mirego/a23b/) | Dec 18 |",
       "| ↳ | QA Intern | Quebec City, QC | [Apply](https://jobs.lever.co/mirego/c45d) | Dec 18 |",
+      "| <a href=\"https://braze.com\"><strong>Braze ✓</strong></a> | Intern | NYC | <a href=\"https://boards.greenhouse.io/braze/jobs/1\">Apply</a> | Dec 1 |",
       "Not a table line https://jobs.lever.co/nobody/1",
     ].join("\n");
     const links = linksFromMarkdown(md);
     expect(links.filter((l) => l.url.includes("lever")).map((l) => l.company)).toEqual(["Mirego", "Mirego"]);
+    expect(links.find((l) => l.url.includes("greenhouse"))?.company).toBe("Braze");
     expect(links.some((l) => /shields\.io|nobody/.test(l.url))).toBe(false);
     expect(boardsFromLinks(links, "md").find((b) => b.type === "lever")).toMatchObject({ key: "lever:mirego", name: "Mirego", regionHits: 2 });
   });
