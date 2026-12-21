@@ -40,7 +40,10 @@ export default async function JobsPage({
   const params = await searchParams;
   // Anyone can browse and filter the list; tapping Apply asks a signed-out visitor to sign in first.
   await connection();
-  const signedIn = Boolean(await getViewer());
+  const viewer = await getViewer();
+  const signedIn = Boolean(viewer);
+  // Signed in: greet them by first name. Search engines are never signed in, so they always see "Jobs worldwide".
+  const firstName = viewer?.name?.trim().split(/\s+/)[0];
   const pageSize = 20;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
@@ -133,8 +136,8 @@ export default async function JobsPage({
               startQs={startQs || undefined}
               heading={
                 <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
-                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs worldwide</h1>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">Straight from company career pages, updated daily.</p>
+                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">{firstName ? `Welcome back, ${firstName}` : "Jobs worldwide"}</h1>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">{firstName ? "Jobs worldwide, straight from company career pages, updated daily." : "Straight from company career pages, updated daily."}</p>
                 </div>
               }
             />
