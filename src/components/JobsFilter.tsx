@@ -75,8 +75,9 @@ function JobRow({ job, now, gate }: { job: Job; now: number | null; gate: (e: Re
         )}
         <div className="min-w-0 flex-1">
           <h3 className="text-base font-semibold leading-snug text-gray-900 sm:text-[17px] dark:text-zinc-100">
-            {/* Not prefetched: loading every listed job ahead of a click would make the server build each of them. */}
-            <Link href={`/jobs/${job.slug}`} prefetch={false} className="underline-offset-4 outline-none after:absolute after:inset-0 group-hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-gray-900 dark:focus-visible:after:outline-white">
+            {/* Not prefetched: loading every listed job ahead of a click would make the server build each of them.
+                Opens in a new tab, so the list, its filters and scroll position are still there to come back to. */}
+            <Link href={`/jobs/${job.slug}`} prefetch={false} target="_blank" className="underline-offset-4 outline-none after:absolute after:inset-0 group-hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-gray-900 dark:focus-visible:after:outline-white">
               {job.title}
             </Link>
           </h3>
