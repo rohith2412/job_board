@@ -96,7 +96,7 @@ export default function RightRail({ guides }: { guides?: React.ReactNode }) {
           <ul>
             {data.jobs.map((j) => (
               <li key={j.slug}>
-                <Link href={`/jobs/${j.slug}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
+                <Link prefetch={false} href={`/jobs/${j.slug}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
                   {j.logo ? (
                     <img src={j.logo} alt="" className="h-9 w-9 shrink-0 border border-gray-200 bg-white object-contain p-0.5 dark:border-zinc-700" />
                   ) : (

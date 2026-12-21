@@ -80,7 +80,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
       <main className="min-h-screen bg-white dark:bg-[#09090b]">
         <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:max-w-6xl">
           <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5">
-            <Link
+            <Link prefetch={false}
               href="/jobs"
               className="-my-2 flex shrink-0 items-center gap-2 py-2 text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 transition-colors"
             >
@@ -90,7 +90,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
               All Jobs
             </Link>
             <span className="text-gray-300 dark:text-zinc-600">/</span>
-            <Link
+            <Link prefetch={false}
               href={`/companies/${companySlug}`}
               className="text-sm font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 transition-colors truncate"
             >
@@ -105,7 +105,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                 <div className="flex items-center gap-3">
                   <CompanyMark logo={logo} company={company} />
                   <div className="flex-1 min-w-0">
-                    <Link
+                    <Link prefetch={false}
                       href={`/companies/${companySlug}`}
                       className="text-base font-semibold text-gray-700 dark:text-zinc-300 hover:text-gray-500 dark:hover:text-zinc-400 transition-colors"
                     >
@@ -150,7 +150,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
               {(prev || next) && (
                 <div className="grid grid-cols-2 gap-3">
                   {prev ? (
-                    <Link href={`/jobs/${prev.slug}`} className={`${CARD} press group flex flex-col gap-1 p-4 transition-colors hover:border-gray-300 dark:hover:border-white/25`}>
+                    <Link prefetch={false} href={`/jobs/${prev.slug}`} className={`${CARD} press group flex flex-col gap-1 p-4 transition-colors hover:border-gray-300 dark:hover:border-white/25`}>
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-400 dark:text-zinc-500">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
                         Previous
@@ -161,7 +161,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                     <div />
                   )}
                   {next ? (
-                    <Link href={`/jobs/${next.slug}`} className={`${CARD} press group flex flex-col items-end gap-1 p-4 text-right transition-colors hover:border-gray-300 dark:hover:border-white/25`}>
+                    <Link prefetch={false} href={`/jobs/${next.slug}`} className={`${CARD} press group flex flex-col items-end gap-1 p-4 text-right transition-colors hover:border-gray-300 dark:hover:border-white/25`}>
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-400 dark:text-zinc-500">
                         Next
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
@@ -182,7 +182,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                   <CompanyMark logo={logo} company={company} size="sm" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-gray-900 dark:text-zinc-100">{company}</p>
-                    <Link href={`/companies/${companySlug}`} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200">
+                    <Link prefetch={false} href={`/companies/${companySlug}`} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200">
                       View company
                     </Link>
                   </div>
@@ -205,7 +205,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                   <ul className="-mx-2 mt-2 flex flex-col">
                     {related.map((r) => (
                       <li key={r.slug}>
-                        <Link href={`/jobs/${r.slug}`} className="group flex items-start gap-3 px-2 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
+                        <Link prefetch={false} href={`/jobs/${r.slug}`} className="group flex items-start gap-3 px-2 py-2.5 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
                           <CompanyMark logo={r.company ? r.logo : logo} company={r.company ?? company} size="xs" />
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 text-sm font-medium leading-snug text-gray-800 group-hover:text-gray-950 dark:text-zinc-200 dark:group-hover:text-white">{r.title}</span>
@@ -217,7 +217,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                       </li>
                     ))}
                   </ul>
-                  <Link href="/jobs" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white">
+                  <Link prefetch={false} href="/jobs" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white">
                     Browse all jobs
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                   </Link>
