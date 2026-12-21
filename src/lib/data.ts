@@ -222,12 +222,13 @@ export async function getJobBySlug(slug: string) {
   return JSON.parse(JSON.stringify(job));
 }
 
-// A job's full description (lib/job-text), kept as long as the job itself. When D1 can't answer, the page shows the
-// start of the description and asks again within the hour.
+// The full description (lib/job-text) of a job marked `fullText`, kept as long as the job itself. When D1 can't answer,
+// or doesn't have it after all, the page shows the start of the description and asks again within the hour.
 export async function getJobText(slug: string): Promise<string | null> {
   "use cache";
   try {
     const text = await readJobText(slug);
+    if (!text) throw new Error(`none for ${slug}`);
     cacheLife("max");
     return text;
   } catch (err) {
