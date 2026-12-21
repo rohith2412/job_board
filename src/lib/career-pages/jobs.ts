@@ -18,6 +18,11 @@ const NEW_DAYS = 7;
 // Jobs outside the US and Canada were ignored before this day, so on pages already read then they appear "for the
 // first time" though they may be old: undated ones there are left off like on a first read.
 const WORLD_FROM = Date.UTC(2026, 11, 21);
+// Job systems whose lists say when each job was first posted, a date that doesn't move. A job that is already too old
+// there will never be news, so it isn't recorded at all: those records were most of the database. Elsewhere a list's
+// date can be missing or change (a sitemap's is when the page was last edited), and the record is what keeps an old
+// job from being read again or taken for a new one.
+export const FIXED_DATES: ReadonlySet<CareerPageType> = new Set<CareerPageType>(["greenhouse", "lever", "ashby", "workable", "recruitee", "personio"]);
 // Queued jobs not published within this long are dropped.
 const QUEUE_DAYS = 14;
 // No limit on how many: every new job on a monitored career page, in any country, is published, as fast as each run's
@@ -92,7 +97,7 @@ function owns(job: Pick<Tracked, "publication" | "note">) {
 // complete read twice in a row, which are closed along with their Reblet listings. A read that suddenly finds far
 // fewer jobs than before closes nothing: that's more likely a broken page than a hiring freeze.
 export async function syncTrackedJobs(
-  company: Pick<IMonitoredCompany, "jobsSyncedAt"> & { _id: Types.ObjectId },
+  company: Pick<IMonitoredCompany, "jobsSyncedAt"> & Partial<Pick<IMonitoredCompany, "careerPageType" | "syncedJobCount" | "lastJobCount">> & { _id: Types.ObjectId },
   read: { jobs: ExtractedJob[] | null; complete: boolean },
   now = new Date()
 ): Promise<SyncCounts & { closedSlugs: string[] }> {
@@ -119,8 +124,9 @@ export async function syncTrackedJobs(
   for (const [id, job] of byId) {
     const seen = known.get(id);
     if (!seen) {
-      counts.new++;
       const { ok, note } = publishable(job, firstRead(job), t);
+      if (note === "posted long ago" && company.careerPageType && FIXED_DATES.has(company.careerPageType)) continue;
+      counts.new++;
       if (ok) counts.queued++;
       ops.push({
         insertOne: {
@@ -158,7 +164,12 @@ export async function syncTrackedJobs(
   const open = existing.filter((e) => !e.closedAt);
   const gone = open.filter((e) => !listed.has(e.externalId));
   const stillListed = open.length - gone.length;
-  counts.suspicious = (open.length >= 5 && read.jobs.length === 0) || (open.length >= 20 && stillListed < open.length * 0.3);
+  // Old jobs aren't all recorded, so the size of the last believable read is compared too.
+  const before = company.syncedJobCount ?? company.lastJobCount ?? 0;
+  counts.suspicious =
+    (Math.max(open.length, before) >= 5 && read.jobs.length === 0) ||
+    (open.length >= 20 && stillListed < open.length * 0.3) ||
+    (before >= 20 && byId.size < before * 0.3);
   const closing: Tracked[] = [];
   if (read.complete && !counts.suspicious) {
     for (const e of gone) {
@@ -188,6 +199,7 @@ export async function syncTrackedJobs(
   if (reopenSlugs.length) await SavedJob.updateMany({ slug: { $in: reopenSlugs }, closedAt: { $exists: true } }, { $set: { featured: true }, $unset: { closedAt: "" } });
 
   await MonitoredCompany.updateOne({ _id: company._id, jobsSyncedAt: null }, { $set: { jobsSyncedAt: now } });
+  if (read.complete && !counts.suspicious && byId.size !== company.syncedJobCount) await MonitoredCompany.updateOne({ _id: company._id }, { $set: { syncedJobCount: byId.size } });
   return { ...counts, closedSlugs };
 }
 

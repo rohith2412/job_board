@@ -89,6 +89,8 @@ export interface IMonitoredCompany {
   contentHash: string;
   // Open jobs found on the last successful read, and how many of them are in the US or Canada.
   lastJobCount: number;
+  // Jobs in the last complete read that looked right; a read far smaller than this closes nothing.
+  syncedJobCount?: number;
   lastRegionJobCount: number;
   // When its jobs were first recorded: jobs already listed then aren't news, so only recent ones are published.
   jobsSyncedAt?: Date;
@@ -123,6 +125,7 @@ const MonitoredCompanySchema = new Schema<IMonitoredCompany>(
     lastModified: { type: String, default: "" },
     contentHash: { type: String, default: "" },
     lastJobCount: { type: Number, default: 0 },
+    syncedJobCount: { type: Number },
     lastRegionJobCount: { type: Number, default: 0 },
     jobsSyncedAt: { type: Date },
     leaseUntil: { type: Date },

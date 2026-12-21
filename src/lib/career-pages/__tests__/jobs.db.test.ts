@@ -72,12 +72,13 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
   it("on the first read, publishes jobs posted in the last 7 days, in any country", async () => {
     listed = [gh(1, "Backend Engineer", "New York, NY", 2), gh(2, "Old Role", "Austin, TX", 60), gh(3, "Undated Role", "Toronto, ON"), gh(4, "London Role", "London, UK", 1)];
     const r = await check();
-    expect(r).toMatchObject({ jobsFound: 4, newJobs: 4, published: 2 });
+    expect(r).toMatchObject({ jobsFound: 4, newJobs: 3, published: 2 });
     expect(await saved(1)).toMatchObject({ title: "Backend Engineer", company: NAME, location: "New York, NY", featured: true, source: "Greenhouse", snippet: "About job 1" });
     // Dated by the company's own posting (2 days ago), not by when Reblet read it.
     const postedAgo = Date.now() - new Date((await saved(1))!.createdAt as Date).getTime();
     expect(Math.abs(postedAgo - 2 * DAY)).toBeLessThan(60_000);
-    expect(await tracked(2)).toMatchObject({ publication: "none", note: "posted long ago" });
+    // Greenhouse says when a job was first posted, so one that's too old isn't even recorded.
+    expect(await tracked(2)).toBeNull();
     expect(await tracked(3)).toMatchObject({ publication: "none", note: "listed before monitoring started" });
     expect(await saved(4)).toMatchObject({ featured: true, location: "London, UK" });
   });
@@ -94,8 +95,9 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
 
   it("leaves off a job that appears later but was posted over 7 days ago", async () => {
     listed = [...listed, gh(9, "Ten Day Role", "Paris, France", 10), gh(10, "Fresh Paris Role", "Paris, France", 3)];
-    expect(await check()).toMatchObject({ newJobs: 2, published: 1 });
-    expect(await tracked(9)).toMatchObject({ publication: "none", note: "posted long ago" });
+    expect(await check()).toMatchObject({ newJobs: 1, published: 1 });
+    expect(await tracked(9)).toBeNull();
+    expect(await saved(9)).toBeNull();
     expect(await saved(10)).toMatchObject({ featured: true, location: "Paris, France" });
   });
 
@@ -138,6 +140,39 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
     expect(r).toMatchObject({ suspicious: true, closedJobs: 0 });
     expect(await models.TrackedJob.countDocuments({ company: companyId, closedAt: null, missedChecks: { $gt: 0 } })).toBe(0);
     listed = before;
+  });
+
+  it("closes nothing when a board of mostly old, unrecorded jobs keeps coming back empty or nearly so", async () => {
+    const { MonitoredCompany } = await import("@/models/MonitoredCompany");
+    const { syncTrackedJobs } = await import("../jobs");
+    const c = await MonitoredCompany.create({ name: `${NAME} Old`, careerPageUrl: `https://boards.greenhouse.io/${TOKEN}old`, careerPageType: "greenhouse", atsToken: `${TOKEN}old` });
+    const job = (id: number, daysAgo: number) => ({ externalId: `o${id}`, title: `Role ${id}`, url: `https://x.test/${id}`, locations: ["Austin, TX"], remote: false, department: "", employmentType: "", postedAt: new Date(Date.now() - daysAgo * DAY), description: "", salary: "" });
+    const all = [job(1, 1), ...Array.from({ length: 29 }, (_, i) => job(i + 2, 60))];
+    const read = async (jobs: typeof all) => syncTrackedJobs((await MonitoredCompany.findById(c._id).lean())!, { jobs, complete: true });
+    try {
+      expect(await read(all)).toMatchObject({ tracked: 30, new: 1, queued: 1 });
+      expect(await models.TrackedJob.countDocuments({ company: c._id })).toBe(1);
+      for (const broken of [[], [], [], all.slice(1, 4), all.slice(1, 4)]) expect(await read(broken)).toMatchObject({ suspicious: true, closed: 0 });
+      // The job really taken down, the rest still there: closed on the second read, as usual.
+      expect(await read(all.slice(1))).toMatchObject({ suspicious: false, closed: 0 });
+      expect(await read(all.slice(1))).toMatchObject({ suspicious: false, closed: 1 });
+    } finally {
+      await models.TrackedJob.deleteMany({ company: c._id });
+      await MonitoredCompany.deleteOne({ _id: c._id });
+    }
+  });
+
+  it("still records old jobs from career sites, whose dates can change", async () => {
+    const { syncTrackedJobs } = await import("../jobs");
+    const { Types } = await import("mongoose");
+    const id = new Types.ObjectId();
+    const old = { externalId: "s1", title: "Old Role", url: "https://jobs.x.test/1", locations: [], remote: false, department: "", employmentType: "", postedAt: new Date(Date.now() - 60 * DAY), description: "", salary: "" };
+    try {
+      expect(await syncTrackedJobs({ _id: id, careerPageType: "sitemap" }, { jobs: [old], complete: true })).toMatchObject({ new: 1, queued: 0 });
+      expect(await models.TrackedJob.findOne({ company: id }).lean()).toMatchObject({ publication: "none", note: "posted long ago" });
+    } finally {
+      await models.TrackedJob.deleteMany({ company: id });
+    }
   });
 
   it("holds new jobs in the queue while publishing is off", async () => {
