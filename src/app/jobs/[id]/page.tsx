@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getJobBySlug, getNewestFeaturedSlugs, getAdjacentJobs, getCompanyLogo, getRelatedJobs } from "@/lib/data";
+import { getJobBySlug, getJobText, getNewestFeaturedSlugs, getAdjacentJobs, getCompanyLogo, getRelatedJobs } from "@/lib/data";
 import { cleanSnippet, formatSalary, slugifyCompany } from "@/lib/utils";
 import { parseJobLocation, salaryCurrency } from "@/lib/job-location";
 import { prettyLocation } from "@/lib/place-names";
@@ -67,8 +67,9 @@ export default async function JobDetailPage({
     notFound();
   }
 
-  const [snippet, adjacent, companyLogo, related] = await Promise.all([
-    Promise.resolve(cleanSnippet(job.snippet)),
+  const snippet = cleanSnippet(job.snippet);
+  const [fullText, adjacent, companyLogo, related] = await Promise.all([
+    job.fullText ? getJobText(job.slug) : null,
     getAdjacentJobs(id),
     getCompanyLogo(job.company),
     getRelatedJobs(id, job.company, job.experienceType),
@@ -112,7 +113,7 @@ export default async function JobDetailPage({
     "@context": "https://schema.org",
     "@type": "JobPosting",
     title: job.title || "Software Engineering Position",
-    description: snippet || job.title || "Software engineering role",
+    description: fullText || snippet || job.title || "Software engineering role",
     ...(posted && { datePosted: day(posted), ...(!watched && { validThrough: day(posted + 90 * 24 * 60 * 60 * 1000) }) }),
     identifier: { "@type": "PropertyValue", name: job.company, value: job.slug },
     hiringOrganization: {
@@ -168,7 +169,7 @@ export default async function JobDetailPage({
   // The page is laid out by a client component handed only the job's own text. It's rendered here into the same HTML
   // as before; what shrinks is the copy of the page Next stores beside the HTML (three times per page), which
   // otherwise repeats every class name and icon. Vercel bills each stored page by size.
-  const text = job.description || snippet;
+  const text = job.description || fullText || snippet;
   // A job with nowhere Google could place it isn't offered to Google's job search: a guessed country is worse than none.
   const placed = parsedLocation.places.length + parsedLocation.abroad.length + parsedLocation.countries.length + parsedLocation.remoteCountries.length > 0;
   const lists = listsFor(job.title, job.experienceType || "", job.location || "");

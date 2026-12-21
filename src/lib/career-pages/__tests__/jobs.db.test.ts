@@ -175,6 +175,40 @@ describe.skipIf(!enabled)("tracking and publishing jobs in the demo database", (
     }
   });
 
+  it("keeps the full text of a long job in D1, its start in MongoDB, and removes it two weeks after the job closes", async () => {
+    const { MonitoredCompany } = await import("@/models/MonitoredCompany");
+    const { publishQueued, purgeClosedTexts, syncTrackedJobs } = await import("../jobs");
+    const { readJobText } = await import("@/lib/job-text");
+    const c = await MonitoredCompany.create({ name: `${NAME} Text`, careerPageUrl: `https://jobs.lever.co/${TOKEN}text`, careerPageType: "lever", atsToken: `${TOKEN}text` });
+    const long = Array.from({ length: 60 }, (_, i) => `Paragraph ${i} says what the work is like, and who would enjoy doing it.`).join("\n\n");
+    const job = (id: string, description: string) => ({ externalId: id, title: `Writer ${id}`, url: `https://x.test/${TOKEN}/${id}`, locations: ["Austin, TX"], remote: false, department: "", employmentType: "", postedAt: new Date(Date.now() - DAY), description, salary: "" });
+    try {
+      await syncTrackedJobs(c.toObject(), { jobs: [job("long", long), job("short", "A short note.")], complete: true });
+      expect(await publishQueued({ company: c._id, limit: 10, logos: false })).toMatchObject({ published: 2 });
+      const find = (id: string) => models.SavedJob.findOne({ link: `https://x.test/${TOKEN}/${id}` }).lean() as unknown as Promise<{ slug: string; snippet: string; fullText?: boolean }>;
+      const saved = await find("long");
+      expect(saved.fullText).toBe(true);
+      expect(saved.snippet.length).toBeLessThanOrEqual(1500);
+      expect(long.startsWith(saved.snippet)).toBe(true);
+      expect(await readJobText(saved.slug)).toBe(long);
+      expect((await find("short")).fullText).toBeUndefined();
+      expect(await readJobText((await find("short")).slug)).toBeNull();
+
+      const closed = (daysAgo: number) => models.SavedJob.updateOne({ slug: saved.slug }, { $set: { featured: false, closedAt: new Date(Date.now() - daysAgo * DAY) } });
+      await closed(3);
+      await purgeClosedTexts();
+      expect(await readJobText(saved.slug)).toBe(long);
+      await closed(15);
+      await purgeClosedTexts();
+      expect(await readJobText(saved.slug)).toBeNull();
+      expect((await find("long")).fullText).toBeUndefined();
+    } finally {
+      await models.SavedJob.deleteMany({ company: `${NAME} Text` });
+      await models.TrackedJob.deleteMany({ company: c._id });
+      await MonitoredCompany.deleteOne({ _id: c._id });
+    }
+  });
+
   it("holds new jobs in the queue while publishing is off", async () => {
     const { setPublishing } = await import("../jobs");
     await setPublishing(false);

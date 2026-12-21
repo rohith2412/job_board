@@ -3,7 +3,7 @@ import { MonitoredCompany } from "@/models/MonitoredCompany";
 import { checkCompany } from "./check";
 import { defaultDeps, type Deps } from "./http";
 import { discover } from "./discovery";
-import { publishQueued, refreshJobPages } from "./jobs";
+import { publishQueued, purgeClosedTexts, refreshJobPages } from "./jobs";
 
 const LEASE_MS = 10 * 60_000;
 
@@ -111,6 +111,7 @@ export async function runDueChecks(
   report.published += pub.published;
   report.duplicates += pub.duplicates;
   refreshJobPages(pub.slugs);
+  if (!opts.only) await purgeClosedTexts();
 
   report.stillDue = await MonitoredCompany.countDocuments({ status: "active", nextCheckAt: { $lte: new Date() } });
   report.durationMs = Date.now() - started;

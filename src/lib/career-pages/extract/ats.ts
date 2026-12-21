@@ -75,7 +75,7 @@ const lever: Reader = {
           department: j.categories?.team ?? "",
           employmentType: j.categories?.commitment ?? "",
           postedAt: postedDate(j.createdAt),
-          description: [j.descriptionPlain, (j.lists ?? []).map((l) => `${l.text}\n${textOf(l.content)}`).join("\n\n"), j.additionalPlain].filter(Boolean).join("\n\n").trim().slice(0, 8000),
+          description: [j.descriptionPlain, (j.lists ?? []).map((l) => `${l.text}\n${textOf(l.content)}`).join("\n\n"), j.additionalPlain].filter(Boolean).join("\n\n").trim().slice(0, 20_000),
           salary: salaryText(j.salaryRange?.min, j.salaryRange?.max, j.salaryRange?.currency, j.salaryRange?.interval),
         })
       ),
@@ -117,7 +117,7 @@ const ashby: Reader = {
             department: j.department ?? "",
             employmentType: j.employmentType ?? "",
             postedAt: postedDate(j.publishedAt),
-            description: (j.descriptionPlain ?? "").slice(0, 8000),
+            description: (j.descriptionPlain ?? "").slice(0, 20_000),
             salary: j.compensation?.compensationTierSummary ?? "",
           })
         ),
@@ -160,7 +160,7 @@ const smartrecruiters: Reader = {
   },
   async describe(job, token, io) {
     const data = await io.json<{ jobAd?: { sections?: Record<string, { title?: string; text?: string }> } }>(`https://api.smartrecruiters.com/v1/companies/${enc(token)}/postings/${enc(job.externalId)}`);
-    return { description: Object.values(data.jobAd?.sections ?? {}).map((s) => [s.title, textOf(s.text ?? "")].filter(Boolean).join("\n")).join("\n\n").slice(0, 8000) };
+    return { description: Object.values(data.jobAd?.sections ?? {}).map((s) => [s.title, textOf(s.text ?? "")].filter(Boolean).join("\n")).join("\n\n").slice(0, 20_000) };
   },
 };
 

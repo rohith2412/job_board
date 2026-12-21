@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { startDemoD1 } from "./demo-d1.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const env = { ...process.env };
@@ -14,4 +15,6 @@ const uri = new URL(env.MONGODB_URI);
 uri.pathname = "/job_board_demo";
 env.MONGODB_URI = uri.toString();
 env.NEXT_PUBLIC_DEMO_MODE = "1";
+// Full job descriptions: a local file in place of Cloudflare D1.
+Object.assign(env, await startDemoD1(`${root}/.local-jobs/demo-d1.sqlite`));
 spawn("npx", ["next", "dev", "-p", "3000"], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));

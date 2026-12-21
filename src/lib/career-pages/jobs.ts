@@ -1,6 +1,7 @@
 import mongoose, { type Types } from "mongoose";
 import { ensureMonitoredCompanyLogo } from "./identity";
 import { refreshPath } from "@/lib/page-refresh";
+import { TEXT_BATCH, deleteJobTexts, jobTextEnabled, saveJobTexts } from "@/lib/job-text";
 import { slugify, uniqueSlug } from "@/lib/job-review";
 import { connectDB } from "@/lib/mongodb";
 import { MonitoredCompany, type CareerPageType, type IMonitoredCompany } from "@/models/MonitoredCompany";
@@ -138,7 +139,7 @@ export async function syncTrackedJobs(
             lastSeenAt: now,
             missedChecks: 0,
             publication: ok ? "queued" : "none",
-            ...(ok ? { queuedAt: now, description: job.description.slice(0, 8000) } : {}),
+            ...(ok ? { queuedAt: now, description: job.description.slice(0, 20_000) } : {}),
             note,
           },
         },
@@ -275,6 +276,13 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
   );
   const ios = new Map<string, ReturnType<typeof makeIo>>();
   const logoDone = new Set<string>();
+  // Full descriptions, saved together every so often. A job whose text can't be saved keeps its start.
+  let texts: { slug: string; text: string }[] = [];
+  const saveTexts = async () => {
+    const saved = await saveJobTexts(texts);
+    texts = [];
+    if (saved.length) await SavedJob.updateMany({ slug: { $in: saved } }, { $set: { fullText: true } });
+  };
 
   for (const q of queued) {
     if (budget <= 0 || (opts.deadline && Date.now() > opts.deadline)) break;
@@ -341,6 +349,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
     }
 
     const location = locationLabel(job);
+    const snippet = snippetOf(job.description);
     let slug = "";
     try {
       slug = await uniqueSlug(slugify(job.title, company.name));
@@ -350,7 +359,7 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
         company: company.name,
         location,
         salary: job.salary,
-        snippet: snippetOf(job.description),
+        snippet,
         link: job.url,
         applyUrl: job.url,
         source: SOURCE_LABEL[company.careerPageType] ?? "Company career page",
@@ -374,14 +383,30 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
     counts.published++;
     counts.slugs.push(slug);
     budget--;
+    if (jobTextEnabled() && snippet.length < job.description.trim().length) texts.push({ slug, text: job.description.trim() });
+    if (texts.length >= TEXT_BATCH) await saveTexts();
     // The logo, from the company's website or, when that isn't known yet, from its job board page.
     if (opts.logos !== false && !logoDone.has(company.name)) {
       logoDone.add(company.name);
       await ensureMonitoredCompanyLogo(company, deps).catch(() => "");
     }
   }
+  if (texts.length) await saveTexts();
   counts.leftToday = Math.max(0, counts.leftToday - counts.published);
   return counts;
+}
+
+// Removes the full text of jobs closed a while ago: their pages are gone, and D1 has room for so many. (Kept at first,
+// because a job sometimes comes back.)
+const KEEP_CLOSED_TEXT_DAYS = 14;
+export async function purgeClosedTexts(now = new Date(), limit = 2_000) {
+  if (!jobTextEnabled()) return 0;
+  await connectDB();
+  const old = (await SavedJob.find({ featured: false, fullText: true, closedAt: { $lt: new Date(now.getTime() - KEEP_CLOSED_TEXT_DAYS * DAY) } }).select("slug").limit(limit).lean()) as unknown as { slug: string }[];
+  const slugs = old.map((j) => j.slug);
+  if (!slugs.length || !(await deleteJobTexts(slugs))) return 0;
+  await SavedJob.updateMany({ slug: { $in: slugs } }, { $unset: { fullText: "" } });
+  return slugs.length;
 }
 
 // Refreshes the pages a run changed. Harmless outside a request (tests, scripts), where there's nothing to refresh.

@@ -35,7 +35,7 @@ export function cleanTitle(title: string) {
     .trim();
 }
 
-export function textOf(html: string, max = 8000) {
+export function textOf(html: string, max = 20_000) {
   return htmlToText(decodeEntities(html)).slice(0, max);
 }
 

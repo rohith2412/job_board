@@ -33,6 +33,8 @@ if (demo) {
   const uri = new URL(process.env.MONGODB_URI);
   uri.pathname = "/job_board_demo";
   process.env.MONGODB_URI = uri.toString();
+  const { startDemoD1 } = await import("./demo-d1.mjs");
+  Object.assign(process.env, await startDemoD1(`${root}/.local-jobs/demo-d1.sqlite`));
 }
 
 // When each job last ran, kept beside the logs (not in the database, so the demo and live runs don't mix).

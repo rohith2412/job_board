@@ -9,6 +9,7 @@ import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 import { splitMulti } from "@/lib/multi-filter";
 import { levelsCondition } from "@/lib/job-levels";
 import { buildPlaces, findPlace, LIST_ROLES, payRange, ROLE_BY_SLUG, roleCondition, type LabelRow, type ListFacts, type ListPlace } from "@/lib/job-lists";
+import { readJobText } from "@/lib/job-text";
 
 export interface JobFilters {
   search?: string;
@@ -219,6 +220,21 @@ export async function getJobBySlug(slug: string) {
   const job = await SavedJob.findOne({ slug, featured: true }).lean();
   if (!job) return null;
   return JSON.parse(JSON.stringify(job));
+}
+
+// A job's full description (lib/job-text), kept as long as the job itself. When D1 can't answer, the page shows the
+// start of the description and asks again within the hour.
+export async function getJobText(slug: string): Promise<string | null> {
+  "use cache";
+  try {
+    const text = await readJobText(slug);
+    cacheLife("max");
+    return text;
+  } catch (err) {
+    console.error("Full description not read:", (err as Error).message);
+    cacheLife("hours");
+    return null;
+  }
 }
 
 // The build and the sitemap must not download every job: at thousands of jobs that is megabytes from the database,
