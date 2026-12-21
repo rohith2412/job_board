@@ -5,8 +5,6 @@
 //   - new companies to monitor: every 6 hours;
 //   - missing company logos: every 6 hours;
 //   - company job feeds: once a day.
-// Then it asks the site to refresh the pages it changed, and tells Google which job pages went up or came down
-// (src/lib/google-indexing.ts; only once GOOGLE_INDEXING_KEY_FILE is set).
 // It works on the live database, like the crons did. At the end it asks the site to refresh the pages it changed.
 //
 //   node scripts/local-jobs.mjs           a normal run
@@ -60,8 +58,6 @@ const { runDueChecks } = await jiti.import(`${root}/src/lib/career-pages/schedul
 const { fillMissingLogos } = await jiti.import(`${root}/src/lib/career-pages/identity.ts`);
 const { syncFeeds } = await jiti.import(`${root}/src/lib/job-review.ts`);
 const { recordRun } = await jiti.import(`${root}/src/lib/career-pages/runs.ts`);
-const { indexingKey, enqueue, sendWaiting } = await jiti.import(`${root}/src/lib/google-indexing.ts`);
-const { SavedJob } = await jiti.import(`${root}/src/models/SavedJob.ts`);
 const mongoose = (await import("mongoose")).default;
 
 log(`start${demo ? " (demo database)" : ""}${force ? " (forced)" : ""}`);
@@ -145,28 +141,6 @@ if (demo) {
 if (!demo) {
   state.unsentRefreshes = unsent;
   writeFileSync(stateFile, JSON.stringify(state, null, 2));
-}
-
-// 5. Tell Google about the job pages that went up (URL_UPDATED) or came down (URL_DELETED: a closed job's page is a
-// 404). Up to Google's daily limit; the rest wait for later runs.
-try {
-  const key = indexingKey();
-  const slugs = refreshes.paths.size ? [...refreshes.paths].flatMap((p) => (/^\/jobs\/[^/]+$/.test(p) && !/^\/jobs\/(in|roles|remote|internships|new-grad)$/.test(p) ? [p.slice(6)] : [])) : [];
-  const live = new Set(slugs.length ? (await SavedJob.find({ slug: { $in: slugs }, featured: true }).select("slug").lean()).map((j) => j.slug) : []);
-  const notices = slugs.map((slug) => ({ url: `https://www.reblet.com/jobs/${slug}`, type: live.has(slug) ? "URL_UPDATED" : "URL_DELETED" }));
-  if (!key) {
-    if (notices.length) log(`google: ${notices.length} job pages changed; not sent (GOOGLE_INDEXING_KEY_FILE isn't set)`);
-  } else if (demo) {
-    log(`google: would tell Google about ${notices.length} job pages (demo: skipped)`);
-  } else {
-    const r = await sendWaiting(enqueue(state.indexing, notices, new Date()), key);
-    state.indexing = r.state;
-    writeFileSync(stateFile, JSON.stringify(state, null, 2));
-    log(`google: told Google about ${r.sent} job pages (${r.state.sentToday} today), ${r.state.queue.length} waiting` + (r.failed ? `, ${r.failed} refused` : ""));
-    if (r.stoppedBy) (r.stoppedBy.startsWith("Google's daily") ? log : (m) => errors.push(m))(`google: ${r.stoppedBy}`);
-  }
-} catch (e) {
-  errors.push(`google: ${e?.message ?? e}`);
 }
 
 for (const e of errors.slice(0, 30)) log("error:", e);
