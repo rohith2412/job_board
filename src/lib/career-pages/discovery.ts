@@ -50,8 +50,9 @@ const SETTINGS_ID = "career-pages-discovery";
 type DiscoverySettings = { _id: string; enabled?: boolean; refreshedAt?: Date; sourcesRead?: string; updatedAt?: Date };
 
 // Which lists the last refresh read: a list added since is read on the next run instead of the next day. A refresh
-// where a list failed is tried again after a few hours rather than a day. (v2: the directory failed on its first read.)
-const SOURCES_KEY = ["v2", ...DISCOVERY_SOURCES.map((s) => s.url).sort()].join(" ");
+// where a list failed is tried again after a few hours rather than a day. (v2: the directory failed on its first read;
+// v3: career sites are found in the lists' links.)
+const SOURCES_KEY = ["v3", ...DISCOVERY_SOURCES.map((s) => s.url).sort()].join(" ");
 const PARTIAL = " (partly)";
 const RETRY_PARTIAL_MS = 6 * 3_600_000;
 function settings() {
