@@ -28,11 +28,13 @@ const MAX_FAILURES = 3;
 const TINY = 200;
 // ...and one with HTML codes left in it ("&mdash;") was cleaned before they were understood.
 const CODES = "&[A-Za-z][A-Za-z0-9]{1,9};";
-// Boards read one page at a time, slowly; they go last so they don't hold up the rest.
-const SLOW: ReadonlySet<CareerPageType> = new Set<CareerPageType>(["workday", "sitemap"]);
 // Systems that serve every company from one place: when one asks us to slow down, none of its boards is read again
 // until the next run.
 const SHARED: ReadonlySet<CareerPageType> = new Set<CareerPageType>(["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "workday"]);
+// How many workers may be on one system at once. Requests to a shared host are spaced out, so more workers there would
+// only stand in its queue while boards elsewhere wait for one; career sites are read page by page, slowly.
+const LANE = 3;
+const laneOf = (type: CareerPageType) => (type === "workday" ? 1 : SHARED.has(type) || type === "sitemap" ? LANE : Infinity);
 const toldToStop = (type: CareerPageType, err: unknown) =>
   err instanceof ReadFailure && SHARED.has(type) && (err.outcome === "rate_limited" || (type === "workday" && err.outcome === "blocked"));
 
@@ -79,7 +81,7 @@ export async function fillMissingTexts(opts: { days?: number; limit?: number; de
   for (const t of tracked) groups.set(String(t.company), [...(groups.get(String(t.company)) ?? []), t]);
   counts.missing = tracked.length;
   const companies = (await MonitoredCompany.find({ _id: { $in: [...groups.keys()] } }).select("careerPageType atsToken").lean()) as unknown as Company[];
-  const queue = companies.filter((c) => READERS[c.careerPageType] && c.atsToken).sort((a, b) => Number(SLOW.has(a.careerPageType)) - Number(SLOW.has(b.careerPageType)));
+  const queue = companies.filter((c) => READERS[c.careerPageType] && c.atsToken);
 
   let texts: { slug: string; text: string }[] = [];
   // Emails in the posts, saved together too.
@@ -160,14 +162,23 @@ export async function fillMissingTexts(opts: { days?: number; limit?: number; de
     }
   }
 
+  const busy = new Map<CareerPageType, number>();
+  // The next board whose system has room; none means the workers already there will get to the rest.
+  const next = () => {
+    const i = queue.findIndex((c) => !stopped.has(c.careerPageType) && (busy.get(c.careerPageType) ?? 0) < laneOf(c.careerPageType));
+    return i < 0 ? undefined : queue.splice(i, 1)[0];
+  };
   async function worker() {
-    for (let c; Date.now() < deadline && (c = queue.shift()); ) {
-      if (stopped.has(c.careerPageType)) continue;
+    for (let c; Date.now() < deadline && (c = next()); ) {
+      const type = c.careerPageType;
+      busy.set(type, (busy.get(type) ?? 0) + 1);
       try {
         await fill(c);
       } catch (err) {
         if (toldToStop(c.careerPageType, err)) stopped.add(c.careerPageType);
         else for (const t of groups.get(String(c._id))!) await settle(t, "");
+      } finally {
+        busy.set(type, busy.get(type)! - 1);
       }
     }
   }
