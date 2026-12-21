@@ -76,7 +76,7 @@ export default function NewRoleToast() {
     >
       <Link
         href={`/jobs/${job.slug}`}
-        className="group flex items-center gap-2 border border-gray-200 bg-white px-2.5 py-1.5 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#111214] dark:shadow-[0_14px_32px_-12px_rgba(0,0,0,0.8)]"
+        className="group flex items-center gap-2 border border-gray-200 bg-white px-2.5 py-1.5 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#1a1a1d] dark:shadow-[0_14px_32px_-12px_rgba(0,0,0,0.8)]"
       >
         <span className="relative h-5 w-5 shrink-0">
           {job.logo ? (
@@ -85,7 +85,7 @@ export default function NewRoleToast() {
           ) : (
             <span className="flex h-5 w-5 items-center justify-center bg-gray-900 text-[10px] font-bold text-white dark:bg-white dark:text-black">{job.company.slice(0, 1)}</span>
           )}
-          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full border border-white bg-green-400 dark:border-[#111214]" />
+          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full border border-white bg-green-400 dark:border-[#1a1a1d]" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[10px] leading-tight text-gray-500 dark:text-zinc-400">

@@ -89,7 +89,7 @@ export default function ShareButton({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-50 bg-white dark:bg-[#09090b] shadow-lg shadow-black/8 border border-gray-200 dark:border-white/15 py-1.5 w-44">
+        <div className="absolute right-0 top-11 z-50 bg-white dark:bg-[#121214] shadow-lg shadow-black/8 border border-gray-200 dark:border-white/15 py-1.5 w-44">
           <button
             onClick={shareOnX}
             className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"

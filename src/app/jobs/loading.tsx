@@ -5,7 +5,7 @@ const BAR = "animate-pulse bg-gray-100 dark:bg-white/10";
 
 export default function JobsLoading() {
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto min-h-screen max-w-3xl px-4 pt-6 sm:px-6 sm:pt-8 lg:max-w-6xl">
         <div className={`h-10 w-72 max-w-full ${BAR}`} />
         <div className={`mt-5 h-[52px] ${BAR}`} />

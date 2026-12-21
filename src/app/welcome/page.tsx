@@ -32,14 +32,14 @@ export default function WelcomePage() {
 
   if (status === "loading" || status === "unauthenticated") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#09090b]">
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#121214]">
         <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin dark:border-white/10" />
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#121214]">
       <div className="w-full max-w-sm flex flex-col items-center">
         <img
           src="/favicon.png"

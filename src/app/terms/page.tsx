@@ -16,7 +16,7 @@ const mail = (
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto max-w-2xl px-6 py-16">
         <Link href="/" className="text-sm font-medium text-gray-400 hover:text-gray-600 transition-colors dark:text-zinc-500 dark:hover:text-zinc-300">
           &larr; Back to home

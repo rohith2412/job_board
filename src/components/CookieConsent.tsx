@@ -22,7 +22,7 @@ export default function CookieConsent() {
   return (
     // Sits under pop-ups such as the feed's sign-in sheet, and above the feed's tab bar on phones.
     <div className="above-tabbar fixed bottom-0 left-0 right-0 z-[45] p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-6">
-      <div className="animate-sheet-up sm:animate-pop-in mx-auto max-w-xl bg-white/95 backdrop-blur-xl dark:bg-[#09090b]/95 rounded-2xl border border-gray-200 dark:border-white/15 shadow-xl shadow-black/10 p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+      <div className="animate-sheet-up sm:animate-pop-in mx-auto max-w-xl bg-white/95 backdrop-blur-xl dark:bg-[#121214]/95 rounded-2xl border border-gray-200 dark:border-white/15 shadow-xl shadow-black/10 p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-1">
             We use cookies

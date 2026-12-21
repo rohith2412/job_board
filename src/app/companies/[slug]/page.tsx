@@ -102,7 +102,7 @@ export default async function CompanyPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd([["Companies", "/companies"], [companyName, `/companies/${slug}`]])) }}
       />
-      <main className="min-h-screen bg-white dark:bg-[#09090b]">
+      <main className="min-h-screen bg-white dark:bg-[#121214]">
         <div className="mx-auto max-w-3xl flex flex-col min-h-screen">
           <nav className="flex items-center gap-3 px-6 py-5 border-b border-gray-100 dark:border-white/10">
             <Link

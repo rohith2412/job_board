@@ -1,6 +1,6 @@
 export default function TrackerLoading() {
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto max-w-7xl px-4 pb-16 pt-4 sm:px-6" aria-busy="true">
         <div className="h-6 w-32 animate-pulse bg-gray-100 dark:bg-white/10" />
         <div className="mt-2 h-9 w-full animate-pulse bg-gray-100 dark:bg-white/10" />

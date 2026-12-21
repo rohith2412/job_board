@@ -23,7 +23,7 @@ export default function BlogPage() {
   const posts = getAllPosts();
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto max-w-2xl px-6 py-16">
         <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">
           Blog

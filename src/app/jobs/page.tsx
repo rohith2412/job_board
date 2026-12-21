@@ -116,7 +116,7 @@ export default async function JobsPage({
   );
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(SITE_JSON_LD) }} />
       <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         {currentPage === 1 && (startQs || !hasFilters) && <FeaturedStudentsStrip />}

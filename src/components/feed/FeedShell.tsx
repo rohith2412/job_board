@@ -39,7 +39,7 @@ function NavIcon({ item, filled }: { item: NavItem; filled: boolean }) {
     <span className="relative flex">
       <Icon name={item.icon} filled={filled} />
       {Boolean(item.badge) && (
-        <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#1d9bf0] px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#09090b]">
+        <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#1d9bf0] px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#121214]">
           {item.badge! > 99 ? "99+" : item.badge}
         </span>
       )}
@@ -173,7 +173,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
       <div className={`hidden w-12 shrink-0 transition-[width] duration-200 sm:block ${wide("xl:w-60")}`}>
       <nav
         aria-label="Feed"
-        className={`fixed top-[var(--header-h)] z-30 flex h-[calc(100dvh-var(--header-h))] w-12 flex-col items-center gap-1 bg-white py-3 transition-[width] duration-200 dark:bg-[#09090b] ${wide("xl:w-60 xl:items-stretch")}`}
+        className={`fixed top-[var(--header-h)] z-30 flex h-[calc(100dvh-var(--header-h))] w-12 flex-col items-center gap-1 bg-white py-3 transition-[width] duration-200 dark:bg-[#121214] ${wide("xl:w-60 xl:items-stretch")}`}
       >
         {/* The links scroll on their own when the screen is short, so Post and Collapse stay pinned at the bottom. */}
         <div className={`flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${wide("xl:items-stretch")}`}>
@@ -245,7 +245,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
       <nav
         aria-label="Feed"
         data-tabbar
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#09090b]/85 sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#121214]/85 sm:hidden"
       >
         {[items[0], items[1]].map((it) => (
           <TabLink key={it.label} item={it} active={it.match(pathname, tab)}>
@@ -253,7 +253,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
           </TabLink>
         ))}
         <Link href="/feed" onClick={compose} aria-label="New post" className="press flex h-14 items-center justify-center">
-          <span className="flex h-11 w-11 items-center justify-center bg-gray-900 text-white shadow-lg shadow-black/20 ring-4 ring-white/80 dark:bg-white dark:text-black dark:shadow-black/50 dark:ring-[#09090b]/80">
+          <span className="flex h-11 w-11 items-center justify-center bg-gray-900 text-white shadow-lg shadow-black/20 ring-4 ring-white/80 dark:bg-white dark:text-black dark:shadow-black/50 dark:ring-[#121214]/80">
             <Icon name="plus" size={22} />
           </span>
         </Link>
@@ -276,7 +276,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
         />
         <nav
           aria-label="Menu"
-          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] dark:bg-[#09090b] dark:ring-1 dark:ring-white/10 ${
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] dark:bg-[#121214] dark:ring-1 dark:ring-white/10 ${
             menuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >

@@ -59,7 +59,7 @@ export default async function TrackerPage({ searchParams }: { searchParams: Prom
   const current = Object.fromEntries(Object.entries(params).filter(([, v]) => typeof v === "string")) as Record<string, string>;
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="relative mx-auto max-w-7xl">
         <div className={signedIn ? "contents" : "pointer-events-none select-none blur-[5px]"} aria-hidden={!signedIn || undefined} inert={!signedIn || undefined}>
           <TrackerSheet

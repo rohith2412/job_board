@@ -180,7 +180,7 @@ export default function AlertsManager() {
               placeholder="you@email.com"
               value={verifyEmail}
               onChange={(e) => setVerifyEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40 dark:bg-[#09090b]"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40 dark:bg-[#121214]"
             />
           </div>
 
@@ -239,7 +239,7 @@ export default function AlertsManager() {
               placeholder="e.g. Software Engineer, Frontend, React"
               value={preferences.keywords}
               onChange={(e) => setPreferences({ ...preferences, keywords: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40 dark:bg-[#09090b]"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40 dark:bg-[#121214]"
             />
             <p className="text-xs text-gray-400 dark:text-zinc-500">Separate multiple keywords with commas</p>
           </div>
@@ -251,7 +251,7 @@ export default function AlertsManager() {
               placeholder="e.g. San Francisco, CA or Remote"
               value={preferences.location}
               onChange={(e) => setPreferences({ ...preferences, location: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40 dark:bg-[#09090b]"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100 bg-white dark:border-white/10 dark:text-zinc-200 dark:focus:border-white/40 dark:bg-[#121214]"
             />
           </div>
 

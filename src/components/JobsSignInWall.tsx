@@ -25,7 +25,7 @@ export default function JobsSignInWall({ job, onClose }: { job?: { title: string
       className={
         popup
           ? "fixed inset-0 z-[60] flex justify-center bg-black/40 backdrop-blur-[2px]"
-          : "absolute inset-0 z-30 flex justify-center bg-gradient-to-b from-white/10 via-white/60 to-white dark:from-[#09090b]/10 dark:via-[#09090b]/60 dark:to-[#09090b]"
+          : "absolute inset-0 z-30 flex justify-center bg-gradient-to-b from-white/10 via-white/60 to-white dark:from-[#121214]/10 dark:via-[#121214]/60 dark:to-[#121214]"
       }
     >
       {/* On phones the card sits in the middle of the screen; on wider screens it follows the list a little below the top. */}
@@ -35,7 +35,7 @@ export default function JobsSignInWall({ job, onClose }: { job?: { title: string
           popup
             ? "relative self-center"
             : "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:sticky sm:left-auto sm:top-[calc(var(--header-h)+12vh)] sm:mx-4 sm:mt-24 sm:w-full sm:translate-x-0 sm:translate-y-0"
-        } border border-gray-200 bg-white p-6 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] dark:border-white/10 dark:bg-[#111214] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]`}
+        } border border-gray-200 bg-white p-6 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] dark:border-white/10 dark:bg-[#1a1a1d] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]`}
       >
         {popup && (
           <button

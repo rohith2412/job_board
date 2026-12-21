@@ -39,7 +39,7 @@ export default function YouTubeEmbed({ video, onRemove }: { video: YouTubeVideo;
           type="button"
           onClick={onRemove}
           aria-label="Remove video"
-          className="absolute -right-2 -top-2 rounded-full bg-gray-900 p-1.5 text-white ring-2 ring-white hover:bg-black cursor-pointer dark:bg-zinc-700 dark:ring-[#09090b] dark:hover:bg-zinc-600"
+          className="absolute -right-2 -top-2 rounded-full bg-gray-900 p-1.5 text-white ring-2 ring-white hover:bg-black cursor-pointer dark:bg-zinc-700 dark:ring-[#121214] dark:hover:bg-zinc-600"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>

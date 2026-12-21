@@ -101,7 +101,7 @@ export default function TrackerToolbar({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Title, skill or company"
-          className="h-9 w-full border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:focus:border-white"
+          className="h-9 w-full border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#121214] dark:text-zinc-100 dark:focus:border-white"
         />
       </label>
       {/* Phones: the filters sit on one line that scrolls sideways. Wider screens: they wrap in place. */}
@@ -408,7 +408,7 @@ function Popover({
           {/* Phones: the menu rises from the bottom of the screen over a dimmed page. */}
           <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 z-50 bg-black/40 md:hidden" />
           <div
-            className={`fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl [&>*]:w-full md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-1 md:max-h-none md:overflow-visible md:border md:pb-0 md:shadow-lg md:shadow-black/5 md:[&>*]:w-auto dark:border-white/15 dark:bg-[#111214] ${
+            className={`fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl [&>*]:w-full md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-1 md:max-h-none md:overflow-visible md:border md:pb-0 md:shadow-lg md:shadow-black/5 md:[&>*]:w-auto dark:border-white/15 dark:bg-[#1a1a1d] ${
               align === "right" ? "md:right-0" : "md:left-0"
             }`}
           >

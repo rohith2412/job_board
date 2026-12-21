@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Linked from the bottom of the "someone posted on Reblet" emails.
 export default function UnsubscribeEmailsPage() {
   return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#121214]">
       <div className="w-full max-w-sm flex flex-col items-center text-center">
         <Link href="/" className="mb-8">
           <img src="/favicon.png" alt="Reblet" className="w-12 h-12 rounded-2xl" />

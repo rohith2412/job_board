@@ -41,7 +41,7 @@ function StartButton({ label = "Continue with Google", full = false, shine = fal
 }
 
 const FIELD =
-  "h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/60";
+  "h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#121214] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/60";
 
 // Listings the preview writes out by itself until the visitor starts on their own.
 const EXAMPLES: PostJobDraft[] = [
@@ -115,7 +115,7 @@ function ListingBuilder() {
       />
       <div className="relative">
       {/* Preview */}
-      <div className="rounded-[20px] border border-gray-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#09090b]">
+      <div className="rounded-[20px] border border-gray-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#121214]">
         <div className="mb-4 flex items-center justify-between">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">How students will see it</span>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-400 dark:text-zinc-500">
@@ -181,7 +181,7 @@ function ListingBuilder() {
           <span className="sr-only">Pay</span>
           <input value={draft.salary} onChange={set("salary")} placeholder="Pay, e.g. $45/hr or $120k–$150k" maxLength={60} className={FIELD} />
         </label>
-        <div role="group" aria-label="Job type" className="grid h-11 grid-cols-4 sm:col-span-2 gap-0.5 rounded-xl border border-gray-200 bg-white p-0.5 dark:border-white/15 dark:bg-[#09090b]">
+        <div role="group" aria-label="Job type" className="grid h-11 grid-cols-4 sm:col-span-2 gap-0.5 rounded-xl border border-gray-200 bg-white p-0.5 dark:border-white/15 dark:bg-[#121214]">
           {TYPES.map((t) => (
             <button
               key={t}
@@ -320,7 +320,7 @@ function HowItWorks() {
         ))}
       </ol>
       <div className="flex items-center rounded-3xl border border-gray-200 bg-gray-50 p-2 dark:border-white/10 dark:bg-white/[0.03]" aria-hidden="true">
-        <div key={active} className="animate-fade-in w-full rounded-[20px] border border-gray-200 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#09090b]">
+        <div key={active} className="animate-fade-in w-full rounded-[20px] border border-gray-200 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#121214]">
           <p className="mb-4 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">Step {active + 1}</p>
           <StepPicture step={active} />
         </div>
@@ -382,7 +382,7 @@ const FAQ = [
 
 export default function RecruiterLanding({ stats }: { stats: RecruiterStats }) {
   return (
-    <main className="min-h-screen overflow-x-clip bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen overflow-x-clip bg-white dark:bg-[#121214]">
       {/* Hero */}
       <section className="relative isolate mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-16 lg:pb-24 lg:pt-20">
         {/* A faint dot grid that fades out toward the edges */}

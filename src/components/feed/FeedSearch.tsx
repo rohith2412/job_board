@@ -39,7 +39,7 @@ function Search() {
         input.current?.blur();
       }}
     >
-      <label className={`${field} transition-shadow focus-within:bg-white focus-within:ring-2 focus-within:ring-gray-300 dark:focus-within:bg-[#09090b] dark:focus-within:ring-white/25`}>
+      <label className={`${field} transition-shadow focus-within:bg-white focus-within:ring-2 focus-within:ring-gray-300 dark:focus-within:bg-[#121214] dark:focus-within:ring-white/25`}>
         <SearchIcon />
         <input
           ref={input}

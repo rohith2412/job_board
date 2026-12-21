@@ -58,7 +58,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b] flex items-center justify-center px-6">
+    <main className="min-h-screen bg-white dark:bg-[#121214] flex items-center justify-center px-6">
       <div className="w-full max-w-sm flex flex-col items-center">
         <Link href="/" className="flex items-center gap-2.5 mb-8">
           <img

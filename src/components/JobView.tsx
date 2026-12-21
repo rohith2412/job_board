@@ -77,7 +77,7 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
         />
       )}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb).replace(/</g, "\\u003c") }} />
-      <main className="min-h-screen bg-white dark:bg-[#09090b]">
+      <main className="min-h-screen bg-white dark:bg-[#121214]">
         <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:max-w-6xl">
           <nav className="flex min-w-0 items-center gap-3 py-4 sm:py-5">
             <Link prefetch={false}
@@ -262,7 +262,7 @@ const asHtml = (text: string) =>
     .join("");
 
 // Square, thin-bordered and black and white, like the job list and the tracker.
-const CARD = "border border-gray-200 bg-white dark:border-white/10 dark:bg-[#09090b]";
+const CARD = "border border-gray-200 bg-white dark:border-white/10 dark:bg-[#121214]";
 const CHIP = "inline-flex items-center border border-gray-200 px-2.5 py-1 text-[13px] font-medium text-gray-700 dark:border-white/15 dark:text-zinc-300";
 const SHARE =
   "press flex h-10 items-center justify-center border border-gray-200 text-sm font-medium text-gray-700 transition-colors hover:border-gray-900 hover:text-gray-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white dark:hover:text-white";

@@ -82,7 +82,7 @@ export function Odometer({ value }: { value: number }) {
 export function DemoFrame({ children, label }: { children: React.ReactNode; label: string }) {
   return (
     <div className="rounded-3xl border border-gray-200 bg-gray-50 p-2 dark:border-white/10 dark:bg-white/[0.03]">
-      <div className="rounded-[20px] border border-gray-200 bg-white p-4 sm:p-5 dark:border-white/10 dark:bg-[#09090b]">
+      <div className="rounded-[20px] border border-gray-200 bg-white p-4 sm:p-5 dark:border-white/10 dark:bg-[#121214]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">{label}</span>
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-white/10 dark:text-zinc-400">Example</span>
@@ -150,7 +150,7 @@ export function PipelineDemo() {
                       type="button"
                       onClick={() => move(p.id)}
                       title={`Move ${p.name} to ${STAGES[(si + 1) % STAGES.length]}`}
-                      className={`flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-white p-1.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,box-shadow] hover:border-gray-300 dark:bg-[#09090b] dark:hover:border-white/25 ${
+                      className={`flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-white p-1.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,box-shadow] hover:border-gray-300 dark:bg-[#121214] dark:hover:border-white/25 ${
                         board.moved === p.id ? "border-green-400 ring-2 ring-green-400/30 dark:border-green-500/60" : "border-gray-200 dark:border-white/10"
                       }`}
                     >
@@ -392,7 +392,7 @@ export function ApplyDemo() {
                   <span className="h-2 w-2 rounded-full bg-gray-300 dark:bg-white/20" />
                   <span className="h-2 w-2 rounded-full bg-gray-300 dark:bg-white/20" />
                 </span>
-                <span className="min-w-0 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[11px] text-gray-500 dark:bg-[#09090b] dark:text-zinc-400">careers.acme.dev/jobs/embedded-intern</span>
+                <span className="min-w-0 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[11px] text-gray-500 dark:bg-[#121214] dark:text-zinc-400">careers.acme.dev/jobs/embedded-intern</span>
               </div>
               <div className="flex flex-col gap-2 p-3">
                 {shown >= 3 ? (

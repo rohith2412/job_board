@@ -106,7 +106,7 @@ export default async function HiringReportPage() {
   };
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <article className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-14">
         <header className="flex flex-col gap-3">

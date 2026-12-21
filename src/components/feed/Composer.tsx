@@ -305,7 +305,7 @@ export default function Composer({
                 id="hashtag-suggestions"
                 role="listbox"
                 aria-label="Hashtag suggestions"
-                className="mb-1 overflow-hidden border border-gray-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-[#09090b]"
+                className="mb-1 overflow-hidden border border-gray-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-[#121214]"
               >
                 {suggestions.map((t, i) => (
                   <li key={t.tag} role="option" aria-selected={i === tagActive}>

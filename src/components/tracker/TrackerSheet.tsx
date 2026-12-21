@@ -656,7 +656,7 @@ export default function TrackerSheet({
         <div
           role="dialog"
           aria-label="Did you apply?"
-          className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md border border-gray-200 bg-white p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.3)] md:inset-x-auto md:bottom-6 md:right-6 md:w-96 dark:border-white/10 dark:bg-[#111214]"
+          className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md border border-gray-200 bg-white p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.3)] md:inset-x-auto md:bottom-6 md:right-6 md:w-96 dark:border-white/10 dark:bg-[#1a1a1d]"
         >
           <p className="text-sm text-gray-900 dark:text-zinc-100">
             Did you apply to <span className="font-semibold">{askAbout.title}</span> at {askAbout.company}?
@@ -719,8 +719,8 @@ function Th({ children, className = "", title }: { children?: React.ReactNode; c
 }
 
 const TONE = {
-  normal: "bg-white group-hover:bg-gray-50 dark:bg-[#09090b] dark:group-hover:bg-[#111214]",
-  active: "bg-gray-50 dark:bg-[#111214]",
+  normal: "bg-white group-hover:bg-gray-50 dark:bg-[#121214] dark:group-hover:bg-[#1a1a1d]",
+  active: "bg-gray-50 dark:bg-[#1a1a1d]",
 };
 
 function Td({
@@ -916,7 +916,7 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (n
         rows={3}
         placeholder="Referral, recruiter, assessment deadline…"
         aria-label="Note"
-        className="w-full resize-y border border-gray-200 bg-white px-3 py-2 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:focus:border-white"
+        className="w-full resize-y border border-gray-200 bg-white px-3 py-2 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none dark:border-white/15 dark:bg-[#121214] dark:text-zinc-100 dark:focus:border-white"
       />
       <div className="mt-2 flex items-center gap-2">
         <button onClick={() => onSave(text.trim())} className="bg-gray-900 px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 cursor-pointer dark:bg-white dark:text-black">

@@ -5,7 +5,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 
 const FIELD =
-  "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100 dark:border-white/15 dark:bg-[#09090b] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/30 dark:focus:ring-white/10";
+  "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100 dark:border-white/15 dark:bg-[#121214] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/30 dark:focus:ring-white/10";
 const LABEL = "text-sm font-medium text-gray-700 dark:text-zinc-300";
 
 function BackLink({ id }: { id: string }) {
@@ -72,7 +72,7 @@ export default function ApplyForm({ id }: { id: string }) {
 
   if (status === "loading") {
     return (
-      <main className="min-h-screen bg-white dark:bg-[#09090b]">
+      <main className="min-h-screen bg-white dark:bg-[#121214]">
         <div className="mx-auto flex max-w-xl flex-col gap-4 px-6 pt-20" aria-hidden="true">
           <div className="h-7 w-56 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
           <div className="h-12 animate-pulse rounded-xl bg-gray-100 dark:bg-white/10" />
@@ -84,7 +84,7 @@ export default function ApplyForm({ id }: { id: string }) {
 
   if (done) {
     return (
-      <main className="min-h-screen bg-white dark:bg-[#09090b]">
+      <main className="min-h-screen bg-white dark:bg-[#121214]">
         <div className="mx-auto flex min-h-screen max-w-xl flex-col px-6">
           <BackLink id={id} />
           <div className="flex flex-1 flex-col items-center justify-center gap-5 pb-20 text-center">
@@ -108,7 +108,7 @@ export default function ApplyForm({ id }: { id: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto flex min-h-screen max-w-xl flex-col px-6">
         <BackLink id={id} />
 

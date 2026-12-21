@@ -28,7 +28,7 @@ function NavbarContent() {
   const onDatingPage = /^\/dating(\/|$)/.test(pathname);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#09090b]/80">
+    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#121214]/80">
       <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onTracker ? "mx-auto max-w-7xl" : onWideJobPage || onRecruiterLanding ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         {onFeedPages && (

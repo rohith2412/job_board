@@ -19,7 +19,7 @@ export default function JobAuthSection({
       </div>
       <div className="pb-24" />
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#09090b] border-t border-gray-100 dark:border-white/10 px-6 py-4 z-50">
+      <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#121214] border-t border-gray-100 dark:border-white/10 px-6 py-4 z-50">
         <div className="mx-auto max-w-3xl">
           <a
             href={link}

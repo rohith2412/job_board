@@ -29,14 +29,14 @@ function UnsubscribeContent() {
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#09090b]">
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#121214]">
         <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin dark:border-white/10" />
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white flex items-center justify-center px-6 dark:bg-[#121214]">
       <div className="w-full max-w-sm flex flex-col items-center text-center">
         <Link href="/" className="mb-8">
           <img src="/favicon.png" alt="Reblet" className="w-12 h-12 rounded-2xl" />
@@ -92,7 +92,7 @@ export default function UnsubscribePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#09090b]">
+        <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#121214]">
           <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin dark:border-white/10" />
         </div>
       }

@@ -23,7 +23,7 @@ export default async function AboutPage() {
   const jobCount = summaries.reduce((n, c) => n + c.count, 0);
 
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto max-w-2xl px-6 py-16">
         <Link
           href="/"

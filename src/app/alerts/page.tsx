@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function AlertsPage() {
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto max-w-xl px-6 pt-8 pb-12">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-900 mb-2 dark:text-zinc-100">Premium Job Alerts</h1>

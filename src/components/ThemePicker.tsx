@@ -34,7 +34,7 @@ export default function ThemePicker() {
           onClick={() => choose(o.value)}
           className={`rounded-lg py-2 text-sm font-medium transition-colors cursor-pointer ${
             pref === o.value
-              ? "bg-white text-gray-900 shadow-sm dark:bg-[#09090b] dark:text-white"
+              ? "bg-white text-gray-900 shadow-sm dark:bg-[#121214] dark:text-white"
               : "text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-white"
           }`}
         >

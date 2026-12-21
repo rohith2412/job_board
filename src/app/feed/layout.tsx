@@ -35,7 +35,7 @@ export default function FeedLayout({ children }: LayoutProps<"/feed">) {
   // The feed is paused; its pages send visitors to the job board.
   if (!FEED_ENABLED) redirect("/jobs");
   return (
-    <div className="flex-1 bg-white text-gray-900 dark:bg-[#09090b] dark:text-zinc-100">
+    <div className="flex-1 bg-white text-gray-900 dark:bg-[#121214] dark:text-zinc-100">
       <Suspense fallback={null}>
         <FeedShell guides={<FeedGuides />}>{children}</FeedShell>
       </Suspense>

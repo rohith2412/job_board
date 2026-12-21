@@ -112,9 +112,9 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
           <div className="-mt-8 flex items-start justify-between gap-3">
             <span className="relative shrink-0">
               {community.image ? (
-                <img src={community.image} alt="" className="h-16 w-16 object-cover ring-4 ring-white dark:ring-[#09090b]" />
+                <img src={community.image} alt="" className="h-16 w-16 object-cover ring-4 ring-white dark:ring-[#121214]" />
               ) : (
-                <span aria-hidden="true" className={`flex h-16 w-16 items-center justify-center text-3xl font-extrabold ring-4 ring-white dark:ring-[#09090b] ${tone.tile}`}>
+                <span aria-hidden="true" className={`flex h-16 w-16 items-center justify-center text-3xl font-extrabold ring-4 ring-white dark:ring-[#121214] ${tone.tile}`}>
                   {communityInitial(community.name)}
                 </span>
               )}
@@ -126,7 +126,7 @@ export default function CommunityView({ initial }: { initial: PublicCommunity })
                     disabled={uploading !== null}
                     aria-label={community.image ? "Change picture" : "Add picture"}
                     title={community.image ? "Change picture" : "Add picture"}
-                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-gray-900 text-white ring-2 ring-white transition-colors hover:bg-black cursor-pointer disabled:opacity-60 dark:bg-white dark:text-black dark:ring-[#09090b]"
+                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-gray-900 text-white ring-2 ring-white transition-colors hover:bg-black cursor-pointer disabled:opacity-60 dark:bg-white dark:text-black dark:ring-[#121214]"
                   >
                     {uploading === "image" ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <CameraIcon />}
                   </button>

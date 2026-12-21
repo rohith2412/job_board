@@ -103,7 +103,7 @@ export async function FilteredJobsPage({
 
   const trail: [string, string][] = [["Jobs", "/jobs"], ...crumbs];
   return (
-    <main className="min-h-screen bg-white dark:bg-[#09090b]">
+    <main className="min-h-screen bg-white dark:bg-[#121214]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd([...trail, [heading, path]])) }} />
       <div className="mx-auto max-w-3xl lg:max-w-6xl flex flex-col min-h-screen">
         <div className="px-4 pt-6 sm:px-6 sm:pt-8">

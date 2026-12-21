@@ -14,7 +14,7 @@ function CompactCard({ student, onOpen }: { student: Student; onOpen: () => void
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className="flex h-full w-full gap-3 rounded-2xl border-2 border-black bg-white dark:bg-[#09090b] p-3 text-left shadow-[0_4px_0_0_#000] transition-all hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
+      className="flex h-full w-full gap-3 rounded-2xl border-2 border-black bg-white dark:bg-[#121214] p-3 text-left shadow-[0_4px_0_0_#000] transition-all hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -101,7 +101,7 @@ export default function FeaturedStudentsRow({ students }: { students: Student[] 
               type="button"
               onClick={close}
               aria-label="Close"
-              className="absolute -right-2 -top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-black bg-white dark:bg-[#09090b] text-black dark:text-white shadow-[0_2px_0_0_#000] hover:bg-gray-50 dark:hover:bg-white/5"
+              className="absolute -right-2 -top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-black bg-white dark:bg-[#121214] text-black dark:text-white shadow-[0_2px_0_0_#000] hover:bg-gray-50 dark:hover:bg-white/5"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-4 w-4" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
