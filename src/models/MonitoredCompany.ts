@@ -15,6 +15,8 @@ export const CAREER_PAGE_TYPES = [
   "personio",
   "bamboohr",
   "jobvite",
+  // A company's own career site, read through its job sitemap and the job data on each page.
+  "sitemap",
   "jsonld",
   "html",
   "unsupported",

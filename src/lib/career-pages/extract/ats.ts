@@ -1,6 +1,7 @@
 import type { CareerPageType } from "@/models/MonitoredCompany";
 import { countryName, decodeEntities, finish, place, postedDate, salaryText, textOf, type ExtractedJob } from "./normalize";
 import { ReadFailure, type Io } from "./io";
+import { sitemapReader } from "./sitemap";
 
 // Readers for the public job feeds job-board systems publish for companies' career pages. Each lists every open
 // job; those that list without descriptions can fetch one job's description (done only for jobs we publish).
@@ -402,6 +403,7 @@ const personio: Reader = {
 
 // Systems with a public feed. Teamtailor and Jobvite publish none without a key, so their pages are read instead.
 export const READERS: Partial<Record<CareerPageType, Reader>> = {
+  sitemap: sitemapReader,
   greenhouse,
   lever,
   ashby,

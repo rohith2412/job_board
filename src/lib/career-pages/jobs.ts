@@ -203,6 +203,7 @@ const SOURCE_LABEL: Partial<Record<CareerPageType, string>> = {
   recruitee: "Recruitee",
   bamboohr: "BambooHR",
   personio: "Personio",
+  sitemap: "Company career site",
 };
 
 // The start of a description, ending at a paragraph or sentence.
@@ -314,6 +315,12 @@ export async function publishQueued(opts: PublishOptions): Promise<PublishCounts
       if (!ios.has(key)) ios.set(key, makeIo(deps));
       const more = await reader.describe(job, company.atsToken, ios.get(key)!).catch(() => ({}));
       Object.assign(job, more);
+    }
+    // The page's own date can show a job is older than the list made it look (a sitemap's date is when the page changed).
+    if (job.postedAt && job.postedAt.getTime() < now.getTime() - NEW_DAYS * DAY) {
+      await settle({ publication: "none", note: "posted long ago", postedAt: job.postedAt });
+      counts.skipped++;
+      continue;
     }
     if (!hasPlace(job)) {
       await settle({ publication: "skipped", note: "place unknown", locations: job.locations });

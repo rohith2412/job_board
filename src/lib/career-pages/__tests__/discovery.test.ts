@@ -60,3 +60,22 @@ describe("reading lists of jobs and boards", () => {
     expect(() => linksFromDirectory("a,b\n1,2\n")).toThrow();
   });
 });
+
+describe("company career sites", () => {
+  it("finds a company's own career site from a link to one of its job pages, but not shared platforms or job sites", () => {
+    const boards = boardsFromLinks(
+      [
+        { url: "https://jobs.l3harris.com/job/Bristol-Senior-FPGA-Engineer-PA-19007/1439974200/", company: "L3Harris Technologies" },
+        { url: "https://jobs.l3harris.com/job/Melbourne-Engineer-FL/1439974201/", company: "L3Harris" },
+        { url: "https://ats.rippling.com/acme/jobs/7f3a2b10-1111", company: "Acme" },
+        { url: "https://ats.rippling.com/beta/jobs/7f3a2b10-2222", company: "Beta" },
+        { url: "https://ats.rippling.com/gamma/jobs/7f3a2b10-3333", company: "Gamma" },
+        { url: "https://www.linkedin.com/jobs/view/1234567", company: "Someone" },
+        { url: "https://acme.wd5.myworkdayjobs.com/en-US/External/job/X_123456", company: "Acme" },
+        { url: "https://acme.com/about", company: "Acme" },
+      ],
+      "links"
+    );
+    expect(boards.filter((b) => b.type === "sitemap").map((b) => `${b.token}=${b.name}`)).toEqual(["jobs.l3harris.com=L3Harris Technologies"]);
+  });
+});

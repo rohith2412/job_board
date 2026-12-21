@@ -9,6 +9,7 @@ import { SavedJob } from "@/models/SavedJob";
 import { boardUrl, detectFromUrl } from "./detect";
 import { extractJobs } from "./extract";
 import { READERS } from "./extract/ats";
+import { isJobUrl } from "./extract/sitemap";
 import { makeIo } from "./extract/io";
 import { hasPlace } from "./extract/normalize";
 import { defaultDeps, type Deps } from "./http";
@@ -75,11 +76,26 @@ export type FoundBoard = { key: string; type: CareerPageType; token: string; nam
 
 // Boards in a list of job links: keeps the systems we can read, the company name seen most, and how many of the
 // links point at each (boards named most are read first).
+// Sites that aren't one company's own career site, or that ask not to be read this way: job boards and search sites,
+// Workday (behind one bot check for every company), and hiring platforms whose pages are drawn by scripts.
+const NOT_CAREER_SITES = /(^|\.)(linkedin|indeed|glassdoor|ziprecruiter|simplify|handshake|wellfound|angel|builtin|dice|monster|google|github|lever|greenhouse|ashbyhq|myworkdayjobs|myworkdaysite|workday|oraclecloud|eightfold|taleo|successfactors|smartrecruiters|ycombinator|notion|forms|bit|tinyurl)\.[a-z.]+$/i;
+
+// A link to a job page on a company's own site: its site can be read through its sitemap.
+function careerSite(url: string) {
+  try {
+    const host = new URL(url).host.toLowerCase();
+    return isJobUrl(url) && !NOT_CAREER_SITES.test(host) ? { type: "sitemap" as const, token: host } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function boardsFromLinks(links: { url: string; company: string; locations?: string[] }[], source: string): FoundBoard[] {
   const found = new Map<string, FoundBoard & { names: Map<string, number> }>();
   for (const link of links) {
     if (!link.url || !link.company) continue;
-    const d = detectFromUrl(link.url);
+    const known = detectFromUrl(link.url);
+    const d = known.token ? known : careerSite(link.url) ?? known;
     // SmartRecruiters' robots.txt asks bots not to read its job API.
     if (!d.token || !READERS[d.type] || d.type === "smartrecruiters") continue;
     // Greenhouse's own embed and API paths aren't companies.
@@ -90,7 +106,11 @@ export function boardsFromLinks(links: { url: string; company: string; locations
     entry.regionHits++;
     found.set(key, entry);
   }
-  return [...found.values()].map(({ names, ...b }) => ({ ...b, name: [...names.entries()].sort((a, z) => z[1] - a[1])[0][0].slice(0, 120) }));
+  return [...found.values()]
+    // A career site that lists name three or more companies for is a hiring platform shared by many (each with its
+    // own jobs on one host), not one company's site.
+    .filter((b) => b.type !== "sitemap" || new Set([...b.names.keys()].map((n) => n.toLowerCase().replace(/[^a-z0-9]/g, ""))).size < 3)
+    .map(({ names, ...b }) => ({ ...b, name: [...names.entries()].sort((a, z) => z[1] - a[1])[0][0].slice(0, 120) }));
 }
 
 type Listing = { company_name?: string; url?: string; locations?: string[] };
@@ -247,7 +267,8 @@ export async function verifyCandidates(opts: { budgetMs: number; concurrency?: n
         report.unreadable++;
         continue;
       }
-      const v = checked.value;
+      // A career site is read through its sitemap, whatever the address looks like.
+      const v = board.type === "sitemap" ? { ...checked.value, careerPageType: "sitemap" as const, atsToken: board.token } : checked.value;
       const nameRe = new RegExp(`^${v.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
       const already = (await MonitoredCompany.findOne({
         $or: [{ careerPageUrl: v.careerPageUrl }, { careerPageType: v.careerPageType, atsToken: v.atsToken }, { name: nameRe }],

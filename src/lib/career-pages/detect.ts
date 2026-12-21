@@ -66,6 +66,8 @@ export function isJobBoardSystem(type: CareerPageType) {
 export function boardUrl(type: CareerPageType, token: string): string | null {
   if (!token) return null;
   switch (type) {
+    case "sitemap":
+      return `https://${token}`;
     case "greenhouse":
       return `https://boards.greenhouse.io/${token}`;
     case "lever":
