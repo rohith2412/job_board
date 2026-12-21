@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { getViewer } from "@/lib/social";
 import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getFilterChoices, getLogosFor, type JobFilters } from "@/lib/data";
-import { CLEARED, jobsStarts, startQuery, type JobsStart } from "@/lib/jobs-start";
+import { CLEARED, SAVED, jobsStarts, lastingChoices, startQuery, type JobsStart } from "@/lib/jobs-start";
 import { jsonLdString } from "@/lib/job-seo";
 import { placeLinks, roleLinks } from "@/lib/list-links";
 import LinkGrid from "@/components/LinkGrid";
@@ -47,32 +47,22 @@ export default async function JobsPage({
   const pageSize = 20;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
-  const filters: JobFilters = {};
-  if (params.q) filters.search = params.q;
-  if (params.location) filters.location = params.location;
-  if (params.company) filters.company = params.company;
-  if (params.type) filters.experienceType = params.type;
-  if (params.level) filters.level = params.level;
-  if (params.remote === "true") filters.remote = true;
-  if (params.pay === "1") filters.withPay = true;
-  if (params.roles) filters.roles = params.roles;
-  if (params.date) {
-    const d = parseInt(params.date, 10);
-    if (d > 0) filters.dateDays = d;
-  }
+  const filters = filtersFrom(params);
 
   // Nothing chosen: start on the last 24 hours in the visitor's country, less whatever they've cleared before. Shown in
   // place rather than by a redirect, so /jobs stays the address search engines know.
   const jar = await cookies();
   const country = (await headers()).get("x-vercel-ip-country");
+  // Signed in, the choices they last made come back too (a cookie the filters write as they change).
+  const saved = signedIn ? lastingChoices(new URLSearchParams(jar.get(SAVED)?.value ?? "")) : "";
   let start: JobsStart = {};
-  for (const s of jobsStarts(params, country, { date: jar.has(CLEARED.date), location: jar.has(CLEARED.location) })) {
+  for (const s of jobsStarts(params, country, { date: jar.has(CLEARED.date), location: jar.has(CLEARED.location) }, saved)) {
     start = s;
-    if ((await getFeaturedJobsCount(s)) >= pageSize) break;
+    if ((await getFeaturedJobsCount(filtersFrom(Object.fromEntries(new URLSearchParams(startQuery(s)))))) >= pageSize) break;
   }
-  Object.assign(filters, start);
-
   const startQs = startQuery(start);
+  Object.assign(filters, filtersFrom(Object.fromEntries(new URLSearchParams(startQs))));
+
   const hasFilters = Object.keys(filters).length > 0;
 
   const [totalCount, filterOptions] = await Promise.all([
@@ -137,7 +127,7 @@ export default async function JobsPage({
               heading={
                 <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
                   <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">{firstName ? `Welcome back, ${firstName}` : "Jobs worldwide"}</h1>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">{firstName ? "Jobs worldwide, straight from company career pages, updated daily." : "Straight from company career pages, updated daily."}</p>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">{start.saved ? "Picking up where you left off, with your filters from last time." : firstName ? "Jobs worldwide, straight from company career pages, updated daily." : "Straight from company career pages, updated daily."}</p>
                 </div>
               }
             />
@@ -152,4 +142,22 @@ export default async function JobsPage({
       <NewRoleToast />
     </main>
   );
+}
+
+// The filters an address asks for. Used for the address itself and for the filters the page opens with on its own.
+function filtersFrom(params: Record<string, string | undefined>): JobFilters {
+  const filters: JobFilters = {};
+  if (params.q) filters.search = params.q;
+  if (params.location) filters.location = params.location;
+  if (params.company) filters.company = params.company;
+  if (params.type) filters.experienceType = params.type;
+  if (params.level) filters.level = params.level;
+  if (params.remote === "true") filters.remote = true;
+  if (params.pay === "1") filters.withPay = true;
+  if (params.roles) filters.roles = params.roles;
+  if (params.date) {
+    const d = parseInt(params.date, 10);
+    if (d > 0) filters.dateDays = d;
+  }
+  return filters;
 }

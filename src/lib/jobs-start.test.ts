@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jobCountries } from "./job-location";
-import { clearedBetween, jobsStarts, startQuery } from "./jobs-start";
+import { clearedBetween, jobsStarts, lastingChoices, startQuery } from "./jobs-start";
 
 const none = { date: false, location: false };
 const q = (s: string) => new URLSearchParams(s);
@@ -53,5 +53,22 @@ describe("clearedBetween", () => {
   });
   it("doesn't count a change or an addition", () => {
     expect(clearedBetween(start, q("date=7&location=Canada|United States&roles=Data"))).toEqual([]);
+  });
+});
+
+describe("the choices someone signed in last made", () => {
+  it("keeps the lasting ones, not a search, a company or a page", () => {
+    expect(lastingChoices(q("roles=Nursing&level=Entry level&q=icu&company=Kaiser&page=3&date=7&remote=true"))).toBe("roles=Nursing&level=Entry+level&remote=true");
+  });
+  it("come back with the usual start: their roles, newest first, in their country unless they picked a place", () => {
+    const saved = "roles=Nursing";
+    const starts = jobsStarts({}, "US", none, saved);
+    expect(starts[0]).toEqual({ dateDays: 1, saved, location: "United States" });
+    expect(starts.at(-1)).toEqual({ saved });
+    expect(q(startQuery(starts[0])).toString()).toBe("roles=Nursing&date=1&location=United+States");
+    expect(jobsStarts({}, "US", none, "roles=Nursing&location=India")).toEqual([{ dateDays: 1, saved: "roles=Nursing&location=India" }, { dateDays: 7, saved: "roles=Nursing&location=India" }, { saved: "roles=Nursing&location=India" }]);
+  });
+  it("give way to anything in the address", () => {
+    expect(jobsStarts({ roles: "Data" }, "US", none, "roles=Nursing")).toEqual([]);
   });
 });

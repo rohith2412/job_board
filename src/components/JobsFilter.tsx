@@ -9,7 +9,7 @@ import JobsSidebar, { FilterOptions } from "./JobsSidebar";
 import JobsSignInWall from "./JobsSignInWall";
 import { formatSalary } from "@/lib/utils";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
-import { clearedBetween, rememberCleared } from "@/lib/jobs-start";
+import { clearedBetween, rememberChoices, rememberCleared } from "@/lib/jobs-start";
 
 interface Job {
   slug: string;
@@ -187,6 +187,7 @@ export default function JobsFilter({
       }
     }
     rememberCleared(clearedBetween(searchParams, params));
+    if (signedIn && pathname === "/jobs") rememberChoices(params);
     const qs = params.toString();
     // Nothing chosen any more: ?all=1 keeps the page from starting over on its default filters.
     const url = qs ? `/jobs?${qs}` : "/jobs?all=1";
@@ -195,7 +196,7 @@ export default function JobsFilter({
       if (replace) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
     });
-  }, [searchParams, router, setShownQs, base]);
+  }, [searchParams, router, setShownQs, base, signedIn, pathname]);
 
   useEffect(() => {
     if (searchInput === sentSearch.current) return;
@@ -224,6 +225,7 @@ export default function JobsFilter({
 
   const clearAll = () => {
     rememberCleared(["date", "location"]);
+    if (signedIn) rememberChoices(new URLSearchParams());
     setSearchInput("");
     sentSearch.current = "";
     startTransition(() => {
