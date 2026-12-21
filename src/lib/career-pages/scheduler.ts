@@ -94,11 +94,13 @@ export async function runDueChecks(
   }
   await Promise.all(Array.from({ length: concurrency }, worker));
 
-  // Companies to add: found in public job lists and checked for US/Canada jobs. New ones are checked next run.
+  // Companies to add: found in public job lists and checked for open jobs, anywhere. New ones are checked next run.
   if (discoverMs > 0 && !opts.only) {
     try {
       const d = await discover({ budgetMs: Math.max(0, started + budgetMs + discoverMs - Date.now()), deps });
       if (d.verify) report.discovered = { checked: d.verify.checked, added: d.verify.added, names: d.verify.names.slice(0, 50) };
+      // A list that couldn't be read shows in the run's errors, rather than quietly adding nothing.
+      for (const e of d.refresh?.errors ?? []) report.errors.push({ company: "(company lists)", error: e });
     } catch (err) {
       report.errors.push({ company: "(finding new companies)", error: String((err as Error)?.message ?? err).slice(0, 300) });
     }

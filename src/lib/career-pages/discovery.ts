@@ -48,8 +48,11 @@ const DAY = 86_400_000;
 const SETTINGS_ID = "career-pages-discovery";
 type DiscoverySettings = { _id: string; enabled?: boolean; refreshedAt?: Date; sourcesRead?: string; updatedAt?: Date };
 
-// Which lists the last refresh read: a list added since is read on the next run instead of the next day.
-const SOURCES_KEY = DISCOVERY_SOURCES.map((s) => s.url).sort().join(" ");
+// Which lists the last refresh read: a list added since is read on the next run instead of the next day. A refresh
+// where a list failed is tried again after a few hours rather than a day. (v2: the directory failed on its first read.)
+const SOURCES_KEY = ["v2", ...DISCOVERY_SOURCES.map((s) => s.url).sort()].join(" ");
+const PARTIAL = " (partly)";
+const RETRY_PARTIAL_MS = 6 * 3_600_000;
 function settings() {
   return mongoose.connection.collection<DiscoverySettings>("settings");
 }
@@ -130,7 +133,8 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
   await connectDB();
   const { refreshedAt } = await getDiscovery();
   const sourcesRead = (await settings().findOne({ _id: SETTINGS_ID }))?.sourcesRead;
-  if (refreshedAt && now.getTime() - refreshedAt.getTime() < DAY && sourcesRead === SOURCES_KEY) return { skipped: true, found: 0, added: 0, errors: [] as string[] };
+  const since = refreshedAt ? now.getTime() - refreshedAt.getTime() : Infinity;
+  if ((since < DAY && sourcesRead === SOURCES_KEY) || (since < RETRY_PARTIAL_MS && sourcesRead === SOURCES_KEY + PARTIAL)) return { skipped: true, found: 0, added: 0, errors: [] as string[] };
   const io = makeIo(deps);
   const boards: FoundBoard[] = [];
   const errors: string[] = [];
@@ -185,7 +189,7 @@ export async function refreshCandidates(deps: Deps = defaultDeps, now = new Date
     added += res.upsertedCount;
   }
   // Only a successful read counts as the day's refresh, so a failed one is tried again next hour.
-  if (!errors.length || boards.length) await settings().updateOne({ _id: SETTINGS_ID }, { $set: { refreshedAt: now, sourcesRead: SOURCES_KEY } }, { upsert: true });
+  if (!errors.length || boards.length) await settings().updateOne({ _id: SETTINGS_ID }, { $set: { refreshedAt: now, sourcesRead: SOURCES_KEY + (errors.length ? PARTIAL : "") } }, { upsert: true });
   return { skipped: false, found: boards.length, added, errors };
 }
 

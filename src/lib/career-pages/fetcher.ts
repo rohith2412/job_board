@@ -29,7 +29,7 @@ export type FetchResult = {
 };
 
 // Responses worth reading: web pages, JSON and XML feeds, plain text.
-const READABLE = /^(text\/html|application\/xhtml\+xml|application\/(ld\+)?json|application\/[\w.+-]*\+json|text\/json|application\/xml|text\/xml|application\/rss\+xml|application\/atom\+xml|text\/plain)\b/i;
+const READABLE = /^(text\/html|application\/xhtml\+xml|application\/(ld\+)?json|application\/[\w.+-]*\+json|text\/json|application\/xml|text\/xml|application\/rss\+xml|application\/atom\+xml|text\/plain|text\/csv)\b/i;
 
 // Bot checks from common protection services. These pages aren't career pages, and getting past them isn't ours to do.
 const CHALLENGE = [
@@ -158,7 +158,9 @@ export async function politeFetch(url: string, opts: PoliteOptions = {}, deps: D
       const outcome = classifyStatus(res.status, retryAfter);
       const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
       const fields = { ...common, statusCode: res.status, bytes: res.bytes, contentType };
-      if ((outcome === "ok" || outcome === "blocked" || outcome === "rate_limited" || res.status === 503) && looksLikeBotChallenge(res.body)) {
+      // Bot checks are web pages: a job feed or a list (JSON, CSV) that merely names one, like a company called DataDome, isn't one.
+      const page = !contentType || /html/.test(contentType);
+      if ((outcome === "ok" || outcome === "blocked" || outcome === "rate_limited" || res.status === 503) && page && looksLikeBotChallenge(res.body)) {
         result = done({
           ...fields,
           outcome: outcome === "rate_limited" ? "rate_limited" : "blocked",

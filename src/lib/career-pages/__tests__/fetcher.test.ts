@@ -74,6 +74,14 @@ describe("fetchCareerPage", () => {
     expect(r.error).toMatch(/bot check/);
   });
 
+  it("doesn't take a list or a feed that names a bot-check company for a bot check", async () => {
+    for (const [type, body] of [["text/csv", 'ats_vendor,company_name\ngreenhouse,"DataDome"\n'], ["application/json", '{"jobs":[{"title":"Engineer at DataDome"}]}']]) {
+      clearRobotsCache();
+      const { deps } = fakeDeps({ [PAGE]: () => new Response(body, { headers: { "content-type": type } }) });
+      expect((await fetchCareerPage(PAGE, {}, {}, deps)).outcome).toBe("ok");
+    }
+  });
+
   it("refuses something that isn't a web page", async () => {
     const { deps } = fakeDeps({ [PAGE]: () => new Response("%PDF", { headers: { "content-type": "application/pdf" } }) });
     expect((await fetchCareerPage(PAGE, {}, {}, deps)).outcome).toBe("not_html");
