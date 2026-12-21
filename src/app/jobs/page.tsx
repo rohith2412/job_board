@@ -133,8 +133,8 @@ export default async function JobsPage({
               startQs={startQs || undefined}
               heading={
                 <div className="mb-5 flex-wrap items-baseline justify-between gap-x-6 sm:flex">
-                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs from company career pages</h1>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">From company career pages, updated daily.</p>
+                  <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-zinc-100">Jobs worldwide</h1>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">Straight from company career pages, updated daily.</p>
                 </div>
               }
             />
