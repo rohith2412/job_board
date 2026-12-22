@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { RAW_KEYS } from "@/lib/storage";
+import { useHydrated, useRawStored } from "@/lib/storage/react";
 
 // A small notice in the bottom right that keeps cycling through the newest jobs: "Stripe posted a new role" with the
 // title. Each shows for a few seconds, then the next slides in; the list is refreshed every 2 minutes so new drops
@@ -18,6 +20,9 @@ export default function NewRoleToast() {
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(false);
   const hovering = useRef(false);
+  // The cookie question sits in the same corner on phones, so this waits until it's answered.
+  const hydrated = useHydrated();
+  const answered = Boolean(useRawStored(RAW_KEYS.cookieConsent)) && hydrated;
 
   useEffect(() => {
     let stopped = false;
@@ -41,7 +46,7 @@ export default function NewRoleToast() {
 
   // Show one, hide it, move to the next, and go round again; a hovered notice stays until the pointer leaves.
   useEffect(() => {
-    if (!jobs.length) return;
+    if (!jobs.length || !answered) return;
     let timer: ReturnType<typeof setTimeout>;
     const show = () => {
       setVisible(true);
@@ -60,10 +65,10 @@ export default function NewRoleToast() {
     };
     timer = setTimeout(show, 2_000);
     return () => clearTimeout(timer);
-  }, [jobs.length]);
+  }, [jobs.length, answered]);
 
   const job = jobs.length ? jobs[index % jobs.length] : null;
-  if (!job) return null;
+  if (!job || !answered) return null;
   return (
     <div
       role="status"

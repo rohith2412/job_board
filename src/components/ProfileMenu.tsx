@@ -6,9 +6,9 @@ import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { resolveImage } from "@/lib/avatars";
 import ThemePicker from "@/components/ThemePicker";
-import FeaturedProfileLink from "@/components/FeaturedProfileLink";
+// import FeaturedProfileLink from "@/components/FeaturedProfileLink";
 import MenuRow from "@/components/MenuRow";
-import { FEED_ENABLED } from "@/lib/features";
+// import { FEED_ENABLED } from "@/lib/features";
 import DefaultAvatar from "@/components/DefaultAvatar";
 import { KEYS, storage } from "@/lib/storage";
 
@@ -40,11 +40,8 @@ function Avatar({ user, size }: { user: User; size: string }) {
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500">{children}</h2>;
-}
-
-// The avatar in the navbar: opens a menu with the account summary, shortcuts and settings.
+// The avatar in the navbar: opens a menu with the account summary, shortcuts and settings. A sharp box of rows on thin
+// lines, like the landing page. That page's shared styles aren't imported here: they'd load its font on every page.
 export default function ProfileMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
   const [region, setRegion] = useState("");
@@ -103,18 +100,20 @@ export default function ProfileMenu({ user }: { user: User }) {
       {open && (
         <div
           role="menu"
-          className="animate-fade-in fixed right-3 top-[calc(var(--header-h)+4px)] z-50 flex max-h-[min(62dvh,520px)] w-[min(290px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-3 shadow-xl shadow-black/10 sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:max-h-[calc(100dvh-80px)] sm:w-96 sm:gap-4 sm:p-4 dark:border-white/15 dark:bg-[#121214] dark:shadow-black/40"
+          className="animate-fade-in fixed right-3 top-[calc(var(--header-h)+4px)] z-50 flex max-h-[calc(100dvh-var(--header-h)-24px)] w-[min(300px,calc(100vw-24px))] flex-col divide-y divide-gray-900/10 overflow-y-auto overscroll-contain bg-white shadow-[0_16px_40px_-16px_rgba(0,0,0,0.35)] ring-1 ring-gray-900/15 sm:absolute sm:right-0 sm:top-full sm:mt-6 sm:w-[340px] dark:divide-white/10 dark:bg-black dark:ring-white/20"
         >
-          <Link href="/profile" title="Edit profile" className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
-            <Avatar user={user} size="w-10 h-10 sm:w-12 sm:h-12" />
+          <Link href="/profile" title="Edit profile" className="flex items-center gap-3 px-4 py-4 outline-none transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-white/10 dark:focus-visible:bg-white/10">
+            <Avatar user={user} size="w-11 h-11" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-bold text-gray-900 dark:text-zinc-100">{user.name}</p>
-              <p className="truncate text-sm text-gray-500 dark:text-zinc-400">{user.email}</p>
-              {region && <p className="text-xs text-gray-400 dark:text-zinc-500">{REGION_LABELS[region] || region}</p>}
+              <p className="truncate text-lg font-semibold leading-tight text-gray-900 dark:text-white">{user.name}</p>
+              <p className="truncate text-sm text-gray-600 dark:text-zinc-400">{user.email}</p>
+              {region && <p className="text-sm text-gray-500 dark:text-zinc-400">{REGION_LABELS[region] || region}</p>}
             </div>
           </Link>
 
-          <div className="-mx-2 flex flex-col">
+          {/* Hidden for now: Get featured, Rate My Profile, Analytics and Monetization. To bring them back, uncomment
+              this and the two imports above.
+          <div className="flex flex-col divide-y divide-gray-900/10 dark:divide-white/10">
             <FeaturedProfileLink />
             <MenuRow
               href="/rank"
@@ -139,23 +138,13 @@ export default function ProfileMenu({ user }: { user: User }) {
               </>
             )}
           </div>
+          */}
 
-          <div className="flex flex-col gap-1">
-            <SectionLabel>Quick links</SectionLabel>
-            <div className="-mx-2 flex flex-col">
-              {QUICK_LINKS.map((l) => (
-                <MenuRow key={l.href} href={l.href} title={l.label} icon={l.icon} />
-              ))}
-            </div>
-          </div>
+          {QUICK_LINKS.map((l) => (
+            <MenuRow key={l.href} href={l.href} title={l.label} icon={l.icon} />
+          ))}
 
-          <div className="flex flex-col gap-1.5">
-            <SectionLabel>Appearance</SectionLabel>
-            <ThemePicker />
-            <p className="hidden px-1 text-xs text-gray-400 sm:block dark:text-zinc-500">Auto matches your device.</p>
-          </div>
-
-          <div className="h-px bg-gray-100 dark:bg-white/10" />
+          <ThemePicker />
 
           <button
             onClick={() => {
@@ -165,15 +154,13 @@ export default function ProfileMenu({ user }: { user: User }) {
               // Stay on this page; it reloads signed out. Pages only for signed-in people send them to sign in.
               signOut({ callbackUrl: window.location.pathname + window.location.search + window.location.hash });
             }}
-            className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium text-red-500 transition-colors hover:bg-red-50 cursor-pointer dark:hover:bg-red-500/10"
+            className="flex min-h-[52px] shrink-0 cursor-pointer items-center gap-3.5 px-4 text-base font-medium text-red-600 outline-none transition-colors hover:bg-red-50 focus-visible:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15 dark:focus-visible:bg-red-500/15"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 dark:bg-red-500/10">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
             Sign out
           </button>
         </div>

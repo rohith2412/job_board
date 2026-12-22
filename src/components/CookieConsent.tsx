@@ -21,26 +21,21 @@ export default function CookieConsent() {
 
   return (
     // Sits under pop-ups such as the feed's sign-in sheet, and above the feed's tab bar on phones.
-    <div className="above-tabbar fixed bottom-0 left-0 right-0 z-[45] p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-6">
-      <div className="animate-sheet-up sm:animate-pop-in mx-auto max-w-xl bg-white/95 backdrop-blur-xl dark:bg-[#121214]/95 rounded-2xl border border-gray-200 dark:border-white/15 shadow-xl shadow-black/10 p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-1">
-            We use cookies
-          </p>
-          <p className="text-xs text-gray-500 dark:text-zinc-400 leading-relaxed">
-            We use cookies and analytics to improve your experience and understand how our site is used.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 shrink-0 sm:flex sm:items-center">
+    <div className="above-tabbar pointer-events-none fixed bottom-0 left-0 right-0 z-[45] p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-6">
+      <div className="animate-sheet-up sm:animate-pop-in pointer-events-auto bg-white shadow-[0_16px_40px_-16px_rgba(0,0,0,0.35)] ring-1 ring-gray-900/15 sm:max-w-[380px] dark:bg-black dark:ring-white/20">
+        <p className="px-4 py-3.5 text-[15px] leading-snug text-gray-600 dark:text-zinc-300">
+          <span className="font-semibold text-gray-900 dark:text-white">We use cookies</span> and analytics to improve your experience and understand how our site is used.
+        </p>
+        <div className="grid grid-cols-2 border-t border-gray-900/10 dark:border-white/15">
           <button
             onClick={decline}
-            className="press h-10 px-4 rounded-full text-sm sm:text-xs font-medium text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            className="h-12 cursor-pointer text-[15px] font-semibold text-gray-900 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current dark:text-white dark:hover:bg-white/10"
           >
             Decline
           </button>
           <button
             onClick={accept}
-            className="h-10 px-5 rounded-full text-sm sm:text-xs font-semibold bg-green-300 text-black border-2 border-black shadow-[0_4px_0_0_#000] hover:shadow-[0_2px_0_0_#000] hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all cursor-pointer"
+            className="h-12 cursor-pointer bg-gray-900 text-[15px] font-semibold text-white transition-colors hover:bg-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current dark:bg-white dark:text-black dark:hover:bg-zinc-300"
           >
             Accept
           </button>

@@ -2,13 +2,17 @@
 
 // A client component so its markup isn't repeated in every stored page; it's still in each page's HTML.
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FEED_ENABLED } from "@/lib/features";
 
 const LINK = "py-1.5 transition-colors hover:text-gray-800 dark:hover:text-white";
 
 export default function Footer() {
+  // The landing, sign-in and hiring email pages are pure black in dark mode, header and footer included.
+  const pathname = usePathname();
+  const onBlackPage = ["/", "/login", "/emails", "/pricing"].includes(pathname);
   return (
-    <footer className="border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] dark:border-zinc-800 dark:bg-[#121214]">
+    <footer className={`border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] dark:border-zinc-800 ${onBlackPage ? "dark:bg-black" : "dark:bg-[#121214]"}`}>
       <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div>

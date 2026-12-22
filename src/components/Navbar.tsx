@@ -13,23 +13,26 @@ function NavbarContent() {
   const { data: session, status } = useSession();
   // Notifications are about the feed, so the job pages leave the bell out.
   const pathname = usePathname() ?? "";
-  const onJobPages = pathname.startsWith("/jobs") || pathname.startsWith("/tracker");
+  const onHome = pathname === "/";
+  const onJobPages = onHome || pathname.startsWith("/jobs") || pathname.startsWith("/tracker");
   // The job tracker is a wide sheet, so the bar spans its width.
   const onTracker = pathname.startsWith("/tracker");
   // The feed pages run edge to edge, so the bar spans the full width to line up with their side columns,
   // and on phones it holds the button that opens their navigation drawer.
   const onFeedPages = /^\/(feed|notifications)(\/|$)/.test(pathname);
-  // The job list and a single job lay out wide (with a side column), so the bar matches their width.
-  const onWideJobPage = pathname.startsWith("/jobs") && !pathname.endsWith("/apply");
+  // The landing page, the job list and a single job lay out wide, so the bar matches their width.
+  const onWideJobPage = onHome || (pathname.startsWith("/jobs") && !pathname.endsWith("/apply"));
   // The employer page (the pitch, and the dashboard once signed in) lays out wide too.
   const onRecruiterLanding = pathname === "/employers";
-  // The sign-in page is the form itself, so the bar doesn't repeat its button.
+  // The sign-in page is the form itself, so the bar doesn't repeat its button. It looks like the landing page.
   const onLoginPage = pathname.startsWith("/login");
+  // The hiring emails and their plans: wide pages in the landing page's look.
+  const onEmails = pathname === "/emails" || pathname === "/pricing";
   const onDatingPage = /^\/dating(\/|$)/.test(pathname);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 dark:bg-[#121214]/80">
-      <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onTracker ? "mx-auto max-w-7xl" : onWideJobPage || onRecruiterLanding ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
+    <header className={`sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 ${onHome || onLoginPage || onEmails ? "dark:bg-black/80" : "dark:bg-[#121214]/80"}`}>
+      <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onTracker ? "mx-auto max-w-7xl" : onWideJobPage || onRecruiterLanding || onLoginPage || onEmails ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         {onFeedPages && (
           <button
