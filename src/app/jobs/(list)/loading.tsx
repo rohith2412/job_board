@@ -10,7 +10,7 @@ export default function JobsLoading() {
     <main className="min-h-screen bg-white dark:bg-[#121214]">
       <div className="mx-auto min-h-screen max-w-3xl px-4 pt-6 sm:px-6 sm:pt-8 lg:max-w-6xl">
         <div className={`h-10 w-72 max-w-full ${BAR}`} />
-        <div className={`mt-5 h-[52px] ${BAR}`} />
+        <div className={`mt-5 h-[95px] sm:h-[52px] ${BAR}`} />
         <div className="mt-20 flex gap-10">
           <div className={`hidden h-96 w-60 shrink-0 lg:block ${BAR}`} />
           <div className="min-w-0 flex-1 border-t-2 border-gray-200 dark:border-white/10">

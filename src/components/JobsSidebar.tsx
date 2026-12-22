@@ -69,7 +69,9 @@ function Option({ on, label, onToggle }: { on: boolean; label: string; onToggle:
 export function FilterOptions({ date, types, type, level, locations, location, remote, withPay, update }: FilterValues) {
   const chosen = { type: splitMulti(type), level: splitMulti(level), location: splitMulti(location) };
   const [allCountries, setAllCountries] = useState(false);
-  const shown = allCountries ? locations : locations.filter((l, i) => i < FIRST_COUNTRIES || chosen.location.includes(l));
+  const listed = allCountries ? locations : locations.filter((l, i) => i < FIRST_COUNTRIES || chosen.location.includes(l));
+  // A city or state picked in the location box comes first, so it can be taken off here too.
+  const shown = [...chosen.location.filter((l) => !locations.includes(l) && !l.startsWith("^")), ...listed];
   return (
     <div>
       <Section title="Posted">
@@ -106,7 +108,7 @@ export function FilterOptions({ date, types, type, level, locations, location, r
         {shown.map((l) => (
           <Option key={l} label={l} on={chosen.location.includes(l)} onToggle={() => update({ location: toggleMulti(location, l) })} />
         ))}
-        {locations.length > shown.length && (
+        {locations.length > listed.length && (
           <button
             type="button"
             onClick={() => setAllCountries(true)}

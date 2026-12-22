@@ -4,6 +4,7 @@ import { jobCountries, parseJobLocation, regionCode } from "./job-location";
 import { parsePay } from "./pay";
 import { countriesNamed, countryByCode, countryByName, countryPhrase } from "./world-countries";
 import { CITIES, prettyLocation } from "./place-names";
+import type { PlaceName } from "./place-search";
 
 // Fewer open jobs than this and a list isn't worth a search result: it stays out of Google and the sitemap until it
 // has more. A role in one place needs more, since it repeats jobs its role and its place already list.
@@ -96,12 +97,30 @@ export type ListPlace = {
   // The location labels, as companies write them, that are in this place.
   labels: string[];
 };
+export type PlaceInfo = Omit<ListPlace, "labels">;
 export type LabelRow = { label: string; jobs: number; newest: string };
 
 const REGION_NAMES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York State", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington State", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
   AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon", NT: "Northwest Territories", NU: "Nunavut",
 };
+
+// Most US labels end in a state ("Austin, TX", "Austin, Texas") or name the country.
+const CANADIAN = new Set(["AB", "BC", "MB", "NB", "NL", "NS", "ON", "PE", "QC", "SK", "YT", "NT", "NU"]);
+const STATES = Object.entries(REGION_NAMES).filter(([code]) => !CANADIAN.has(code));
+export const US_LABEL = `\\b(US|USA|United States)\\b|, ?(DC|${STATES.flatMap(([code, name]) => [code, name.replace(/ State$/, "")]).join("|")})\\b`;
+
+// The database condition for "at one of these labels", out of all the labels there are, as short as it can be said:
+// a big country has thousands, and sending them all takes the database seconds. So it names those that are in, or those
+// that aren't, or for the US a pattern and its exceptions. All three find the same jobs.
+export function placesCondition(labels: string[], all: string[]): Record<string, unknown> {
+  if (labels.length < 500) return { location: { $in: labels } };
+  const chosen = new Set(labels), us = new RegExp(US_LABEL);
+  const others = all.filter((l) => !chosen.has(l));
+  const missed = labels.filter((l) => !us.test(l)), wrong = others.filter((l) => us.test(l));
+  if (missed.length + wrong.length < Math.min(labels.length, others.length)) return { $or: [{ location: { $regex: US_LABEL, $nin: wrong } }, { location: { $in: missed } }] };
+  return labels.length <= others.length ? { location: { $in: labels } } : { location: { $nin: ["", ...others] } };
+}
 
 export function slugify(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -157,6 +176,14 @@ export function buildPlaces(rows: LabelRow[]): ListPlace[] {
   return [...found]
     .map(([key, p]) => ({ ...p, slug: key === "US" ? "united-states" : slugify(p.name.replace(/^the /, "")) }))
     .sort((a, b) => b.jobs - a.jobs || a.slug.localeCompare(b.slug));
+}
+
+// A place as the location filter names it ("Austin, TX", "United States"), and a state's or province's two letters. Georgia
+// the state says so, as Georgia is a country too.
+export function placeName(p: PlaceInfo): PlaceName {
+  if (p.kind === "country") return [p.name.replace(/^the /, "")];
+  if (p.kind === "city") return [p.name];
+  return [p.name === "Georgia" ? "Georgia, US" : p.name, regionCode(p.name.replace(/ State$/, ""))];
 }
 
 // A place by its address. A city's name alone ("austin", as these pages were once addressed) finds the one with the

@@ -10,6 +10,7 @@ import ThemePicker from "@/components/ThemePicker";
 import MenuRow from "@/components/MenuRow";
 // import { FEED_ENABLED } from "@/lib/features";
 import DefaultAvatar from "@/components/DefaultAvatar";
+import { usePlanAction } from "@/components/usePlanAction";
 import { KEYS, storage } from "@/lib/storage";
 
 const REGION_LABELS: Record<string, string> = {
@@ -45,6 +46,9 @@ function Avatar({ user, size }: { user: User; size: string }) {
 export default function ProfileMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
   const [region, setRegion] = useState("");
+  // The hiring emails, once they're on sale, and the plan's page for people who have one.
+  const [emails, setEmails] = useState<{ state: string; manage: boolean } | null>(null);
+  const { go, busy, problem } = usePlanAction();
   const loaded = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -76,6 +80,13 @@ export default function ProfileMenu({ user }: { user: User }) {
     const next = !open;
     setOpen(next);
     setOpenedAt(pathname);
+    // Asked each time: they may have just paid or cancelled.
+    if (next) {
+      fetch("/api/emails/access", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(setEmails)
+        .catch(() => {});
+    }
     if (next && !loaded.current) {
       loaded.current = true;
       fetch("/api/user/region", { cache: "no-store" })
@@ -143,6 +154,16 @@ export default function ProfileMenu({ user }: { user: User }) {
           {QUICK_LINKS.map((l) => (
             <MenuRow key={l.href} href={l.href} title={l.label} icon={l.icon} />
           ))}
+
+          {emails && emails.state !== "hidden" && <MenuRow href="/emails" title="Hiring emails" icon={<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>} />}
+          {emails?.manage && (
+            <MenuRow
+              onClick={() => !busy && go("portal")}
+              title={busy ? "One moment" : emails.state === "unpaid" ? "Update your card" : "Manage plan"}
+              badge={problem && <span role="alert" className="text-xs font-normal text-red-600 dark:text-red-400">{problem}</span>}
+              icon={<><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>}
+            />
+          )}
 
           <ThemePicker />
 

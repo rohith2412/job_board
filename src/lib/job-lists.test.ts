@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlaces, findPlace, LIST_ROLES, listIntro, listsFor, payRange, rolesOf } from "./job-lists";
+import { placesCondition, buildPlaces, findPlace, LIST_ROLES, listIntro, listsFor, payRange, placeName, rolesOf } from "./job-lists";
 
 const row = (label: string, jobs = 1, newest = "2026-12-01") => ({ label, jobs, newest });
 const roles = (title: string, type = "Full-time") => rolesOf(title, type).map((r) => r.slug);
@@ -17,6 +17,13 @@ describe("buildPlaces", () => {
     expect(at("new-york")).toMatchObject({ name: "New York, NY", jobs: 10 });
     expect(at("montreal")).toMatchObject({ jobs: 3 });
     expect(at("texas")).toMatchObject({ kind: "region", jobs: 18 });
+  });
+
+  it("names a place the way the location filter does", () => {
+    expect(placeName(at("united-states")!)).toEqual(["United States"]);
+    expect(placeName(at("austin")!)).toEqual(["Austin, TX"]);
+    expect(placeName(at("new-york-state")!)).toEqual(["New York State", "NY"]);
+    expect(placeName(buildPlaces([row("Atlanta, Georgia")]).find((p) => p.kind === "region")!)).toEqual(["Georgia, US", "GA"]);
   });
 
   it("gives every place one address", () => {
@@ -85,5 +92,35 @@ describe("what a list says about its jobs", () => {
     expect(payRange(usd.slice(0, 5), "USD")).toBeNull();
     expect(payRange([...usd, "$40 per hour", "CA$90K"], "USD")).toEqual(payRange(usd, "USD"));
     expect(payRange(usd, "CAD")).toBeNull();
+  });
+});
+
+describe("placesCondition", () => {
+  const states = ["Austin, TX", "Austin, Texas", "Reno, NV (Hybrid)", "Remote - US", "New York, NY"];
+  const us = [...Array.from({ length: 700 }, (_, i) => `${states[i % 5]} ${i}`), "Hybrid - Denver", "Chicago"];
+  const abroad = [...Array.from({ length: 400 }, (_, i) => `Berlin ${i}, Germany`), "Toronto, CA", "Tbilisi, Georgia"];
+  const all = [...us, ...abroad];
+  // What the database does with the three kinds of condition.
+  type Condition = { $or?: Condition[]; location?: { $in?: string[]; $nin?: string[]; $regex?: string } };
+  const matches = (c: Condition, label: string): boolean => {
+    if (c.$or) return c.$or.some((x) => matches(x, label));
+    const l = c.location ?? {};
+    return (!l.$in || l.$in.includes(label)) && (!l.$nin || !l.$nin.includes(label)) && (!l.$regex || new RegExp(l.$regex).test(label));
+  };
+
+  it("names a few places one by one", () => {
+    expect(placesCondition(["Austin, TX"], all)).toEqual({ location: { $in: ["Austin, TX"] } });
+    expect(placesCondition([], all)).toEqual({ location: { $in: [] } });
+  });
+
+  it("says the US as a pattern and its exceptions, for exactly the same labels", () => {
+    const c = placesCondition(us, all);
+    expect(all.filter((l) => matches(c, l))).toEqual(us);
+    expect(JSON.stringify(c).length).toBeLessThan(2_000);
+  });
+
+  it("finds the same labels when the pattern is no help", () => {
+    const many = Array.from({ length: 900 }, (_, i) => `Pune ${i}, India`);
+    for (const rest of [abroad, [...abroad, ...us]]) expect([...many, ...rest].filter((l) => matches(placesCondition(many, [...many, ...rest]), l))).toEqual(many);
   });
 });

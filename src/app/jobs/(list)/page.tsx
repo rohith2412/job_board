@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { getViewer } from "@/lib/social";
-import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getFilterChoices, getLogosFor, type JobFilters } from "@/lib/data";
+import { getFeaturedJobsCount, getFilterChoices, getJobList, LIST_PAGE as pageSize, type JobFilters } from "@/lib/data";
 import { ASKED, CLEARED, SAVED, jobsStarts, lastingChoices, shouldAsk, startQuery, type JobsStart } from "@/lib/jobs-start";
 import { jsonLdString } from "@/lib/job-seo";
 import { placeLinks, roleLinks } from "@/lib/list-links";
@@ -44,7 +44,6 @@ export default async function JobsPage({
   const signedIn = Boolean(viewer);
   // Signed in: greet them by first name. Search engines are never signed in, so they always see "Jobs worldwide".
   const firstName = viewer?.name?.trim().split(/\s+/)[0];
-  const pageSize = 20;
   const requestedPage = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
   const filters = filtersFrom(params);
@@ -57,58 +56,48 @@ export default async function JobsPage({
   const saved = lastingChoices(new URLSearchParams(jar.get(SAVED)?.value ?? ""));
   // A first visit: ask which field they're after (search engines are never asked; the box checks that in the browser).
   const askField = !signedIn && shouldAsk(params, jar.has(ASKED), saved);
-  let start: JobsStart = {};
-  for (const s of jobsStarts(params, country, { date: jar.has(CLEARED.date), location: jar.has(CLEARED.location) }, saved)) {
-    start = s;
-    if ((await getFeaturedJobsCount(filtersFrom(Object.fromEntries(new URLSearchParams(startQuery(s)))))) >= pageSize) break;
+  // The first start with a full page of jobs, or the last one. Nearly always the first, so the rest are only asked about
+  // when it falls short, and then all together.
+  const starts = jobsStarts(params, country, { date: jar.has(CLEARED.date), location: jar.has(CLEARED.location) }, saved);
+  const fills = async (s: JobsStart) => (await getFeaturedJobsCount(filtersFrom(Object.fromEntries(new URLSearchParams(startQuery(s)))))) >= pageSize;
+  let start: JobsStart = starts[0] ?? {};
+  if (starts.length > 1 && !(await fills(start))) {
+    const rest = starts.slice(1);
+    const full = await Promise.all(rest.map(fills));
+    start = rest[full.indexOf(true)] ?? rest[rest.length - 1];
   }
   const startQs = startQuery(start);
   Object.assign(filters, filtersFrom(Object.fromEntries(new URLSearchParams(startQs))));
 
   const hasFilters = Object.keys(filters).length > 0;
 
-  const [totalCount, filterOptions] = await Promise.all([
-    getFeaturedJobsCount(filters),
+  const [asked, filterOptions, browse] = await Promise.all([
+    getJobList(filters, requestedPage),
     getFilterChoices(),
+    // The lists by role and place, under the first page: how search engines reach them, and people who'd rather browse.
+    currentFirst(requestedPage, params) ? Promise.all([roleLinks(12), placeLinks(["city", "region"], 12)]) : null,
   ]);
-
-  // The lists by role and place, under the first page: how search engines reach them, and people who'd rather browse.
-  const browse = currentFirst(requestedPage, params) ? await Promise.all([roleLinks(12), placeLinks(["city", "region"], 12)]) : null;
+  const totalCount = asked.total;
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
 
-  const jobs = await getPaginatedFeaturedJobs(currentPage, pageSize, filters);
-  const logoMap = await getLogosFor([...new Set(jobs.map((j: { company: string }) => j.company))].sort() as string[]);
+  // Past the end shows the last page.
+  const { jobs } = currentPage === requestedPage ? asked : await getJobList(filters, currentPage);
 
-  const serialized = jobs.map(
-    (job: {
-      slug: string;
-      title: string;
-      company: string;
-      location: string;
-      salary: string;
-      link: string;
-      experienceType?: string;
-      createdAt?: string;
-      source?: string;
-      applyUrl?: string;
-    }) => {
-      return {
-        slug: job.slug,
-        title: job.title,
-        company: job.company,
-        location: job.location || "",
-        salary: job.salary || "",
-        link: job.link || "",
-        experienceType: job.experienceType || (job.title.toLowerCase().includes("intern") ? "Internship" : "Full-time"),
-        createdAt: job.createdAt || "2024-01-01T00:00:00.000Z",
-        source: job.source || "",
-        applyUrl: job.applyUrl || "",
-        logo: logoMap[job.company] || "",
-      };
-    }
-  );
+  const serialized = jobs.map((job) => ({
+    slug: job.slug,
+    title: job.title,
+    company: job.company,
+    location: job.location || "",
+    salary: job.salary || "",
+    link: job.link || "",
+    experienceType: job.experienceType || (job.title.toLowerCase().includes("intern") ? "Internship" : "Full-time"),
+    createdAt: job.createdAt || "2024-01-01T00:00:00.000Z",
+    source: job.source || "",
+    applyUrl: job.applyUrl || "",
+    logo: job.logo,
+  }));
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#121214]">

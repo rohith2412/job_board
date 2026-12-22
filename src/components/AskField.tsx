@@ -43,7 +43,8 @@ export default function AskField({ onPick }: { onPick: (query: string) => void }
 
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    // Escape closes the hiring emails' ad first when that's on top of this.
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && close();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- close only writes a cookie and hides the box

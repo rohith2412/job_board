@@ -11,6 +11,7 @@ import { formatSalary } from "@/lib/utils";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
 import { clearedBetween, rememberChoices, rememberCleared } from "@/lib/jobs-start";
 import AskField from "./AskField";
+import LocationBox from "./LocationBox";
 
 interface Job {
   slug: string;
@@ -224,6 +225,8 @@ export default function JobsFilter({
   useEffect(() => { setNow(Date.now()); }, []);
 
   const roles = splitMulti(selectedRoles);
+  // A role brought over from its own page ("software-engineer") gets a button too, so it can be taken off.
+  const pageRoles = roles.filter((q) => !ROLE_SUGGESTIONS.some((r) => r.q === q)).map((q) => ({ q, label: q.replace(/-/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase()) }));
   // Each choice counts on its own. Roles have their own row, so the Filters button leaves them out.
   const activeCount = splitMulti(selectedLocation).length + splitMulti(selectedType).length + splitMulti(selectedLevel).length + [selectedCompany, remoteOnly, withPay, dateFilter].filter(Boolean).length;
 
@@ -256,7 +259,9 @@ export default function JobsFilter({
   };
 
   // Beside the count, so a filter the page opened with is plain to see on phones too, where the filters are folded away.
-  const places = splitMulti(selectedLocation);
+  // A list page's own place ("Jobs in Austin") shows in the location box, until the address names another.
+  const shownHere = pathname !== "/jobs" && !selectedLocation && !remoteOnly ? new URLSearchParams(base) : null;
+  const places = splitMulti(selectedLocation ?? shownHere?.get("location"));
   const scope = [places.length === 1 && `in ${places[0] === "United States" ? "the United States" : places[0]}`, dateFilter && `in the last ${dateFilter === 1 ? "24 hours" : `${dateFilter} days`}`].filter(Boolean).join(" ");
 
   const anyTime = new URLSearchParams(searchParams.toString());
@@ -286,7 +291,8 @@ export default function JobsFilter({
 
       {heading}
 
-      <div className="flex">
+      {/* Phones: the location box goes under the search box, full width. */}
+      <div className="flex flex-wrap sm:flex-nowrap">
         <div className="relative min-w-0 flex-1">
           <svg aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-500" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="7" />
@@ -313,6 +319,7 @@ export default function JobsFilter({
             </button>
           )}
         </div>
+        <LocationBox countries={locations} chosen={places.filter((p) => !p.startsWith("^"))} remote={remoteOnly || shownHere?.get("remote") === "true"} onPick={updateFilters} />
         <button
           onClick={() => setFiltersOpen(!filtersOpen)}
           aria-expanded={filtersOpen}
@@ -343,7 +350,7 @@ export default function JobsFilter({
 
       {/* Several roles can be chosen at once; a job matches any of them. The search box narrows them further. */}
       <div role="group" aria-label="Roles" className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-        {ROLE_SUGGESTIONS.map((r) => {
+        {[...pageRoles, ...ROLE_SUGGESTIONS].map((r) => {
           const on = roles.includes(r.q);
           return (
             <button

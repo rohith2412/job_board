@@ -37,7 +37,8 @@ export default function FeaturedSpotlight() {
         const res = await fetch("/api/featured-student/live");
         if (!res.ok) return;
         const { students } = (await res.json()) as { students: Student[] };
-        if (!cancelled && students.length > 0) setStudent(students[nextIndex(students.length)]);
+        // Not on top of the hiring emails' ad; it gets its turn on another page.
+        if (!cancelled && students.length > 0 && !document.querySelector("dialog[open]")) setStudent(students[nextIndex(students.length)]);
       } catch {}
     }, 1000);
     return () => {

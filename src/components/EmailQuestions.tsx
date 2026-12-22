@@ -31,7 +31,7 @@ function Choice({ name, count, flag, onPick }: { name: string; count: number; fl
   );
 }
 
-// Asked once, before the hiring emails: which kind of job, then which country. The list opens with both chosen, and
+// Asked once, the first time someone with a plan opens the hiring emails: which kind of job, then which country. The list opens with both chosen, and
 // they can be changed there. `shapes` is what each email's company has open, so every choice shows how many it leaves.
 export default function EmailQuestions({ shapes, here }: { shapes: JobShape[][]; here: string }) {
   const router = useRouter();

@@ -28,6 +28,15 @@ describe("emails in a job post", () => {
       expect(contactsIn(text), text).toEqual([]);
   });
 
+  it("cleans up what the post had stuck to an address, and drops what isn't one", () => {
+    expect(contactsIn("Tel 0821-34500-40karriere@acme.de")).toEqual([{ email: "karriere@acme.de", kind: "hiring" }]);
+    expect(contactsIn("jane.doe@acme.comacme.com")).toEqual([{ email: "jane.doe@acme.com", kind: "person" }]);
+    const email = (text: string) => contactsIn(text).map((c) => c.email).join();
+    expect(["hr@acme.dewir", "hr@acme.dewww.acme.de", "talent@acme.cofor"].map(email)).toEqual(["hr@acme.de", "hr@acme.de", "talent@acme.co"]);
+    for (const real of ["hr@acme.design", "hr@acme.company", "hr@acme.network", "hr@acme.com.au", "hr@acme.dev", "hr@acme.coop", "hr@acme.de"]) expect(email(real)).toBe(real);
+    for (const text of ["1f3af@2x.png", "firstname.lastname@acme.com", "acme.careers.com@gmail.com", "report-a-spam@acme.com", "privacypolicy@acme.com"]) expect(contactsIn(text), text).toEqual([]);
+  });
+
   it("only looks at the paragraph the address is in", () => {
     expect(contactsIn("We provide accommodations to people with disabilities.\n\nApply: jobs@acme.com")).toEqual([{ email: "jobs@acme.com", kind: "hiring" }]);
   });

@@ -10,7 +10,7 @@ import { paymentConfig } from "@/lib/payment-settings";
 import { EmailSubscription, type IEmailSubscription } from "@/models/EmailSubscription";
 
 // Plans for the hiring emails: who may see the list, and buying, renewing and cancelling through Stripe.
-// The keys come from Vercel or the admin page (payment-settings.ts).
+// The keys come from the admin page (payment-settings.ts).
 
 // Marks our checkouts and subscriptions in Stripe. Never put a `userId` beside it on a checkout: the job alerts'
 // webhook gives an alerts subscription to any checkout that has one.
@@ -27,10 +27,11 @@ export async function emailsStripe(): Promise<Stripe | null> {
 // In the demo without a test key, buying is pretend: the plan is saved in the demo database and nothing is charged.
 export const pretendPayments = async () => usingDemoDatabase() && !(await emailsStripe());
 
+const DEMO_VISITOR = "demo-visitor";
 // The signed-in account, or null. In the demo someone signed out can try it too.
 export async function emailsAccount(): Promise<string | null> {
   const email = (await getServerSession(authOptions))?.user?.email?.trim().toLowerCase();
-  return email || (usingDemoDatabase() ? "demo-visitor" : null);
+  return email || (usingDemoDatabase() ? DEMO_VISITOR : null);
 }
 
 type Saved = Pick<IEmailSubscription, "plan" | "status" | "paidUntil" | "endsAt" | "customerId" | "subscriptionId">;
@@ -46,17 +47,17 @@ async function savedPlan(account: string): Promise<Saved | null> {
   return EmailSubscription.findOne({ account }).select("-_id plan status paidUntil endsAt customerId subscriptionId").lean<Saved>();
 }
 
-export type Access = { state: "hidden" | "none" | "unpaid" | "open"; plan: Saved | null };
-// What the visitor may see: nothing at all before the emails are on sale, the paywall, or the list. The admin always
-// sees the list on the live site; in the demo everyone goes through the paywall.
+export type Access = { state: "hidden" | "none" | "unpaid" | "open"; plan: Saved | null; signedIn: boolean };
+// What the visitor may see: the paywall, or the list if they have a plan (the admin too). Before the emails are on sale
+// there's nothing to see, except for the admin, who can try the paywall. Taking them off sale only stops new plans:
+// people who pay keep the list.
 export async function emailsAccess(): Promise<Access> {
   await connection(); // depends on who asks and on today's date, so never part of a prerendered page
-  const demo = usingDemoDatabase();
-  if (!demo && (await isAdmin())) return { state: "open", plan: null };
-  if (!demo && !(await paymentConfig()).onSale) return { state: "hidden", plan: null };
   const account = await emailsAccount();
   const plan = account ? await savedPlan(account) : null;
-  return { state: planState(plan), plan };
+  const state = planState(plan), signedIn = Boolean(account) && account !== DEMO_VISITOR;
+  if (state === "none" && !usingDemoDatabase() && !(await paymentConfig()).onSale && !(await isAdmin())) return { state: "hidden", plan: null, signedIn };
+  return { state, plan, signedIn };
 }
 
 // ---- Buying and managing ----
@@ -76,10 +77,10 @@ export async function startCheckout(account: string, planId: unknown, origin: st
     const paidUntil = new Date();
     paidUntil.setMonth(paidUntil.getMonth() + plan.months);
     await EmailSubscription.updateOne({ account }, { $set: { plan: plan.id, status: "active", paidUntil, endsAt: null, customerId: "demo", subscriptionId: "demo", updatedAt: new Date() } }, { upsert: true });
-    return "/emails";
+    return "/emails?welcome=1";
   }
   const metadata = { product: PRODUCT, account };
-  const checkout = await stripe.checkout.sessions.create({
+  const open = (product: { product: string } | { product_data: { name: string } }) => stripe.checkout.sessions.create({
     mode: "subscription",
     line_items: [
       {
@@ -88,7 +89,7 @@ export async function startCheckout(account: string, planId: unknown, origin: st
           currency: "usd",
           unit_amount: plan.price * 100,
           recurring: { interval: "month", interval_count: plan.months },
-          product_data: { name: `Reblet hiring emails, ${plan.name}` },
+          ...product,
         },
       },
     ],
@@ -99,6 +100,16 @@ export async function startCheckout(account: string, planId: unknown, origin: st
     success_url: `${origin}/api/emails/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/pricing`,
   });
+  // A test account doesn't have the live one's products. Nor may the live one, if a product was archived there: that
+  // mustn't stop anyone paying.
+  const named = { product_data: { name: `Reblet hiring emails, ${plan.name}` } };
+  const checkout = usingDemoDatabase()
+    ? await open(named)
+    : await open({ product: plan.product }).catch((err) => {
+        if (!(err instanceof Stripe.errors.StripeInvalidRequestError) || !/product/.test(`${err.param} ${err.message}`)) throw err;
+        console.error(`Hiring emails: Stripe can't use product ${plan.product}:`, err.message);
+        return open(named);
+      });
   if (!checkout.url) throw new Error("Stripe returned no checkout address");
   return checkout.url;
 }
@@ -114,6 +125,19 @@ export async function openPortal(account: string, origin: string): Promise<strin
     return "/pricing";
   }
   return (await stripe.billingPortal.sessions.create({ customer: saved.customerId, return_url: `${origin}/api/emails/return` })).url;
+}
+
+// Their account is being deleted: stops the plan now, so they're never charged again. Throws if Stripe can't be reached.
+export async function cancelPlan(account: string): Promise<void> {
+  const saved = await savedPlan(account);
+  if (!saved || saved.status === "ended") return;
+  if (saved.subscriptionId !== "demo") {
+    const stripe = await emailsStripe();
+    if (!stripe) throw new Error("No Stripe key is set");
+    const { status } = await stripe.subscriptions.retrieve(saved.subscriptionId);
+    if (status !== "canceled" && status !== "incomplete_expired") await stripe.subscriptions.cancel(saved.subscriptionId);
+  }
+  await EmailSubscription.updateOne({ account }, { $set: { status: "ended", updatedAt: new Date() } });
 }
 
 // Back from that page: shows a cancelled plan as cancelled at once.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { cancelPlan } from "@/lib/email-subscriptions";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { ProfileRating } from "@/models/ProfileRating";
@@ -23,6 +24,14 @@ export async function DELETE(req: NextRequest) {
   }
 
   await connectDB();
+
+  // First stop their paid plan, or Stripe would keep charging someone who has no account.
+  try {
+    await cancelPlan(String(email).trim().toLowerCase());
+  } catch (err) {
+    console.error("Delete user: could not cancel their plan:", err);
+    return NextResponse.json({ error: "Couldn't cancel their paid plan in Stripe, so nothing was deleted. Try again." }, { status: 502 });
+  }
 
   const user = await User.findOneAndDelete({ email });
   if (!user) {

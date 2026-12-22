@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePlanAction } from "@/components/usePlanAction";
 import { EMAIL_PLANS } from "@/lib/email-plans";
 import { display } from "@/lib/landing-style";
@@ -23,11 +24,20 @@ export function UpdateCard() {
 }
 
 // The paywall's plans and its one button, which goes to Stripe's payment page. `pretend`: the demo without a Stripe
-// test key, where the button opens the list and nothing is charged.
-export default function EmailPlans({ pretend }: { pretend: boolean }) {
+// test key, where the button opens the list and nothing is charged. `chosen`: the plan they picked before signing in, so
+// paying goes on by itself.
+export default function EmailPlans({ pretend, signedIn, chosen }: { pretend: boolean; signedIn: boolean; chosen?: string }) {
   const { go, busy, problem } = usePlanAction();
-  const [picked, setPicked] = useState(EMAIL_PLANS[0].id);
+  const [picked, setPicked] = useState((EMAIL_PLANS.find((p) => p.id === chosen) ?? EMAIL_PLANS[0]).id);
   const plan = EMAIL_PLANS.find((p) => p.id === picked)!;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!signedIn || started.current || !EMAIL_PLANS.some((p) => p.id === chosen)) return;
+    started.current = true;
+    // Out of the address first, so coming back from Stripe doesn't send them there again.
+    window.history.replaceState(null, "", "/pricing");
+    go("checkout", { plan: chosen });
+  });
 
   return (
     <>
@@ -53,6 +63,12 @@ export default function EmailPlans({ pretend }: { pretend: boolean }) {
       <p className="mt-3 text-sm leading-snug text-gray-600 dark:text-zinc-400">
         ${plan.price} {plan.every} until you cancel.
         {pretend && <span className="block">Demo: the button opens the list, nothing is charged.</span>}
+        {!signedIn && (
+          <span className="mt-1 block">
+            Already have a plan?{" "}
+            <Link href="/login?callbackUrl=%2Femails" className="py-2 font-medium text-gray-900 underline underline-offset-4 dark:text-white">Sign in</Link>
+          </span>
+        )}
       </p>
     </>
   );

@@ -28,30 +28,40 @@ const n = (x: number) => x.toLocaleString("en-US");
 export default async function HiringEmailsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, jar, head, { state, plan }] = await Promise.all([searchParams, cookies(), headers(), emailsAccess()]);
   if (state === "hidden") notFound();
+  // Only for people with a plan: everyone else gets the paywall, whatever address they came with.
+  if (state !== "open" || !plan) redirect("/pricing");
   const all = await getHiringInboxes();
   // The address first, then what they chose last time. Neither: a first visit, so ask.
   const filters = parseInboxFilters(params) ?? parseInboxFilters(Object.fromEntries(new URLSearchParams(jar.get(CHOICES_COOKIE)?.value ?? "")));
+
+  const demo = plan.subscriptionId === "demo";
+  // Straight from paying.
+  const welcome = params.welcome && (
+    <p role="status" className="mb-6 border border-gray-900/15 px-4 py-3 text-base font-medium leading-snug text-gray-900 dark:border-white/20 dark:text-white">
+      {demo ? "Your demo plan has started. Nothing was charged." : "Payment received. Every email is unlocked."}
+    </p>
+  );
 
   if (!filters)
     return (
       <main className="relative isolate min-h-screen overflow-x-clip bg-white dark:bg-black">
         <HomeBackground />
         <div className={PAGE}>
+          {welcome}
           <EmailQuestions shapes={inboxShapes(all)} here={countryName((head.get("x-vercel-ip-country") ?? "").toUpperCase())} />
         </div>
       </main>
     );
-  // The questions are for everyone, so the paywall can say how many emails fit. The emails are only for people with a plan.
-  if (state !== "open") redirect("/pricing");
   return (
     <main className="black-main min-h-screen bg-white dark:bg-black">
       <div className={PAGE}>
+        {welcome}
         <h1 className={H1}>Hiring emails</h1>
         <p className="mt-2 text-base leading-snug text-gray-600 md:mt-4 md:text-lg dark:text-zinc-300">
           {n(all.length)} emails at {n(new Set(all.map((i) => i.company)).size)} companies, with the jobs they have open now.
         </p>
         <EmailTable rows={inboxRows(all, filters)} filters={filters} options={inboxOptions(all, filters)} />
-        {plan && <PlanLine text={`${EMAIL_PLANS.find((p) => p.id === plan.plan)!.name} plan. ${plan.endsAt ? `Ends on ${day(plan.endsAt)}` : `Renews on ${day(plan.paidUntil)}`}.`} pretend={plan.subscriptionId === "demo"} />}
+        <PlanLine text={`${EMAIL_PLANS.find((p) => p.id === plan.plan)!.name} plan. ${plan.endsAt ? `Ends on ${day(plan.endsAt)}` : `Renews on ${day(plan.paidUntil)}`}.`} pretend={demo} />
       </div>
     </main>
   );

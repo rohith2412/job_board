@@ -12,6 +12,7 @@ import Navbar from "@/components/Navbar";
 import PageTracker from "@/components/PageTracker";
 import LocationTracker from "@/components/LocationTracker";
 import CookieConsent from "@/components/CookieConsent";
+import EmailsAd from "@/components/EmailsAd";
 import FeaturedSpotlight from "@/components/FeaturedSpotlight";
 import SessionProvider from "@/components/SessionProvider";
 import Footer from "@/components/Footer";
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Footer />
           </SiteChrome>
           <CookieConsent />
+          <Suspense fallback={null}><EmailsAd /></Suspense>
         </SessionProvider>
         <Analytics />
         {/* The firewall's bot trap (src/lib/firewall): off-screen, skipped by keyboards and screen readers, and

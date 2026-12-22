@@ -113,6 +113,8 @@ export const RAW_KEYS = {
   /** Time (ms) the featured-student spotlight was last dismissed, and which student it shows next. */
   spotlightDismissedAt: rawKey("featured-spotlight-dismissed-at"),
   spotlightIndex: rawKey("featured-spotlight-index"),
+  /** Time (ms) the hiring emails' ad was last closed. */
+  emailsAdClosedAt: rawKey("emails-ad-closed-at"),
   /** "1" once this browser has rated a profile on /rank. */
   ratePromoRated: rawKey("rate-promo-rated"),
   /** Notes sidebar layout (JSON) and which pages are expanded in it. */

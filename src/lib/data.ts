@@ -8,7 +8,8 @@ import { COMPANY_LOGOS_TAG, companyLogoTag } from "@/lib/company-logos";
 import { jobCountries, locationSearchTerms } from "@/lib/job-location";
 import { splitMulti } from "@/lib/multi-filter";
 import { levelsCondition } from "@/lib/job-levels";
-import { buildPlaces, findPlace, LIST_ROLES, payRange, ROLE_BY_SLUG, roleCondition, type LabelRow, type ListFacts, type ListPlace } from "@/lib/job-lists";
+import { buildPlaces, findPlace, LIST_ROLES, payRange, placeName, placesCondition, ROLE_BY_SLUG, roleCondition, type LabelRow, type ListFacts, type ListPlace, type PlaceInfo } from "@/lib/job-lists";
+import type { PlaceName } from "@/lib/place-search";
 import { readJobText } from "@/lib/job-text";
 
 export interface JobFilters {
@@ -29,20 +30,16 @@ export interface JobFilters {
   dateDays?: number;
 }
 
-// Every location of listed jobs, grouped by the countries each one names.
-async function locationsByCountry() {
-  const map = new Map<string, string[]>();
-  for (const { label } of await getListRows()) for (const country of jobCountries(label)) map.set(country, [...(map.get(country) ?? []), label]);
-  return map;
-}
+// Kept for every visitor and every running copy of the site ("use cache" alone is forgotten between visits on Vercel).
+// Shown at once for a day; once it's 15 minutes old, the next visit has it worked out again in the background.
+const SHARED_LIST = { stale: 300, revalidate: 900, expire: 86_400 };
 
-// The condition for "in one of these places". Most jobs are in the US, so naming the places that aren't is far
-// shorter to send than naming all that are (and takes in a place first seen since the summary was read).
+// Every location of listed jobs that names this country.
+const locationsIn = async (country: string) => (await getListRows()).filter((r) => jobCountries(r.label).includes(country)).map((r) => r.label);
+
+// The condition for "in one of these places".
 async function inPlaces(labels: string[]) {
-  const rows = await getListRows();
-  if (labels.length <= rows.length / 2) return { location: { $in: labels } };
-  const chosen = new Set(labels);
-  return { location: { $nin: ["", ...rows.filter((r) => !chosen.has(r.label)).map((r) => r.label)] } };
+  return placesCondition(labels, (await getListRows()).map((r) => r.label));
 }
 
 // ---- List pages (lib/job-lists.ts) ----
@@ -76,14 +73,19 @@ async function readListRows(): Promise<[label: string, jobs: number, newest: str
   await connectDB();
   const intern = { $or: [{ $eq: ["$experienceType", "Internship"] }, { $regexMatch: { input: "$title", regex: "\\bintern(ship)?s?\\b|\\bco-?op\\b", options: "i" } }] };
   const letters = { $concat: LIST_ROLES.map((r, i) => ({ $cond: [{ $and: [{ $eq: ["$intern", Boolean(r.intern)] }, { $regexMatch: { input: "$title", regex: r.re, options: "i" } }] }, ROLE_LETTERS[i], ""] })) };
-  const rows = await SavedJob.aggregate<{ _id: string; n: number; t: Date | null; r: string[] }>([
+  // One short line per location, its name last. As ordinary fields the same rows are over twice the bytes.
+  const rows = await SavedJob.aggregate<{ s: string }>([
     { $match: { featured: true } },
     { $project: { location: 1, createdAt: 1, title: 1, intern } },
     { $project: { location: 1, createdAt: 1, r: letters } },
     { $group: { _id: "$location", n: { $sum: 1 }, t: { $max: ADDED }, r: { $push: { $cond: [{ $eq: ["$r", ""] }, "$$REMOVE", "$r"] } } } },
     { $sort: { _id: 1 } },
+    { $project: { _id: 0, s: { $concat: [{ $toString: "$n" }, " ", { $toString: { $toLong: "$t" } }, " ", { $reduce: { input: "$r", initialValue: "", in: { $concat: ["$$value", "$$this"] } } }, " ", { $ifNull: ["$_id", ""] }] } } },
   ]);
-  return rows.map((row) => [row._id ?? "", row.n, (row.t ?? new Date(0)).toISOString(), row.r.join("")]);
+  return rows.map(({ s }) => {
+    const [, jobs, newest, letters, label] = s.match(/^(\d+) (\d+) (\w*) ([\s\S]*)$/)!;
+    return [label, Number(jobs), new Date(Number(newest)).toISOString(), letters];
+  });
 }
 
 // Every place the open jobs name, with how many each has.
@@ -91,6 +93,24 @@ export async function getPlaces(): Promise<ListPlace[]> {
   "use cache";
   cacheLife("hours");
   return buildPlaces((await getListRows()).filter((r) => r.label));
+}
+
+// One place by its address, without its thousands of labels: what a place's own page needs.
+export async function getPlace(slug: string): Promise<PlaceInfo | null> {
+  "use cache: remote";
+  cacheLife("hours");
+  const place = findPlace(await getPlaces(), slug);
+  if (!place) return null;
+  const info: Partial<ListPlace> & PlaceInfo = { ...place };
+  delete info.labels;
+  return info;
+}
+
+// What the location box offers, most jobs first.
+export async function getPlaceNames(): Promise<PlaceName[]> {
+  "use cache";
+  cacheLife("hours");
+  return (await getPlaces()).map(placeName);
 }
 
 export type Count = { slug: string; jobs: number; newest: string };
@@ -153,7 +173,6 @@ export async function getListFacts(filters: JobFilters, currency = "USD"): Promi
 
 async function buildFilterQuery(filters: JobFilters) {
   const query: any = { featured: true };
-  const byCountry = filters.location || filters.search ? await locationsByCountry() : null;
 
   if (filters.search) {
     const escaped = filters.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -163,19 +182,24 @@ async function buildFilterQuery(filters: JobFilters) {
       { company: { $regex: escaped, $options: "i" } },
       { location: { $regex: escaped, $options: "i" } },
       ...patterns.map((p) => ({ location: { $regex: p, $options: "i" } })),
-      ...(country ? [await inPlaces(byCountry?.get(country) ?? [])] : []),
+      ...(country ? [await inPlaces(await locationsIn(country))] : []),
     ];
   }
 
   // Several locations (and Remote) can be chosen together: a job matches if it is in any of them.
   const places: Record<string, unknown>[] = await Promise.all(
-    splitMulti(filters.location).map(async (place) =>
-      place.startsWith("^") ? { location: { $regex: place, $options: "i" } } : byCountry?.has(place) ? inPlaces(byCountry.get(place)!) : { location: place },
-    ),
+    splitMulti(filters.location).map(async (place) => {
+      if (place.startsWith("^")) return { location: { $regex: place, $options: "i" } };
+      const inCountry = await locationsIn(place);
+      if (inCountry.length) return inPlaces(inCountry);
+      // A city or state, however each company writes it. Anything else is a location exactly as written.
+      const listed = (await getPlaces()).find((p) => placeName(p)[0] === place);
+      return listed ? inPlaces(listed.labels) : { location: place };
+    }),
   );
   if (filters.remote) places.push({ location: { $regex: /remote/i } });
-  if (places.length === 1) Object.assign(query, places[0]);
-  else if (places.length > 1) query.$and = [...(query.$and ?? []), { $or: places }];
+  // Beside the search's own $or, never in its place.
+  if (places.length) query.$and = [...(query.$and ?? []), places.length === 1 ? places[0] : { $or: places }];
 
   if (filters.listPlace) {
     const place = findPlace(await getPlaces(), filters.listPlace);
@@ -196,7 +220,8 @@ async function buildFilterQuery(filters: JobFilters) {
 
   const roles = splitMulti(filters.roles);
   if (roles.length) {
-    const anyRole = roles.map((r) => ({ title: { $regex: r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }));
+    // A role page's own role, by its address ("software-engineer"), or words to find in the title.
+    const anyRole = roles.map((r) => ROLE_BY_SLUG.has(r) ? roleCondition(ROLE_BY_SLUG.get(r)!) : ({ title: { $regex: r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }));
     query.$and = [...(query.$and ?? []), { $or: anyRole }];
   }
 
@@ -372,6 +397,42 @@ export async function getPaginatedFeaturedJobs(page: number, pageSize: number, f
   return JSON.parse(JSON.stringify(jobs));
 }
 
+export type ListJob = { slug: string; title: string; company: string; location?: string; salary?: string; link?: string; experienceType?: string; createdAt?: string; source?: string; applyUrl?: string; logo: string };
+export type JobList = { total: number; jobs: ListJob[] };
+export const LIST_PAGE = 20;
+
+// One page of a list, newest first, with its companies' logos, and how many jobs the whole list has.
+async function readJobList(filters: JobFilters, page: number): Promise<JobList> {
+  const [query] = await Promise.all([buildFilterQuery(filters), connectDB()]);
+  const [total, jobs] = await Promise.all([
+    SavedJob.countDocuments(query),
+    SavedJob.find(query)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * LIST_PAGE)
+      .limit(LIST_PAGE)
+      .select("-_id slug title company location salary link experienceType createdAt source applyUrl")
+      .lean(),
+  ]);
+  const rows = JSON.parse(JSON.stringify(jobs)) as Omit<ListJob, "logo">[];
+  const logos = await getLogosFor([...new Set(rows.map((j) => j.company))].sort());
+  return { total, jobs: rows.map((j) => ({ ...j, logo: logos[j.company] || "" })) };
+}
+
+async function sharedJobList(filters: JobFilters, page: number) {
+  "use cache: remote";
+  cacheLife(SHARED_LIST);
+  return readJobList(filters, page);
+}
+
+// Words someone typed are rarely typed again, so those aren't worth sharing.
+async function searchedJobList(filters: JobFilters, page: number) {
+  "use cache";
+  cacheLife("minutes");
+  return readJobList(filters, page);
+}
+
+export const getJobList = (filters: JobFilters = {}, page = 1): Promise<JobList> => (filters.search ? searchedJobList : sharedJobList)(filters, page);
+
 export type TrackerSort = "new" | "old" | "company" | "-company";
 
 export type TrackerJob = {
@@ -474,18 +535,13 @@ export async function getTrackerJobs(filters: JobFilters, opts: TrackerQuery): P
   return { jobs, total: result?.total[0]?.n ?? 0 };
 }
 
-export async function getFeaturedJobsCount(filters: JobFilters = {}) {
-  "use cache";
-  cacheLife("minutes");
-  await connectDB();
-  const query = await buildFilterQuery(filters);
-  return SavedJob.countDocuments(query);
-}
+// The same answer the list's first page shows, so a page's title and its list never ask twice.
+export const getFeaturedJobsCount = async (filters: JobFilters = {}) => (await getJobList(filters)).total;
 
 // What the filters beside a list offer: the kinds of job, and whole countries rather than every location, the ones
 // with the most jobs first.
 export async function getFilterChoices(): Promise<{ countries: string[]; types: string[] }> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   await connectDB();
   const [rows, types] = await Promise.all([getListRows(), SavedJob.distinct("experienceType", { featured: true }) as unknown as Promise<string[]>]);
@@ -496,7 +552,7 @@ export async function getFilterChoices(): Promise<{ countries: string[]; types: 
 }
 
 export async function getJobFilterOptions() {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   await connectDB();
   const [locations, companies, types] = await Promise.all([

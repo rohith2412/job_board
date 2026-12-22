@@ -12,7 +12,7 @@ vi.mock("stripe", async (original) => {
     default: class {
       static errors = Real.errors;
       webhooks = new Real("sk_test_x").webhooks;
-      subscriptions = { retrieve: async (id: string) => fake.subs[id] };
+      subscriptions = { retrieve: async (id: string) => fake.subs[id], cancel: async (id: string) => void Object.assign(fake.subs[id] as object, { status: "canceled" }) };
       checkout = { sessions: { create: async (p: Record<string, unknown>) => (fake.created.push(p), { url: "https://checkout.stripe.test/pay" }), retrieve: async (id: string) => fake.sessions[id] } };
       billingPortal = { sessions: { create: async (p: { customer: string }) => ({ url: `https://billing.stripe.test/${p.customer}` }) } };
     },
@@ -46,15 +46,20 @@ describe.skipIf(!enabled)("hiring emails plans in the demo database", () => {
     return webhook(new Request("https://example.test/api/emails/webhook", { method: "POST", body: payload, headers: { "stripe-signature": signature } }));
   };
 
+  const saveKey = async (key: string) => {
+    const { encrypt } = await import("@/lib/secret-box"), { PaymentSettings } = await import("@/models/PaymentSettings");
+    await PaymentSettings.updateOne({ _id: "hiring_emails" }, { $set: { secretKey: encrypt("secretKey", key), webhookSecret: encrypt("webhookSecret", "whsec_test") } }, { upsert: true });
+  };
+
   beforeAll(async () => {
     const db = new URL(process.env.MONGODB_URI!).pathname.replace(/^\//, "");
     if (!db.endsWith("_demo")) throw new Error(`Refusing to run against "${db}": only a *_demo database.`);
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_x");
-    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_x");
-    vi.stubEnv("STRIPE_EMAILS_WEBHOOK_SECRET", "whsec_test");
+    vi.stubEnv("NEXTAUTH_SECRET", "for-this-test");
     lib = await import("@/lib/email-subscriptions");
     Model = (await import("@/models/EmailSubscription")).EmailSubscription;
     webhook = (await import("@/app/api/emails/webhook/route")).POST;
+    await mongoose.connect(process.env.MONGODB_URI!);
+    await saveKey("sk_test_x");
   });
   beforeEach(() => {
     who = `${RUN}-${++n}@example.com`;
@@ -63,6 +68,7 @@ describe.skipIf(!enabled)("hiring emails plans in the demo database", () => {
   afterAll(async () => {
     vi.unstubAllEnvs();
     await Model.deleteMany({ account: { $regex: `^${RUN}-` } });
+    await mongoose.connection.collection("payment_settings_test").deleteMany({});
     await mongoose.disconnect();
   });
 
@@ -125,6 +131,14 @@ describe.skipIf(!enabled)("hiring emails plans in the demo database", () => {
     await lib.saveSubscription(sub(who, `old_${n}`, { status: "canceled" }));
     expect(await state()).toBe("open");
   });
+  it("stops charging when the account is deleted", async () => {
+    await lib.cancelPlan(who); // no plan: nothing to do
+    const s = sub(who, `sub_d${n}`) as { status: string };
+    await lib.saveSubscription(s as never);
+    await lib.cancelPlan(who);
+    expect(s.status).toBe("canceled");
+    expect(await state()).toBe("none");
+  });
   it("ignores the site's other payments", async () => {
     const other = { id: "sub_alerts", metadata: { userId: "123" } };
     expect((await notice("customer.subscription.updated", other)).status).toBe(200);
@@ -133,12 +147,11 @@ describe.skipIf(!enabled)("hiring emails plans in the demo database", () => {
     expect(await saved()).toBeNull();
   });
   it("only pretends in the demo when the key is live", async () => {
-    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "");
-    expect(await lib.startCheckout(who, "month", "https://example.test")).toBe("/emails");
+    await saveKey("sk_live_x");
+    expect(await lib.startCheckout(who, "month", "https://example.test")).toBe("/emails?welcome=1");
     expect(fake.created).toHaveLength(0);
     expect(await state()).toBe("open");
     expect(await lib.openPortal(who, "https://example.test")).toBe("/pricing");
     expect(await state()).toBe("none");
-    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_x");
   });
 });

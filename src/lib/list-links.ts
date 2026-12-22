@@ -1,13 +1,17 @@
 // The links between list pages: from a role to its places, from a place to its roles, and back. Only to lists with
-// enough jobs to be worth a visit, which are the ones search engines are told about.
+// enough jobs to be worth a visit, which are the ones search engines are told about. Each short answer is kept for every
+// running copy of the site: working one out goes through every place there is.
+import { cacheLife } from "next/cache";
 import type { GridLink } from "@/components/LinkGrid";
 import { getPlaces, getRoleCounts, getRolePlaceCounts } from "@/lib/data";
-import { MIN_COMBO_JOBS, MIN_LIST_JOBS, ROLE_BY_SLUG, roleJobs, type ListPlace } from "@/lib/job-lists";
+import { MIN_COMBO_JOBS, MIN_LIST_JOBS, ROLE_BY_SLUG, roleJobs, type ListPlace, type PlaceInfo } from "@/lib/job-lists";
 
 export const rolePath = (role: string, place?: string) => `/jobs/roles/${role}${place ? `/${place}` : ""}`;
 export const placePath = (place: string) => `/jobs/in/${place}`;
 
 export async function roleLinks(limit = 100, exclude?: string): Promise<GridLink[]> {
+  "use cache: remote";
+  cacheLife("hours");
   return (await getRoleCounts())
     .filter((r) => r.jobs >= MIN_LIST_JOBS && r.slug !== exclude)
     .slice(0, limit)
@@ -15,6 +19,8 @@ export async function roleLinks(limit = 100, exclude?: string): Promise<GridLink
 }
 
 export async function placeLinks(kinds: ListPlace["kind"][], limit = 100, exclude?: string): Promise<GridLink[]> {
+  "use cache: remote";
+  cacheLife("hours");
   return (await getPlaces())
     .filter((p) => kinds.includes(p.kind) && p.jobs >= MIN_LIST_JOBS && p.slug !== exclude)
     .slice(0, limit)
@@ -23,6 +29,8 @@ export async function placeLinks(kinds: ListPlace["kind"][], limit = 100, exclud
 
 // A role's places.
 export async function rolePlaceLinks(role: string, kinds: ListPlace["kind"][], limit: number, exclude?: string): Promise<GridLink[]> {
+  "use cache: remote";
+  cacheLife("hours");
   const [counts, places] = await Promise.all([getRolePlaceCounts(role), getPlaces()]);
   return counts
     .flatMap((c) => {
@@ -33,7 +41,9 @@ export async function rolePlaceLinks(role: string, kinds: ListPlace["kind"][], l
 }
 
 // A place's roles.
-export async function placeRoleLinks(place: ListPlace, limit: number, exclude?: string): Promise<GridLink[]> {
+export async function placeRoleLinks(place: PlaceInfo, limit: number, exclude?: string): Promise<GridLink[]> {
+  "use cache: remote";
+  cacheLife("hours");
   return (await getRoleCounts(place.slug))
     .filter((r) => r.jobs >= MIN_COMBO_JOBS && r.slug !== exclude)
     .slice(0, limit)

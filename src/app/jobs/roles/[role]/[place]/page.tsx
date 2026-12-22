@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getFeaturedJobsCount, getPlaces } from "@/lib/data";
+import { getFeaturedJobsCount, getPlace } from "@/lib/data";
 import { FilteredJobsPage, listMetadata } from "@/lib/filtered-jobs";
-import { findPlace, MIN_COMBO_JOBS, ROLE_BY_SLUG, roleJobs } from "@/lib/job-lists";
+import { MIN_COMBO_JOBS, placeName, ROLE_BY_SLUG, roleJobs } from "@/lib/job-lists";
 import { placePath, placeRoleLinks, rolePath, rolePlaceLinks } from "@/lib/list-links";
 
 export const instant = false;
@@ -11,7 +11,7 @@ type Props = { params: Promise<{ role: string; place: string }>; searchParams: P
 
 async function find(params: Props["params"]) {
   const p = await params;
-  return { role: ROLE_BY_SLUG.get(p.role), place: findPlace(await getPlaces(), p.place), slug: p.place };
+  return { role: ROLE_BY_SLUG.get(p.role), place: await getPlace(p.place), slug: p.place };
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -46,6 +46,7 @@ export default async function RolePlacePage({ params, searchParams }: Props) {
       what={`${jobs.replace(/ Jobs$/, " jobs")} in ${place.name}`}
       currency={place.country === "CA" ? "CAD" : "USD"}
       crumbs={[["Roles", "/jobs/roles"], [jobs, rolePath(role.slug)]]}
+      base={`roles=${role.slug}&location=${encodeURIComponent(placeName(place)[0])}`}
       links={[
         { title: `Other jobs in ${place.short}`, links: [{ href: placePath(place.slug), label: `All jobs in ${place.name}`, count: place.jobs }, ...roles] },
         { title: `${jobs} elsewhere`, links: places },

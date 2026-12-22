@@ -1,7 +1,7 @@
 import mongoose, { Schema, models } from "mongoose";
 
 // A company's shared inbox for applicants (careers@, jobs@, info@), with the company's industry. Never a person's own
-// address: those stay with the job whose post gave them (JobContact).
+// address: those stay with the job whose post gave them (JobContact), also on the hiring emails page.
 export interface IHiringInbox {
   email: string;
   kind: "hiring" | "general";

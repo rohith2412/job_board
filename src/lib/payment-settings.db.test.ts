@@ -48,8 +48,6 @@ describe.skipIf(!enabled)("the admin page's keys on the live site", () => {
   beforeAll(async () => {
     const db = new URL(process.env.MONGODB_URI!).pathname.replace(/^\//, "");
     if (!db.endsWith("_demo")) throw new Error(`Refusing to run against "${db}": only a *_demo database.`);
-    // Nothing in Vercel but the sign-in secret.
-    for (const name of ["STRIPE_SECRET_KEY", "STRIPE_TEST_SECRET_KEY", "STRIPE_EMAILS_WEBHOOK_SECRET", "HIRING_EMAILS_ON_SALE"]) vi.stubEnv(name, "");
     vi.stubEnv("NEXTAUTH_SECRET", "for-this-test");
     admin = await import("@/app/api/admin/payments/route");
     checkout = (await import("@/app/api/emails/checkout/route")).POST;
@@ -70,7 +68,7 @@ describe.skipIf(!enabled)("the admin page's keys on the live site", () => {
     expect((await access()).state).toBe("hidden");
 
     expect((await asAdmin({ secretKey: "sk_test_madeupkey0001" })).status).toBe(400);
-    expect((await asAdmin({ secretKey: LIVE, webhookSecret: HOOK, source: "admin" })).status).toBe(200);
+    expect((await asAdmin({ secretKey: LIVE, webhookSecret: HOOK })).status).toBe(200);
     expect((await access()).state).toBe("hidden");
     expect((await asAdmin({ onSale: true })).status).toBe(200);
     expect((await access()).state).toBe("none");
@@ -89,7 +87,10 @@ describe.skipIf(!enabled)("the admin page's keys on the live site", () => {
     expect((await signed(HOOK)).status).toBe(200);
     expect((await access()).state).toBe("open");
 
+    // Off sale: people who pay keep the list, nobody else sees anything.
     await asAdmin({ onSale: false });
+    expect((await access()).state).toBe("open");
+    state.email = null;
     expect((await access()).state).toBe("hidden");
   });
 });

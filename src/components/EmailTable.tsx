@@ -96,7 +96,7 @@ function Row({ row: r }: { row: InboxRow }) {
           <a href={`mailto:${r.email}`} className={`min-w-0 font-medium text-gray-900 [overflow-wrap:anywhere] hover:underline dark:text-white ${FOCUS}`}>{name}<wbr />{domain}</a>
           <CopyButton email={r.email} />
         </span>
-        {r.kind === "general" && <span className="mt-1 block text-xs text-gray-500 dark:text-zinc-400">General inbox</span>}
+        {r.kind !== "hiring" && <span className="mt-1 block text-xs text-gray-500 dark:text-zinc-400">{r.kind === "general" ? "General inbox" : "From the job post"}</span>}
       </td>
       <td className={`${CELL} mt-2 lg:mt-0`}>
         <Link href={page} prefetch={false} className={`flex min-w-0 items-center gap-3 lg:-mt-1.5 text-gray-900 hover:underline dark:text-white ${FOCUS}`}>
@@ -135,6 +135,9 @@ function EmailRows({ rows, loading }: { rows: InboxRow[]; loading: boolean }) {
   );
 }
 
+// Rows drawn at a time: hundreds at once make the page slow to open, most of all on a phone.
+const ROWS = 50;
+
 // The hiring emails with their menus. The menus change the address and the server sends the rows that fit; the search
 // box looks through the rows already here.
 export default function EmailTable({ rows, filters, options }: { rows: InboxRow[]; filters: InboxFilters; options: Options }) {
@@ -143,12 +146,14 @@ export default function EmailTable({ rows, filters, options }: { rows: InboxRow[
   // What was just picked shows at once, before its rows arrive.
   const [now, setNow] = useOptimistic(filters);
   const [words, setWords] = useState("");
+  const [drawn, setDrawn] = useState(ROWS);
   const q = words.trim().toLowerCase();
   const shown = q ? rows.filter((r) => [r.email, r.company, ...r.jobs.map((j) => j.title)].some((t) => t.toLowerCase().includes(q))) : rows;
 
   function choose(change: Partial<InboxFilters>) {
     const next = { ...now, ...change };
     rememberInboxFilters(next);
+    setDrawn(ROWS);
     startLoading(() => {
       setNow(next);
       router.replace(`/emails?${inboxQuery(next)}`, { scroll: false });
@@ -167,7 +172,7 @@ export default function EmailTable({ rows, filters, options }: { rows: InboxRow[
         </label>
         <div className={`col-span-2 border-b border-r lg:col-span-4 ${LINE}`}>
           <label htmlFor="email-search" className="sr-only">Search these emails</label>
-          <input id="email-search" type="search" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Company, job or email" autoComplete="off" className={`px-3 placeholder:text-gray-500 md:px-4 dark:placeholder:text-zinc-400 ${FIELD}`} />
+          <input id="email-search" type="search" value={words} onChange={(e) => { setWords(e.target.value); setDrawn(ROWS); }} placeholder="Company, job or email" autoComplete="off" className={`px-3 placeholder:text-gray-500 md:px-4 dark:placeholder:text-zinc-400 ${FIELD}`} />
         </div>
       </div>
       <p role="status" className="mt-3 text-sm text-gray-600 md:mt-4 dark:text-zinc-400">
@@ -182,7 +187,14 @@ export default function EmailTable({ rows, filters, options }: { rows: InboxRow[
           </button>
         </div>
       ) : (
-        <EmailRows rows={shown} loading={loading} />
+        <>
+          <EmailRows rows={shown.slice(0, drawn)} loading={loading} />
+          {shown.length > drawn && (
+            <button type="button" onClick={() => setDrawn(drawn + ROWS)} className={`mt-4 h-12 w-full cursor-pointer border text-base font-medium text-gray-900 transition-colors hover:bg-gray-900 hover:text-white dark:text-white dark:hover:bg-white dark:hover:text-black ${LINE} ${FOCUS}`}>
+              Show {Math.min(ROWS, shown.length - drawn)} more
+            </button>
+          )}
+        </>
       )}
     </>
   );

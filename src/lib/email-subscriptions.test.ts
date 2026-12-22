@@ -11,27 +11,40 @@ vi.mock("@/models/PaymentSettings", () => ({ PaymentSettings: { findById: () => 
 vi.mock("@/models/EmailSubscription", () => ({ EmailSubscription: { findOne: () => ({ select: () => ({ lean: async () => state.saved }) }) } }));
 
 const { emailsAccess, emailsAccount, emailsStripe, planState } = await import("@/lib/email-subscriptions");
+const { encrypt } = await import("@/lib/secret-box");
 const { POST: checkout } = await import("@/app/api/emails/checkout/route");
 const { POST: portal } = await import("@/app/api/emails/portal/route");
+const { GET: comeBack, POST: checkPayment } = await import("@/app/api/emails/return/route");
 const { POST: webhook } = await import("@/app/api/emails/webhook/route");
 
 const DAY = 86_400_000;
 const plan = (over = {}) => ({ plan: "month" as const, status: "active" as const, paidUntil: new Date(Date.now() + 10 * DAY), endsAt: null, customerId: "cus_1", subscriptionId: "sub_1", ...over });
 const post = (body: object) => new Request("https://example.test/api/emails/x", { method: "POST", body: JSON.stringify(body) });
 
-beforeEach(() => Object.assign(state, { demo: false, admin: false, email: null, saved: null, settings: null }));
+beforeEach(() => {
+  Object.assign(state, { demo: false, admin: false, email: null, saved: null, settings: null });
+  vi.stubEnv("NEXTAUTH_SECRET", "one");
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("who sees the hiring emails", () => {
-  it("nobody but the admin before they're on sale", async () => {
-    Object.assign(state, { email: "a@example.com", saved: plan() });
+  it("nobody before they're on sale, and the admin gets the paywall too", async () => {
+    state.email = "a@example.com";
     expect((await emailsAccess()).state).toBe("hidden");
     expect((await checkout(post({ plan: "month" }))).status).toBe(404);
     state.admin = true;
+    expect((await emailsAccess()).state).toBe("none");
+    state.saved = plan();
     expect((await emailsAccess()).state).toBe("open");
   });
+  it("people who pay keep them when they're taken off sale", async () => {
+    Object.assign(state, { email: "a@example.com", saved: plan(), settings: { onSale: false } });
+    expect((await emailsAccess()).state).toBe("open");
+    state.saved = plan({ status: "ended" });
+    expect((await emailsAccess()).state).toBe("hidden");
+  });
   it("only people with a plan once they are", async () => {
-    vi.stubEnv("HIRING_EMAILS_ON_SALE", "1");
+    state.settings = { onSale: true };
     expect((await emailsAccess()).state).toBe("none");
     state.email = "a@example.com";
     expect((await emailsAccess()).state).toBe("none");
@@ -53,36 +66,39 @@ describe("who sees the hiring emails", () => {
 
 describe("paying", () => {
   it("only uses a test key in the demo, and only a live one on the live site", async () => {
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_x");
-    expect(await emailsStripe()).not.toBeNull();
-    state.demo = true;
-    expect(await emailsStripe()).toBeNull();
-    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_live_x");
-    expect(await emailsStripe()).toBeNull();
-    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_x");
-    expect(await emailsStripe()).not.toBeNull();
-    state.demo = false;
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
-    expect(await emailsStripe()).toBeNull();
+    for (const [demo, key, works] of [[false, "sk_live_x", true], [true, "sk_live_x", false], [true, "sk_test_x", true], [false, "sk_test_x", false]] as const) {
+      Object.assign(state, { demo, settings: { secretKey: encrypt("secretKey", key) } });
+      expect(Boolean(await emailsStripe())).toBe(works);
+    }
   });
   it("needs a sign-in and a real plan", async () => {
-    vi.stubEnv("HIRING_EMAILS_ON_SALE", "1");
+    state.settings = { onSale: true };
     expect((await checkout(post({ plan: "month" }))).status).toBe(401);
     expect((await portal(post({}))).status).toBe(401);
     state.email = "a@example.com";
     expect((await checkout(post({ plan: "free" }))).status).toBe(400);
   });
   it("doesn't hand out plans on the live site when Stripe isn't set up", async () => {
-    vi.stubEnv("HIRING_EMAILS_ON_SALE", "1");
-    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    state.settings = { onSale: true };
     vi.stubEnv("BYPASS_STRIPE", "true");
     vi.spyOn(console, "error").mockImplementation(() => {});
     state.email = "a@example.com";
     expect((await checkout(post({ plan: "month" }))).status).toBe(502);
   });
+  it("comes back from Stripe to the right page", async () => {
+    const back = async (query: string) => (await comeBack(new Request(`https://example.test/api/emails/return${query}`))).headers.get("location");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await back("?session_id=cs_1")).toBe("https://example.test/login?callbackUrl=%2Fpricing%3Fchecking%3Dcs_1");
+    expect((await checkPayment(post({ session_id: "cs_1" }))).status).toBe(401);
+    state.email = "a@example.com";
+    expect(await back("?session_id=cs_1")).toBe("https://example.test/pricing?checking=cs_1");
+    expect(await back("?session_id=//evil.test")).toBe("https://example.test/pricing");
+    expect(await back("")).toBe("https://example.test/emails");
+    expect((await checkPayment(post({ session_id: "x" }))).status).toBe(400);
+    expect(await (await checkPayment(post({ session_id: "cs_1" }))).json()).toEqual({ open: false });
+  });
   it("refuses notices that Stripe didn't sign", async () => {
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_x");
-    vi.stubEnv("STRIPE_EMAILS_WEBHOOK_SECRET", "whsec_x");
+    state.settings = { secretKey: encrypt("secretKey", "sk_live_x"), webhookSecret: encrypt("webhookSecret", "whsec_x") };
     expect((await webhook(post({ type: "customer.subscription.updated" }))).status).toBe(400);
   });
 });

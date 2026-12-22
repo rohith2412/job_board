@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getFeaturedJobsCount, getPlaces } from "@/lib/data";
+import { getFeaturedJobsCount, getPlace } from "@/lib/data";
 import { FilteredJobsPage, listMetadata } from "@/lib/filtered-jobs";
-import { findPlace } from "@/lib/job-lists";
+import { placeName } from "@/lib/job-lists";
 import { countryByCode } from "@/lib/world-countries";
 import { placeLinks, placePath, placeRoleLinks } from "@/lib/list-links";
 
@@ -11,7 +11,7 @@ export const instant = false;
 type Props = { params: Promise<{ location: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
-  const place = findPlace(await getPlaces(), (await params).location);
+  const place = await getPlace((await params).location);
   if (!place) return { title: "Not found | Reblet", robots: { index: false } };
   const total = await getFeaturedJobsCount({ listPlace: place.slug });
   return listMetadata({
@@ -25,7 +25,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 export default async function LocationJobsPage({ params, searchParams }: Props) {
   const { location } = await params;
-  const place = findPlace(await getPlaces(), location);
+  const place = await getPlace(location);
   if (!place) notFound();
   if (place.slug !== location) permanentRedirect(placePath(place.slug));
   const [roles, cities, regions] = await Promise.all([placeRoleLinks(place, 24), placeLinks(["city"], 12, place.slug), placeLinks(["country", "region"], 12, place.slug)]);
@@ -38,7 +38,7 @@ export default async function LocationJobsPage({ params, searchParams }: Props) 
       what={`jobs in ${place.name}`}
       currency={place.country === "CA" ? "CAD" : (countryByCode(place.country)?.currency ?? "USD")}
       crumbs={[["Places", "/jobs/in"]]}
-      base={place.kind === "country" ? `location=${encodeURIComponent(place.country === "CA" ? "Canada" : place.country === "US" ? "United States" : place.short)}` : `q=${encodeURIComponent(place.short.replace(/ State$/, ""))}`}
+      base={`location=${encodeURIComponent(placeName(place)[0])}`}
       links={[
         { title: `Jobs in ${place.short} by role`, links: roles },
         { title: "Other cities", links: cities },

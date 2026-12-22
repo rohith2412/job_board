@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPaginatedFeaturedJobs, getFeaturedJobsCount, getFilterChoices, getLogosFor, getListFacts, type JobFilters } from "@/lib/data";
+import { getFilterChoices, getJobList, getListFacts, LIST_PAGE, type JobFilters } from "@/lib/data";
 import { listIntro, MIN_LIST_JOBS } from "@/lib/job-lists";
 import { breadcrumbJsonLd, clipWords, jsonLdString } from "@/lib/job-seo";
 import { slugifyCompany } from "@/lib/utils";
@@ -9,7 +9,6 @@ import JobsFilter from "@/components/JobsFilter";
 import LinkGrid, { type GridLink } from "@/components/LinkGrid";
 
 type Search = Promise<Record<string, string | undefined>>;
-const PAGE_SIZE = 20;
 const pageOf = (params: Record<string, string | undefined>) => Math.max(1, parseInt(params.page || "1", 10) || 1);
 
 // A list page's title, description and address for search engines. Each page of a list has its own address, so the
@@ -59,47 +58,29 @@ export async function FilteredJobsPage({
   const mergedFilters: JobFilters = { ...filters };
   if (params.q) mergedFilters.search = params.q;
 
-  const [totalCount, filterOptions, facts] = await Promise.all([
-    getFeaturedJobsCount(mergedFilters),
+  const [{ total: totalCount, jobs }, filterOptions, facts] = await Promise.all([
+    getJobList(mergedFilters, requestedPage),
     getFilterChoices(),
     getListFacts(filters, currency),
   ]);
 
   // No jobs, or past the last page: a real 404, not an empty page that search engines flag.
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalCount / LIST_PAGE));
   if (!facts.companyCount || requestedPage > totalPages) notFound();
 
-  const jobs = await getPaginatedFeaturedJobs(requestedPage, PAGE_SIZE, mergedFilters);
-  const logoMap = await getLogosFor([...new Set(jobs.map((j: { company: string }) => j.company))].sort() as string[]);
-
-  const serialized = jobs.map(
-    (job: {
-      slug: string;
-      title: string;
-      company: string;
-      location: string;
-      salary: string;
-      link: string;
-      experienceType?: string;
-      createdAt?: string;
-      source?: string;
-      applyUrl?: string;
-    }) => {
-      return {
-        slug: job.slug,
-        title: job.title,
-        company: job.company,
-        location: job.location || "",
-        salary: job.salary || "",
-        link: job.link || "",
-        experienceType: job.experienceType || (job.title.toLowerCase().includes("intern") ? "Internship" : "Full-time"),
-        createdAt: job.createdAt || "2024-01-01T00:00:00.000Z",
-        source: job.source || "",
-        applyUrl: job.applyUrl || "",
-        logo: logoMap[job.company] || "",
-      };
-    }
-  );
+  const serialized = jobs.map((job) => ({
+    slug: job.slug,
+    title: job.title,
+    company: job.company,
+    location: job.location || "",
+    salary: job.salary || "",
+    link: job.link || "",
+    experienceType: job.experienceType || (job.title.toLowerCase().includes("intern") ? "Internship" : "Full-time"),
+    createdAt: job.createdAt || "2024-01-01T00:00:00.000Z",
+    source: job.source || "",
+    applyUrl: job.applyUrl || "",
+    logo: job.logo,
+  }));
 
   const trail: [string, string][] = [["Jobs", "/jobs"], ...crumbs];
   return (

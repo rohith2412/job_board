@@ -36,6 +36,7 @@ export default async function RolePage({ params, searchParams }: Props) {
       heading={jobs}
       what={jobs.replace(/ Jobs$/, " jobs")}
       crumbs={[["Roles", "/jobs/roles"]]}
+      base={`roles=${role.slug}`}
       links={[
         { title: `${jobs} by city`, links: cities },
         { title: `${jobs} by state, province and country`, links: regions },

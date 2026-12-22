@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import FIXES from "./industry-fixes.json" with { type: "json" };
 
 // Which industry a company is in, from words it uses about itself: its name, its home page's title and description, how
 // its job posts start, and the jobs it offers. Rules only, so it's the same every time and costs nothing. "Not sure"
@@ -26,14 +26,14 @@ const RULES = {
   "Facility & security services": /\b(?:facility (?:services|management|maintenance)|cleaning services|janitorial|security (?:guards?|officers?)|guard services|private security|patrol)\b/gi,
   "Software & IT": /\b(?:software|saas|cloud|platform|developers?|apis?|open[- ]source|cyber ?security|data (?:platform|infrastructure)|artificial intelligence|\bai\b|machine learning|devops|it services|managed services|enterprise|automation|infrastructure|app|telecom\w*|network(?:ing)?)\b/gi,
 };
-// Companies checked by hand, where the rules were wrong or unsure.
-const FIXES = JSON.parse(readFileSync(new URL("./industry-fixes.json", import.meta.url), "utf8"));
 // "Software" words are on nearly every company's page: they only decide when no trade stands out.
 const COMMON = "Software & IT";
 
 const distinct = (text, re) => new Set([...String(text ?? "").matchAll(re)].map((m) => m[0].toLowerCase())).size;
 
+/** @param {{ name?: string, home?: string, posts?: string[], titles?: string[] }} company */
 export function industryOf({ name = "", home = "", posts = [], titles = [] }) {
+  // Companies checked by hand, where the rules were wrong or unsure.
   if (FIXES[name]) return { industry: FIXES[name], sure: true };
   const score = {};
   for (const [k, re] of Object.entries(RULES)) {
