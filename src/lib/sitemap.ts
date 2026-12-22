@@ -3,8 +3,9 @@
 // that it becomes an index naming the files: /sitemaps/pages.xml for everything but jobs, and /sitemaps/jobs-<n>.xml for each 22,000 jobs,
 // oldest first so a file's contents stay put as new jobs arrive. Those files are always served.
 import type { MetadataRoute } from "next";
-import { getCompanySummaries, getPlaces, getRoleCounts, getRolePlaceCounts, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
+import { getCompanySummaries, getLastJobAdded, getPlaces, getRoleCounts, getRolePlaceCounts, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
 import { MIN_COMBO_JOBS, MIN_LIST_JOBS } from "@/lib/job-lists";
+import { companyRows, letterPath, lettersWith } from "@/lib/company-list";
 import { slugifyCompany } from "@/lib/utils";
 import { getAllPosts } from "@/lib/blog";
 import { getIndexablePosts, getIndexableTopics, postUrl, profileUrl, topicUrl, SITE_URL } from "@/lib/post-seo";
@@ -28,8 +29,8 @@ export function urlset(entries: Entry[]) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
-export function sitemapIndex(files: string[], now = new Date()) {
-  const body = files.map((f) => `<sitemap><loc>${SITE_URL}/sitemaps/${f}</loc><lastmod>${now.toISOString()}</lastmod></sitemap>`).join("\n");
+export function sitemapIndex(files: string[], changed: Date) {
+  const body = files.map((f) => `<sitemap><loc>${SITE_URL}/sitemaps/${f}</loc><lastmod>${changed.toISOString()}</lastmod></sitemap>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
 
@@ -40,9 +41,9 @@ export function sitemapFiles(pageLinks: number, jobs: number): string[] | null {
 }
 
 export async function sitemapXml() {
-  const [pages, jobs] = await Promise.all([pageEntries(), getSitemapJobCount()]);
+  const [pages, jobs, changed] = await Promise.all([pageEntries(), getSitemapJobCount(), getLastJobAdded()]);
   const files = sitemapFiles(pages.length, jobs);
-  return files ? sitemapIndex(files) : urlset([...pages, ...(await jobEntries(0))]);
+  return files ? sitemapIndex(files, new Date(changed ?? Date.now())) : urlset([...pages, ...(await jobEntries(0))]);
 }
 
 // One file the index names, or null for one that doesn't exist.
@@ -57,7 +58,7 @@ export async function sitemapFileXml(file: string) {
 export async function jobEntries(chunk: number): Promise<Entry[]> {
   return (await getSitemapJobs(chunk)).map((job) => ({
     url: `https://www.reblet.com/jobs/${job.slug}`,
-    ...(job.createdAt && { lastModified: new Date(job.createdAt) }),
+    lastModified: new Date(job.added),
     // No changefreq or priority: Google ignores both, and on every job they're a third of the file.
   }));
 }
@@ -65,11 +66,12 @@ export async function jobEntries(chunk: number): Promise<Entry[]> {
 // Everything but the jobs. Dates are when a page last gained something; pages with no such date carry none, since
 // Google stops trusting dates that always say "today".
 export async function pageEntries(): Promise<Entry[]> {
-  const [companies, places, roles, combos, posts, topics] = await Promise.all([getCompanySummaries(), getPlaces(), getRoleCounts(), getRolePlaceCounts(), getIndexablePosts(), getIndexableTopics()]);
+  const [companies, places, roles, combos, posts, topics, changed] = await Promise.all([getCompanySummaries(), getPlaces(), getRoleCounts(), getRolePlaceCounts(), getIndexablePosts(), getIndexableTopics(), getLastJobAdded()]);
   const page = (path: string, newest?: string): Entry => ({ url: `${SITE_URL}${path}`, ...(newest && { lastModified: new Date(newest) }) });
-  const newest = places.reduce((max, p) => (p.newest > max ? p.newest : max), "");
+  const newest = changed ?? undefined;
 
   const staticPages: Entry[] = [
+    page("/", newest),
     page("/jobs", newest),
     page("/feed", posts[0]?.lastModified),
     ...["/jobs/internships", "/jobs/new-grad", "/jobs/remote", "/jobs/roles", "/jobs/in", "/companies", "/hiring-report"].map((p) => page(p, newest)),
@@ -83,7 +85,13 @@ export async function pageEntries(): Promise<Entry[]> {
     ...combos.filter((c) => c.jobs >= MIN_COMBO_JOBS).map((c) => page(`/jobs/roles/${c.slug}/${c.place}`, c.newest)),
   ];
 
-  const companyPages: Entry[] = companies.map((c) => page(`/companies/${slugifyCompany(c.company)}`, c.newest));
+  const rows = companyRows(companies);
+  const newestBySlug = new Map<string, string>();
+  for (const c of companies) {
+    const slug = slugifyCompany(c.company);
+    if (c.newest && !newestBySlug.has(slug)) newestBySlug.set(slug, c.newest);
+  }
+  const companyPages: Entry[] = [...lettersWith(rows).map((l) => page(letterPath(l), newest)), ...rows.map((c) => page(`/companies/${c.slug}`, newestBySlug.get(c.slug)))];
 
   const blogPages: MetadataRoute.Sitemap = getAllPosts().map((post) => ({
     url: `https://www.reblet.com/blog/${post.slug}`,

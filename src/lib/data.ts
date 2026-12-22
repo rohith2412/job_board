@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import type { PipelineStage } from "mongoose";
+import type { PipelineStage, Types } from "mongoose";
 import { connectDB } from "./mongodb";
 import { SavedJob } from "@/models/SavedJob";
 import { Company } from "@/models/Company";
@@ -66,6 +66,10 @@ export async function getListRows(): Promise<ListRow[]> {
   });
 }
 
+// When a job went up on Reblet: its _id holds the moment it was saved. createdAt is the company's own posting date, often
+// days earlier, and Bing and Google go by a page's real last change.
+const ADDED = { $max: ["$createdAt", { $toDate: "$_id" }] };
+
 async function readListRows(): Promise<[label: string, jobs: number, newest: string, letters: string][]> {
   "use cache: remote";
   cacheLife("hours");
@@ -76,7 +80,7 @@ async function readListRows(): Promise<[label: string, jobs: number, newest: str
     { $match: { featured: true } },
     { $project: { location: 1, createdAt: 1, title: 1, intern } },
     { $project: { location: 1, createdAt: 1, r: letters } },
-    { $group: { _id: "$location", n: { $sum: 1 }, t: { $max: "$createdAt" }, r: { $push: { $cond: [{ $eq: ["$r", ""] }, "$$REMOVE", "$r"] } } } },
+    { $group: { _id: "$location", n: { $sum: 1 }, t: { $max: ADDED }, r: { $push: { $cond: [{ $eq: ["$r", ""] }, "$$REMOVE", "$r"] } } } },
     { $sort: { _id: 1 } },
   ]);
   return rows.map((row) => [row._id ?? "", row.n, (row.t ?? new Date(0)).toISOString(), row.r.join("")]);
@@ -248,7 +252,7 @@ export async function getCompanySummaries(): Promise<{ company: string; count: n
   await connectDB();
   const rows = await SavedJob.aggregate<{ _id: string; count: number; locations: string[]; newest?: Date }>([
     { $match: { featured: true } },
-    { $group: { _id: "$company", count: { $sum: 1 }, locations: { $addToSet: "$location" }, newest: { $max: "$createdAt" } } },
+    { $group: { _id: "$company", count: { $sum: 1 }, locations: { $addToSet: "$location" }, newest: { $max: ADDED } } },
     { $sort: { _id: 1 } },
   ]);
   return rows
@@ -281,15 +285,24 @@ export async function getSitemapJobCount() {
 // One sitemap file's published jobs, oldest first, so each file's contents stay put as new jobs arrive. Sorted by
 // _id, which is always indexed: sorting by a field without an index makes MongoDB sort in memory, which fails past
 // 32 MB. Not cached here (22,000 jobs is too big an entry); the sitemap's response is cached for an hour instead.
-export async function getSitemapJobs(chunk: number): Promise<{ slug: string; createdAt?: string }[]> {
+export async function getSitemapJobs(chunk: number): Promise<{ slug: string; added: string }[]> {
   await connectDB();
-  const jobs = await SavedJob.find({ featured: true })
+  const jobs = (await SavedJob.find({ featured: true })
     .sort({ _id: 1 })
     .skip(chunk * SITEMAP_CHUNK)
     .limit(SITEMAP_CHUNK)
-    .select("slug createdAt -_id")
-    .lean();
-  return JSON.parse(JSON.stringify(jobs));
+    .select("slug createdAt")
+    .lean()) as unknown as { _id: Types.ObjectId; slug: string; createdAt?: Date }[];
+  return jobs.map((j) => ({ slug: j.slug, added: new Date(Math.max(j._id.getTimestamp().getTime(), j.createdAt ? new Date(j.createdAt).getTime() : 0)).toISOString() }));
+}
+
+// When the newest published job went up: the last change to the list pages and the sitemap's files.
+export async function getLastJobAdded(): Promise<string | null> {
+  "use cache";
+  cacheLife("hours");
+  await connectDB();
+  const job = (await SavedJob.findOne({ featured: true }).sort({ _id: -1 }).hint({ _id: 1 }).select("_id").lean()) as unknown as { _id: Types.ObjectId } | null;
+  return job?._id.getTimestamp().toISOString() ?? null;
 }
 
 // The newest published jobs' slugs: the job pages built ahead of time. The rest are built on their first visit.

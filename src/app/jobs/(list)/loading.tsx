@@ -1,6 +1,8 @@
 "use client";
 
-// Drawn by the browser's code, so its markup isn't repeated in every stored job page.
+// Only for /jobs itself, which is why both sit in this (list) folder. A loading screen also wraps every page in the
+// folders below it, and their text then arrives hidden until a script shows it: search engines that don't run scripts
+// well (Bing) would see job pages with nothing on them.
 const BAR = "animate-pulse bg-gray-100 dark:bg-white/10";
 
 export default function JobsLoading() {

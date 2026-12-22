@@ -64,6 +64,8 @@ const CA_CODE = /^(?:CA|CAN)\s*-\s*(\S.*)$/;
 
 export function prettyLocation(label: string): string {
   if (!label) return label;
+  // Some boards add the map coordinates: "Hingham, MA 02018; 42.1851; -70.8929".
+  label = label.replace(/\s*;\s*-?\d{1,3}\.\d+(?=\s*(?:;|$))/g, "");
   const parts = label
     .split(/\s*[,;]\s*|\s+or\s+/)
     .map((p) => p.trim())

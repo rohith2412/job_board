@@ -5,7 +5,8 @@
 //   - new companies to monitor: every 6 hours;
 //   - missing company logos: every 6 hours;
 //   - company job feeds: once a day.
-// It works on the live database, like the crons did. At the end it asks the site to refresh the pages it changed.
+// It works on the live database, like the crons did. At the end it asks the site to refresh the pages it changed, and
+// tells Bing which job pages went up or came down (src/lib/indexnow.ts).
 //
 //   node scripts/local-jobs.mjs           a normal run
 //   node scripts/local-jobs.mjs --demo    against the demo database (job_board_demo), refreshing nothing on the site
@@ -60,6 +61,7 @@ const { runDueChecks } = await jiti.import(`${root}/src/lib/career-pages/schedul
 const { fillMissingLogos } = await jiti.import(`${root}/src/lib/career-pages/identity.ts`);
 const { syncFeeds } = await jiti.import(`${root}/src/lib/job-review.ts`);
 const { recordRun } = await jiti.import(`${root}/src/lib/career-pages/runs.ts`);
+const { jobPageUrls, tellIndexNow } = await jiti.import(`${root}/src/lib/indexnow.ts`);
 const mongoose = (await import("mongoose")).default;
 
 log(`start${demo ? " (demo database)" : ""}${force ? " (forced)" : ""}`);
@@ -143,6 +145,19 @@ if (demo) {
 if (!demo) {
   state.unsentRefreshes = unsent;
   writeFileSync(stateFile, JSON.stringify(state, null, 2));
+}
+
+// 5. Tell Bing which job pages went up or came down, once the site shows the change.
+const notYet = new Set(unsent.paths);
+const changedJobs = jobPageUrls(paths.filter((p) => !notYet.has(p)));
+if (demo) {
+  if (changedJobs.length) log(`would tell Bing about ${changedJobs.length} job pages (demo: skipped)`);
+} else {
+  const r = await tellIndexNow(state.indexNow, changedJobs);
+  state.indexNow = r.state;
+  writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  if (r.sent || r.note) log(`bing: ${r.note ?? `told about ${r.sent} job pages`}`);
+  if (r.problem) errors.push(`bing: ${r.problem}`);
 }
 
 for (const e of errors.slice(0, 30)) log("error:", e);

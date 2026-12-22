@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import CompanyRows, { CompanyLetters } from "@/components/CompanyRows";
 import { getCompanySummaries } from "@/lib/data";
-import { slugifyCompany } from "@/lib/utils";
+import { biggest, companyRows, lettersWith } from "@/lib/company-list";
 
 const title = "Companies Hiring Right Now, Worldwide";
 const description = "Every company with open jobs on Reblet, how many roles each has and where they are. Read from their own career pages, with pay where it's listed.";
@@ -14,9 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CompaniesPage() {
-  const companies = (await getCompanySummaries())
-    .map((c) => ({ name: c.company, slug: slugifyCompany(c.company), count: c.count, locations: c.locations }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const rows = companyRows(await getCompanySummaries());
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#121214]">
@@ -25,46 +23,15 @@ export default async function CompaniesPage() {
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight dark:text-zinc-100">
             Companies hiring now
           </h1>
-          <p className="text-sm text-gray-500 mt-1 dark:text-zinc-400">
-            {companies.length.toLocaleString("en-US")} companies have open jobs right now
+          <p className="mb-5 text-sm text-gray-500 mt-1 dark:text-zinc-400">
+            {rows.length.toLocaleString("en-US")} companies have open jobs right now
           </p>
+          <CompanyLetters letters={lettersWith(rows)} />
         </div>
 
-        <div className="flex-1 px-6 py-6 flex flex-col gap-3">
-          {companies.map((company) => (
-            <Link
-              key={company.slug}
-              href={`/companies/${company.slug}`}
-              prefetch={false}
-              className="flex items-center justify-between p-5 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all dark:border-white/10"
-            >
-              <div>
-                <h2 className="text-base font-semibold text-gray-900 dark:text-zinc-100">
-                  {company.name}
-                </h2>
-                <p className="text-sm text-gray-500 mt-0.5 dark:text-zinc-400">
-                  {company.locations.join(" · ")}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-gray-400 dark:text-zinc-500">
-                  {company.count} {company.count === 1 ? "role" : "roles"}
-                </span>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#9ca3af"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M9 18l6-6-6-6" />
-                </svg>
-              </div>
-            </Link>
-          ))}
+        <div className="flex-1 px-6 py-6">
+          <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-zinc-100">Most open jobs</h2>
+          <CompanyRows rows={biggest(rows, 100)} />
         </div>
       </div>
     </main>
