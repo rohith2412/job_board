@@ -9,7 +9,9 @@ import { PUBLISH_PER_CHECK, publishQueued, refreshJobPages, syncTrackedJobs } fr
 import { afterCheck } from "./policy";
 import { FREQUENCY_HOURS, toPublicCompany, type PublicCompany } from "./registry";
 
-export const WORKDAY_HOURS = 12;
+// Job systems with one limit for all their companies: twice a day each, however high the company's priority.
+export const SHARED_LIMIT_HOURS = 12;
+const SHARED_LIMIT: readonly string[] = ["workday", "workable"];
 
 export type CheckSummary = {
   outcome: string;
@@ -104,10 +106,11 @@ export async function checkCompany(
     Object.assign(summary, { newJobs: sync.new, changedJobs: sync.changed, closedJobs: sync.closed, published: pub.published, duplicates: pub.duplicates, suspicious: sync.suspicious });
   }
   // The current schedule for the company's priority, also for companies saved under an older one. Workday boards
-  // are read 20 jobs a request at a request every 2 seconds, through one lane for all of them: twice a day each.
+  // are read 20 jobs a request at a request every 2 seconds, through one lane for all of them, and Workable answers
+  // only a few hundred requests a run: twice a day each.
   const frequencyHours = Math.max(
     FREQUENCY_HOURS[company.priority as keyof typeof FREQUENCY_HOURS] ?? company.frequencyHours,
-    company.careerPageType === "workday" ? WORKDAY_HOURS : 0
+    SHARED_LIMIT.includes(company.careerPageType) ? SHARED_LIMIT_HOURS : 0
   );
   const patch = { ...afterCheck({ ...company, frequencyHours }, x), ...learned(company, x), frequencyHours };
   const [updated] = await Promise.all([

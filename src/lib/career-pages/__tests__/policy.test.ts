@@ -43,6 +43,14 @@ describe("afterCheck", () => {
     expect(wait(afterCheck(daily, result({ outcome: "rate_limited", retryAfterMs: 60_000 }), NOW))).toBe(1);
   });
 
+  it("never gives up on a Workable company because Workable asked us to slow down", () => {
+    const refused = result({ outcome: "rate_limited" });
+    expect(afterCheck({ ...daily, careerPageType: "workable", consecutiveFailures: 9 }, refused, NOW)).toMatchObject({ status: "active", consecutiveFailures: 10 });
+    expect(wait(afterCheck({ ...daily, careerPageType: "workable", consecutiveFailures: 9 }, refused, NOW))).toBe(24);
+    expect(afterCheck({ ...daily, careerPageType: "lever", consecutiveFailures: 4 }, refused, NOW).status).toBe("failed");
+    expect(afterCheck({ ...daily, careerPageType: "workable", consecutiveFailures: 2 }, result({ outcome: "not_found" }), NOW).status).toBe("failed");
+  });
+
   it("stops pushing a site that blocks us: a day later once, then an admin looks", () => {
     const first = afterCheck(daily, result({ outcome: "blocked" }), NOW);
     expect(first.status).toBe("active");

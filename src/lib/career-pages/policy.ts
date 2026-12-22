@@ -37,7 +37,10 @@ export function isSuccess(outcome: FetchOutcome) {
   return outcome === "ok" || outcome === "not_modified";
 }
 
-export type CompanyCheckState = { status: CompanyStatus; consecutiveFailures: number; frequencyHours: number };
+export type CompanyCheckState = { status: CompanyStatus; consecutiveFailures: number; frequencyHours: number; careerPageType?: string };
+
+// Workable counts requests per computer, not per company: its "slow down" says nothing about the company asked, so
+// it never marks one failed.
 
 // What a company's record becomes after a check. A paused company stays paused whatever happened.
 export type CheckOutcome = Pick<FetchResult, "outcome" | "statusCode" | "error" | "retryAfterMs" | "crawlDelaySec" | "etag" | "lastModified" | "contentHash">;
@@ -59,7 +62,8 @@ export function afterCheck(company: CompanyCheckState, result: CheckOutcome, now
   const failures = company.consecutiveFailures + 1;
   const backoff = Math.min(rule.firstWaitMs * 2 ** (failures - 1), rule.maxWaitMs);
   const wait = Math.max(backoff, result.retryAfterMs ?? 0, (result.crawlDelaySec ?? 0) * 1000);
-  const failed = failures >= rule.failAfter;
+  const ourPace = result.outcome === "rate_limited" && company.careerPageType === "workable";
+  const failed = failures >= rule.failAfter && !ourPace;
   return {
     ...common,
     consecutiveFailures: failures,

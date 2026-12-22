@@ -65,4 +65,30 @@ describe.skipIf(!enabled)("scheduled checks in the demo database", () => {
     expect(stats.last24h.checks).toBeGreaterThanOrEqual(2);
     expect(stats.last24h.outcomes.ok).toBeGreaterThanOrEqual(2);
   });
+
+  it("leaves the other Workable companies for later once Workable asks us to slow down", async () => {
+    const { runDueChecks } = await import("../scheduler");
+    const { MonitoredCompany } = await import("@/models/MonitoredCompany");
+    const mine: string[] = [];
+    const routes: Record<string, () => Response> = {};
+    for (let i = 0; i < 6; i++) {
+      const token = `w${RUN}${i}`;
+      const c = await MonitoredCompany.create({
+        name: `Workable ${RUN} ${i}`,
+        careerPageUrl: `https://apply.workable.com/${token}`,
+        careerPageType: "workable",
+        atsToken: token,
+        nextCheckAt: new Date(Date.now() - 60_000),
+      });
+      mine.push(String(c._id));
+      routes[`https://apply.workable.com/api/v1/widget/accounts/${token}`] = () => new Response("", { status: 429 });
+    }
+    ids.push(...mine);
+    const { deps } = fakeDeps(routes);
+    const r = await runDueChecks({ only: mine, logos: false, concurrency: 3, publishLimit: 0 }, deps);
+    expect(r.checked).toBe(3);
+    const after = (await MonitoredCompany.find({ _id: { $in: mine } }).lean()) as unknown as { status: string; nextCheckAt: Date; consecutiveFailures: number }[];
+    expect(after.every((c) => c.status === "active" && c.nextCheckAt.getTime() > Date.now() + 50 * 60_000)).toBe(true);
+    expect(after.filter((c) => c.consecutiveFailures > 0)).toHaveLength(3);
+  });
 });

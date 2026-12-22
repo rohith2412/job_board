@@ -95,8 +95,12 @@ const nextSlot = new Map<string, number>();
 const DEFAULT_INTERVAL_MS = 1_000;
 
 // Hosts that share one rate limiter are spaced as one site: every company's Workday board sits behind the same
-// protection, which shows a bot check when it sees a burst across companies.
-const SHARED_HOSTS: { suffix: string; key: string; minIntervalMs: number }[] = [{ suffix: ".myworkdayjobs.com", key: "myworkdayjobs.com", minIntervalMs: 2_000 }];
+// protection, which shows a bot check when it sees a burst across companies, and Workable answers "slow down" after a
+// few hundred quick requests, whichever companies they were for.
+const SHARED_HOSTS: { suffix: string; key: string; minIntervalMs: number }[] = [
+  { suffix: ".myworkdayjobs.com", key: "myworkdayjobs.com", minIntervalMs: 2_000 },
+  { suffix: "apply.workable.com", key: "apply.workable.com", minIntervalMs: 3_000 },
+];
 export function spacingFor(host: string) {
   const shared = SHARED_HOSTS.find((h) => host.endsWith(h.suffix));
   return shared ? { key: shared.key, minIntervalMs: shared.minIntervalMs } : { key: host, minIntervalMs: 0 };

@@ -33,6 +33,7 @@ describe("boardsFromLinks", () => {
 
   it("spaces every company's Workday board as one site", () => {
     expect(spacingFor("nvidia.wd5.myworkdayjobs.com")).toEqual({ key: "myworkdayjobs.com", minIntervalMs: 2000 });
+    expect(spacingFor("apply.workable.com")).toEqual({ key: "apply.workable.com", minIntervalMs: 3000 });
     expect(spacingFor("boards-api.greenhouse.io")).toEqual({ key: "boards-api.greenhouse.io", minIntervalMs: 0 });
   });
 });
