@@ -8,6 +8,7 @@ import JobReview from "@/components/admin/JobReview";
 import CareerPages from "@/components/admin/CareerPages";
 import AiContentToggle from "@/components/admin/AiContentToggle";
 import FirewallPanel from "@/components/admin/FirewallPanel";
+import PaymentsPanel from "@/components/admin/PaymentsPanel";
 
 const ADMIN_EMAIL = "rohithra75@gmail.com";
 
@@ -81,7 +82,7 @@ const COUNTRY_NAMES: Record<string, string> = {
   NL: "Netherlands",
 };
 
-type Tab = "analytics" | "firewall" | "review" | "careers" | "users" | "bots" | "jobs" | "ratings" | "post" | "email";
+type Tab = "analytics" | "firewall" | "review" | "careers" | "users" | "bots" | "jobs" | "ratings" | "post" | "email" | "payments";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "analytics", label: "Analytics", icon: "chart" },
@@ -94,6 +95,7 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "ratings", label: "Ratings", icon: "star" },
   { key: "post", label: "Post Job", icon: "plus" },
   { key: "email", label: "Email", icon: "mail" },
+  { key: "payments", label: "Payments", icon: "card" },
 ];
 
 const PHONE_TABS = TABS.filter((t) => ["analytics", "review", "jobs", "users"].includes(t.key));
@@ -126,6 +128,8 @@ function TabIcon({ icon }: { icon: string }) {
       return <svg {...props}><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" /></svg>;
     case "shield":
       return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>;
+    case "card":
+      return <svg {...props}><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>;
     case "mail":
       return <svg {...props}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 01-2.06 0L2 7" /></svg>;
     default:
@@ -516,7 +520,7 @@ export default function AdminPage() {
 
         {/* Tab navigation */}
         <div className="hidden sm:block sticky top-0 z-30 bg-white dark:bg-zinc-900/60 border-b border-gray-100 dark:border-zinc-800 px-6">
-          <div className="flex gap-1 overflow-x-auto py-2 -mx-1">
+          <div className="flex flex-wrap gap-1 py-2 -mx-1">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -566,6 +570,7 @@ export default function AdminPage() {
         {error && <p className="mx-4 mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300 sm:mx-6">{error}</p>}
 
         {tab === "firewall" && <FirewallPanel />}
+        {tab === "payments" && <PaymentsPanel />}
         {tab === "review" && <JobReview />}
         {tab === "careers" && <CareerPages />}
 

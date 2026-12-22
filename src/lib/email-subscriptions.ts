@@ -1,0 +1,178 @@
+import { connection } from "next/server";
+import { getServerSession } from "next-auth";
+import Stripe from "stripe";
+import { isAdmin } from "@/lib/admin-auth";
+import { authOptions } from "@/lib/auth";
+import { usingDemoDatabase } from "@/lib/demo-db";
+import { EMAIL_PLANS } from "@/lib/email-plans";
+import { connectDB } from "@/lib/mongodb";
+import { paymentConfig } from "@/lib/payment-settings";
+import { EmailSubscription, type IEmailSubscription } from "@/models/EmailSubscription";
+
+// Plans for the hiring emails: who may see the list, and buying, renewing and cancelling through Stripe.
+// The keys come from Vercel or the admin page (payment-settings.ts).
+
+// Marks our checkouts and subscriptions in Stripe. Never put a `userId` beside it on a checkout: the job alerts'
+// webhook gives an alerts subscription to any checkout that has one.
+const PRODUCT = "hiring_emails";
+// A renewal reaches us moments after it's charged; Stripe keeps retrying for three days if we were down.
+const GRACE_MS = 3 * 86_400_000;
+
+// Stripe, or null when there is no key of the right kind: a test one in the demo, a live one on the live site.
+export async function emailsStripe(): Promise<Stripe | null> {
+  const { secretKey } = await paymentConfig();
+  return secretKey ? new Stripe(secretKey) : null;
+}
+
+// In the demo without a test key, buying is pretend: the plan is saved in the demo database and nothing is charged.
+export const pretendPayments = async () => usingDemoDatabase() && !(await emailsStripe());
+
+// The signed-in account, or null. In the demo someone signed out can try it too.
+export async function emailsAccount(): Promise<string | null> {
+  const email = (await getServerSession(authOptions))?.user?.email?.trim().toLowerCase();
+  return email || (usingDemoDatabase() ? "demo-visitor" : null);
+}
+
+type Saved = Pick<IEmailSubscription, "plan" | "status" | "paidUntil" | "endsAt" | "customerId" | "subscriptionId">;
+// "unpaid" is a renewal that failed: they need another card, not another plan.
+export function planState(s: Saved | null, now = Date.now()): "open" | "unpaid" | "none" {
+  if (!s || s.status === "ended") return "none";
+  if (s.status === "unpaid") return "unpaid";
+  return s.paidUntil.getTime() + GRACE_MS > now ? "open" : "none";
+}
+
+async function savedPlan(account: string): Promise<Saved | null> {
+  await connectDB();
+  return EmailSubscription.findOne({ account }).select("-_id plan status paidUntil endsAt customerId subscriptionId").lean<Saved>();
+}
+
+export type Access = { state: "hidden" | "none" | "unpaid" | "open"; plan: Saved | null };
+// What the visitor may see: nothing at all before the emails are on sale, the paywall, or the list. The admin always
+// sees the list on the live site; in the demo everyone goes through the paywall.
+export async function emailsAccess(): Promise<Access> {
+  await connection(); // depends on who asks and on today's date, so never part of a prerendered page
+  const demo = usingDemoDatabase();
+  if (!demo && (await isAdmin())) return { state: "open", plan: null };
+  if (!demo && !(await paymentConfig()).onSale) return { state: "hidden", plan: null };
+  const account = await emailsAccount();
+  const plan = account ? await savedPlan(account) : null;
+  return { state: planState(plan), plan };
+}
+
+// ---- Buying and managing ----
+
+// Where to send someone who picked a plan: Stripe's payment page, or the list if they already have it.
+export async function startCheckout(account: string, planId: unknown, origin: string): Promise<string> {
+  const plan = EMAIL_PLANS.find((p) => p.id === planId);
+  if (!plan) throw new Error("No such plan");
+  const saved = await savedPlan(account);
+  const state = planState(saved);
+  if (state === "open") return "/emails";
+  if (state === "unpaid") return openPortal(account, origin);
+
+  const stripe = await emailsStripe();
+  if (!stripe) {
+    if (!usingDemoDatabase()) throw new Error("No Stripe key is set");
+    const paidUntil = new Date();
+    paidUntil.setMonth(paidUntil.getMonth() + plan.months);
+    await EmailSubscription.updateOne({ account }, { $set: { plan: plan.id, status: "active", paidUntil, endsAt: null, customerId: "demo", subscriptionId: "demo", updatedAt: new Date() } }, { upsert: true });
+    return "/emails";
+  }
+  const metadata = { product: PRODUCT, account };
+  const checkout = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "usd",
+          unit_amount: plan.price * 100,
+          recurring: { interval: "month", interval_count: plan.months },
+          product_data: { name: `Reblet hiring emails, ${plan.name}` },
+        },
+      },
+    ],
+    // Someone coming back keeps their Stripe customer, so their receipts stay together.
+    ...(saved?.customerId.startsWith("cus_") ? { customer: saved.customerId } : { customer_email: account.includes("@") ? account : undefined }),
+    metadata,
+    subscription_data: { metadata },
+    success_url: `${origin}/api/emails/return?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/pricing`,
+  });
+  if (!checkout.url) throw new Error("Stripe returned no checkout address");
+  return checkout.url;
+}
+
+// Stripe's own page to change the card, see receipts or cancel. A pretend plan just ends.
+export async function openPortal(account: string, origin: string): Promise<string> {
+  const saved = await savedPlan(account);
+  if (!saved) return "/pricing";
+  const stripe = await emailsStripe();
+  if (saved.subscriptionId === "demo" || !stripe) {
+    if (!usingDemoDatabase()) throw new Error("No Stripe key is set");
+    await EmailSubscription.updateOne({ account }, { $set: { status: "ended", updatedAt: new Date() } });
+    return "/pricing";
+  }
+  return (await stripe.billingPortal.sessions.create({ customer: saved.customerId, return_url: `${origin}/api/emails/return` })).url;
+}
+
+// Back from that page: shows a cancelled plan as cancelled at once.
+export async function refreshPlan(account: string): Promise<void> {
+  const [saved, stripe] = await Promise.all([savedPlan(account), emailsStripe()]);
+  if (stripe && saved?.subscriptionId.startsWith("sub_")) await saveSubscription(await stripe.subscriptions.retrieve(saved.subscriptionId));
+}
+
+// ---- What Stripe tells us ----
+
+const idOf = (x: string | { id: string }) => (typeof x === "string" ? x : x.id);
+
+// Saves a subscription as Stripe has it now. Returns the account it's for, or null if it isn't one of ours.
+export async function saveSubscription(s: Stripe.Subscription): Promise<string | null> {
+  const account = s.metadata?.account, item = s.items.data[0];
+  if (s.metadata?.product !== PRODUCT || !account || !item) return null;
+  // Its first payment hasn't gone through: not a plan yet.
+  if (s.status === "incomplete") return null;
+  const status = s.status === "active" || s.status === "trialing" ? "active" : s.status === "past_due" || s.status === "unpaid" ? "unpaid" : "ended";
+  const paidUntil = new Date(item.current_period_end * 1000);
+  const fields = {
+    plan: item.price.recurring?.interval_count === 3 ? "quarter" : "month",
+    status,
+    paidUntil,
+    endsAt: s.cancel_at ? new Date(s.cancel_at * 1000) : s.cancel_at_period_end ? paidUntil : null,
+    customerId: idOf(s.customer),
+    subscriptionId: s.id,
+    updatedAt: new Date(),
+  };
+  await connectDB();
+  // Late news about an old subscription must not close the one they bought after it.
+  if (status === "active") await EmailSubscription.updateOne({ account }, { $set: fields }, { upsert: true });
+  else await EmailSubscription.updateOne({ account, subscriptionId: s.id }, { $set: fields });
+  return account;
+}
+
+// Back from paying: opens the list at once instead of waiting for Stripe's notice. Only for the account that paid.
+export async function finishCheckout(account: string, sessionId: string): Promise<boolean> {
+  const stripe = await emailsStripe();
+  if (!stripe || !/^cs_\w+$/.test(sessionId)) return false;
+  const checkout = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+  const s = checkout.subscription;
+  if (!s || typeof s === "string" || checkout.payment_status === "unpaid" || s.metadata?.account !== account) return false;
+  return (await saveSubscription(s)) === account;
+}
+
+// A notice from Stripe. Throws on a bad signature. Notices can come late, twice or out of order, so each one only says
+// which subscription to look at: what gets saved is how it stands in Stripe now.
+export async function receiveNotice(body: string, signature: string): Promise<void> {
+  const { secretKey, webhookSecret } = await paymentConfig();
+  if (!secretKey || !webhookSecret) throw new Error("Stripe is not set up for the hiring emails");
+  const stripe = new Stripe(secretKey);
+  const event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+  let id: string | null = null;
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+    const { metadata, subscription } = event.data.object;
+    if (metadata?.product === PRODUCT && subscription) id = idOf(subscription);
+  } else if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+    if (event.data.object.metadata?.product === PRODUCT) id = event.data.object.id;
+  }
+  if (id) await saveSubscription(await stripe.subscriptions.retrieve(id));
+}
