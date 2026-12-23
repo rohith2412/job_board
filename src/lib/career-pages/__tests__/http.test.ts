@@ -49,6 +49,12 @@ describe("safeGet", () => {
     expect(!r.ok && r.reason).toBe("too_large");
   });
 
+  it("gives up on a page that starts and never finishes, even when nothing ends its body", async () => {
+    const { deps } = fakeDeps({ "https://acme.io/stuck": () => new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array([60])) })) });
+    const r = await safeGet("https://acme.io/stuck", { timeoutMs: 50 }, deps);
+    expect(!r.ok && r.reason).toBe("timeout");
+  });
+
   it("reports a failed connection as a network error", async () => {
     const { deps } = fakeDeps({
       "https://acme.io/down": () => {

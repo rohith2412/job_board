@@ -90,8 +90,9 @@ function charsetOf(contentType: string) {
   return m ? m[1].toLowerCase() : "utf-8";
 }
 
-// Reads at most maxBytes of the body; null when it's longer.
-async function readCapped(res: Response, maxBytes: number): Promise<Uint8Array | null> {
+// Reads at most maxBytes of the body; null when it's longer. Gives up when the signal says so: Node normally ends the
+// body itself then, but a bug can leave it open (crash-guard.ts), and the read would wait for ever.
+async function readCapped(res: Response, maxBytes: number, signal: AbortSignal): Promise<Uint8Array | null> {
   const declared = Number(res.headers.get("content-length"));
   if (declared > maxBytes) {
     await res.body?.cancel().catch(() => {});
@@ -101,15 +102,26 @@ async function readCapped(res: Response, maxBytes: number): Promise<Uint8Array |
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel().catch(() => {});
-      return null;
+  let giveUp = () => {};
+  const timeUp = new Promise<never>((_, reject) => {
+    giveUp = () => reject(signal.reason);
+    if (signal.aborted) giveUp();
+    else signal.addEventListener("abort", giveUp, { once: true });
+  });
+  timeUp.catch(() => {});
+  try {
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), timeUp]);
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    signal.removeEventListener("abort", giveUp);
   }
   const out = new Uint8Array(size);
   let at = 0;
@@ -179,7 +191,7 @@ export async function safeGet(address: string, opts: RequestOptions = {}, deps: 
     }
     let raw: Uint8Array | null;
     try {
-      raw = await readCapped(res, maxBytes);
+      raw = await readCapped(res, maxBytes, signal);
     } catch (err) {
       const timedOut = signal.aborted;
       return { ok: false, reason: timedOut ? "timeout" : "network_error", error: timedOut ? `No answer within ${Math.round(timeoutMs / 1000)} s.` : String((err as Error)?.message ?? err).slice(0, 300), finalUrl: url.toString(), redirects };

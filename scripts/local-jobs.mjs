@@ -62,7 +62,24 @@ const { fillMissingLogos } = await jiti.import(`${root}/src/lib/career-pages/ide
 const { syncFeeds } = await jiti.import(`${root}/src/lib/job-review.ts`);
 const { recordRun } = await jiti.import(`${root}/src/lib/career-pages/runs.ts`);
 const { jobPageUrls, tellIndexNow } = await jiti.import(`${root}/src/lib/indexnow.ts`);
+const { isNodeAbortBug } = await jiti.import(`${root}/src/lib/career-pages/crash-guard.ts`);
 const mongoose = (await import("mongoose")).default;
+
+// Notes the page refreshes collected so far beside the logs, so a run that dies doesn't lose them: the next run sends
+// them. (Step 4 sends them and clears the note.)
+const keepRefreshes = () => {
+  if (demo) return;
+  const kept = state.unsentRefreshes ?? { paths: [], tags: [] };
+  state.unsentRefreshes = { paths: [...new Set([...kept.paths, ...refreshes.paths])], tags: [...new Set([...kept.tags, ...refreshes.tags])] };
+  writeFileSync(stateFile, JSON.stringify(state, null, 2));
+};
+let sending = false; // from step 4 on, the note is kept there
+process.on("uncaughtException", (err) => {
+  if (isNodeAbortBug(err)) return log("a request timed out in a way Node's fetch doesn't handle; carrying on");
+  log("failed:", err?.stack ?? err);
+  if (!sending) keepRefreshes();
+  process.exit(1);
+});
 
 log(`start${demo ? " (demo database)" : ""}${force ? " (forced)" : ""}`);
 const errors = [];
@@ -84,6 +101,7 @@ try {
     for (const k of ["checked", "newJobs", "closedJobs", "published"]) totals[k] += r[k];
     totals.companiesAdded += r.discovered?.added ?? 0;
     if (discover && round === 1) done("discover");
+    keepRefreshes();
     // Stop when nothing is due, or when a round got nowhere (and didn't just add companies to check).
     if (!r.stillDue || (!r.checked && !r.discovered?.added)) break;
   }
@@ -118,6 +136,8 @@ if (feeds && dueAfter("feeds", 24) && timeLeft() > 3 * 60_000) {
 
 // 4. Ask the site to refresh the pages that changed, in batches. What couldn't be sent (no internet, the site down)
 // is kept and sent with the next run, so a closed job's page never stays up.
+keepRefreshes();
+sending = true;
 const leftover = state.unsentRefreshes ?? { paths: [], tags: [] };
 const paths = [...new Set([...leftover.paths, ...refreshes.paths])];
 const tags = [...new Set([...leftover.tags, ...refreshes.tags])];
