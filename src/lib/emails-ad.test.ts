@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AD_REST_MS, adFits, adWait } from "./emails-ad";
+import { AD_REST_MS, adFits, adNext, adRetry, adWait } from "./emails-ad";
 
 const NOW = Date.UTC(2026, 11, 22, 12);
 
@@ -23,5 +23,18 @@ describe("the hiring emails ad", () => {
   it("shows across the site, but not where it sells itself or gets in the way", () => {
     for (const p of ["/", "/jobs", "/jobs/some-job", "/companies", "/blog/a", "/feed", "/news"]) expect(adFits(p), p).toBe(true);
     for (const p of ["/emails", "/pricing", "/login", "/admin", "/admin/team", "/notes", "/n/abc", "/dating/chat"]) expect(adFits(p), p).toBe(false);
+  });
+
+  it("shows to people without a plan and leaves people with one alone", () => {
+    expect(adNext("none", true)).toBe("show");
+    expect(adNext("open", true)).toBe("rest");
+    expect(adNext("unpaid", true)).toBe("rest");
+  });
+
+  it("asks again after a failed request, a failed download, or while not on sale", () => {
+    expect(adNext(null, true)).toBe("retry");
+    expect(adNext("none", false)).toBe("retry");
+    expect(adNext("hidden", true)).toBe("retry");
+    expect([0, 1, 2, 20].map(adRetry)).toEqual([5_000, 10_000, 20_000, 300_000]);
   });
 });

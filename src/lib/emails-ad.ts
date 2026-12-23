@@ -13,3 +13,13 @@ export function adWait(closedAt: number, now = Date.now()): number {
   if (!Number.isFinite(closedAt) || closedAt <= 0 || closedAt > now) return 0;
   return Math.max(0, closedAt + AD_REST_MS - now);
 }
+
+// What to do with the server's answer about this visitor. Only people with a plan are left alone for a while: no
+// answer, or emails that aren't on sale yet, says nothing about them, so it asks again.
+export function adNext(state: unknown, loaded: boolean): "show" | "rest" | "retry" {
+  if (state === "open" || state === "unpaid") return "rest";
+  return state === "none" && loaded ? "show" : "retry";
+}
+
+// How long until it asks again: 5 seconds, then twice as long each time, up to 5 minutes.
+export const adRetry = (failures: number) => Math.min(5_000 * 2 ** failures, 300_000);
