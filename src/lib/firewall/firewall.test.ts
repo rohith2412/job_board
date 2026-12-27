@@ -92,6 +92,29 @@ describe("fixed rules", () => {
   });
 });
 
+describe("Chrome versions", () => {
+  const on = (version: number, day: string) => refuse(person({ userAgent: CHROME.replace("156", String(version)), now: Date.parse(day) }));
+
+  it("lets the current Chrome and its betas in", () => {
+    // Real release dates; these people were refused when the rule assumed a new Chrome every four weeks.
+    expect(on(160, "2026-12-09")).toBe(null);
+    expect(on(160, "2026-12-27")).toBe(null);
+    expect(on(164, "2026-12-27")).toBe(null);
+    // Two weeks a version from here on.
+    expect(on(186, "2027-12-08")).toBe(null);
+  });
+
+  it("still refuses versions that can't exist yet", () => {
+    expect(on(190, "2026-12-27")).toBe("made-up Chrome version");
+    expect(on(999, "2027-12-08")).toBe("made-up Chrome version");
+  });
+
+  it("never judges a crawler by the Chrome version it names", () => {
+    const googlebot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/999.0.0.0 Safari/537.36";
+    expect(refuse(person({ userAgent: googlebot }))).toBe(null);
+  });
+});
+
 describe("crawlers", () => {
   it("knows who claims to be Google or Bing", () => {
     expect(claimedCrawler(GOOGLEBOT)).toBe("google");

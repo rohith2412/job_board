@@ -25,10 +25,11 @@ const TOOLS =
 export const DECLARED_BOT =
   /bot\b|bot\/|crawler|spider|slurp|facebookexternalhit|meta-externalagent|meta-webindexer|preview|embedly|whatsapp|telegram|discord|slack|twitter|linkedin|pinterest|vercel|lighthouse|pagespeed|google|bing|duckduck|yandex|applebot|perplexity|chatgpt|claude|anthropic|ccbot|amazonbot|feedfetcher|feedly|inoreader|validator/i;
 
-// The newest Chrome that exists today, a little ahead: Chrome 143 came out on 2 December 2025 and a new version
-// follows every four weeks. Betas run up to three versions ahead.
+// The newest Chrome that could exist today, with room to spare. Chrome 160 came out on 9 December 2026, and since
+// Chrome 153 a new version follows about every two weeks. Betas run ahead of that, and a schedule can speed up again
+// (this rule once assumed four weeks and refused everyone on Chrome 160), so the guess is kept eight versions ahead.
 export function newestChrome(now: number): number {
-  return 143 + Math.floor((now - Date.UTC(2025, 11, 2)) / (28 * 86_400_000)) + 3;
+  return 160 + Math.floor((now - Date.UTC(2026, 11, 9)) / (14 * 86_400_000)) + 8;
 }
 
 export type Visit = {
@@ -55,8 +56,9 @@ export function refuse({ path, ip, country, userAgent, secFetchMode = "", secChU
   if (TOOLS.test(userAgent) || /headless/i.test(secChUa)) return "tool";
 
   const chrome = Number(userAgent.match(/\bChrome\/(\d+)\./)?.[1] ?? 0);
-  if (chrome > newestChrome(now)) return "made-up Chrome version";
+  // Crawlers first: Googlebot names a Chrome version too, and it is checked by address instead (crawlers.ts).
   if (DECLARED_BOT.test(userAgent)) return null;
+  if (chrome > newestChrome(now)) return "made-up Chrome version";
 
   // Chrome and Edge 90+ send Sec-Fetch-* and Sec-CH-UA; Firefox 90+ sends Sec-Fetch-*; all send Accept-Language.
   const firefox = Number(userAgent.match(/\bFirefox\/(\d+)\./)?.[1] ?? 0);
