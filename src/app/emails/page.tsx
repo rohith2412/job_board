@@ -11,6 +11,7 @@ import { emailsAccess } from "@/lib/email-subscriptions";
 import { getHiringInboxes } from "@/lib/hiring-inboxes";
 import { CHOICES_COOKIE, inboxOptions, inboxRows, inboxShapes, parseInboxFilters } from "@/lib/inbox-filters";
 import { display } from "@/lib/landing-style";
+import { visitorPlace } from "@/lib/visitor";
 
 export const instant = false;
 
@@ -48,7 +49,7 @@ export default async function HiringEmailsPage({ searchParams }: { searchParams:
         <HomeBackground />
         <div className={PAGE}>
           {welcome}
-          <EmailQuestions shapes={inboxShapes(all)} here={countryName((head.get("x-vercel-ip-country") ?? "").toUpperCase())} />
+          <EmailQuestions shapes={inboxShapes(all)} here={countryName(visitorPlace(head).country.toUpperCase())} />
         </div>
       </main>
     );

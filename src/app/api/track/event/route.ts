@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { AnalyticsEvent } from "@/models/AnalyticsEvent";
 import { cleanId, cleanText, isBot } from "@/lib/user-agent";
+import { visitorPlace } from "@/lib/visitor";
 
 const OWNER_EMAILS = ["rohithra75@gmail.com", "rohithdevswe@gmail.com"];
 
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
       visitorId: cleanId(body.visitorId),
       sessionId: cleanId(body.sessionId),
       userEmail: email || undefined,
-      country: req.headers.get("x-vercel-ip-country") || undefined,
+      country: visitorPlace(req.headers).country || undefined,
       // Only clicks from real input count; a scripted click() arrives with human false.
       human: body.human === true,
       ...(body.internal === true || (email && OWNER_EMAILS.includes(email)) ? { internal: true } : {}),

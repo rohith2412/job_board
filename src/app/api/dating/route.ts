@@ -16,6 +16,7 @@ import {
   type IDatingMessage,
   type IDatingSession,
 } from "@/models/Dating";
+import { clientIp, visitorPlace } from "@/lib/visitor";
 
 // Anonymous 1-on-1 chat for /dating. The page polls GET for its state (which also matches waiting people)
 // and POSTs actions: start (or next), leave, message and report. Everything is stored (see models/Dating.ts);
@@ -43,29 +44,19 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const ago = (ms: number) => new Date(Date.now() - ms);
 
-function clientIp(req: NextRequest) {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "";
-}
-
 const isCountry = (c: unknown): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c);
 let devCountry: Promise<string> | null = null;
 
-// Vercel adds the visitor's approximate region and city from their IP address; they're stored, never shown.
+// The visitor's approximate region and city, from their IP address; they're stored, never shown.
 function ipPlace(req: NextRequest) {
-  const decode = (v: string | null) => {
-    try {
-      return decodeURIComponent(v || "").slice(0, 80);
-    } catch {
-      return "";
-    }
-  };
-  return { region: decode(req.headers.get("x-vercel-ip-country-region")), city: decode(req.headers.get("x-vercel-ip-city")) };
+  const { region, city } = visitorPlace(req.headers);
+  return { region: region.slice(0, 80), city: city.slice(0, 80) };
 }
 
-// Vercel adds the visitor's country from their IP address. Local dev has no Vercel in front of it, so there
+// Vercel or Cloudflare adds the visitor's country from their IP address. Local dev has neither in front of it, so there
 // it asks country.is (free, no key) for this machine's country once, so flags show while testing.
 async function ipCountry(req: NextRequest) {
-  const country = (req.headers.get("x-vercel-ip-country") || "").toUpperCase();
+  const country = visitorPlace(req.headers).country.toUpperCase();
   if (isCountry(country)) return country;
   if (process.env.NODE_ENV === "production") return "";
   devCountry ??= fetch("https://api.country.is/", { signal: AbortSignal.timeout(3000) })
@@ -204,7 +195,7 @@ export async function POST(req: NextRequest) {
     const gender = body?.gender === "male" || body?.gender === "female" ? body.gender : me?.gender;
     if (!gender) return json({ error: "Choose male or female" }, 400);
     if (body?.adult !== true && !me) return json({ error: "You must be 18 or older" }, 400);
-    const ip = clientIp(req);
+    const ip = clientIp(req.headers);
     const viewer = await getViewer().catch(() => null);
     const ipHash = ip ? sha(`${process.env.NEXTAUTH_SECRET ?? ""}:${ip}`) : "";
 

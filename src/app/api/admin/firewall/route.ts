@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
-import { clientIp } from "@/lib/blocked-ips";
 import { firewallMode } from "@/lib/firewall";
 import { reportingEnabled } from "@/lib/firewall/key";
 import { changeRules, firewallSummary, loadRules, type RuleChange } from "@/lib/firewall-store";
+import { clientIp, visitorPlace } from "@/lib/visitor";
 
 const RANGES = new Set([1, 7, 30]);
 const ACTIONS = new Set(["block", "unblock", "allow", "unallow", "blockCountry", "unblockCountry"]);
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       mode: firewallMode(),
       saving: reportingEnabled(),
       // So the admin can put their own address on the always-allow list.
-      you: { ip: clientIp(req.headers), country: req.headers.get("x-vercel-ip-country") ?? "" },
+      you: { ip: clientIp(req.headers), country: visitorPlace(req.headers).country },
     },
     { headers: { "Cache-Control": "no-store" } },
   );

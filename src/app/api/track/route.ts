@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { Visit } from "@/models/Visit";
 import { maybePublishDuePosts } from "@/lib/linkedin";
 import { cleanId, cleanText, isBot, parseUserAgent } from "@/lib/user-agent";
+import { clientIp, visitorPlace } from "@/lib/visitor";
 
 const OWNER_EMAILS = ["rohithra75@gmail.com", "rohithdevswe@gmail.com"];
 
@@ -21,18 +22,16 @@ export async function POST(req: NextRequest) {
 
     await connectDB();
 
-    const forwarded = req.headers.get("x-forwarded-for");
-    const ip = forwarded?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "";
-
-    const geoCity = req.headers.get("x-vercel-ip-city");
+    const ip = clientIp(req.headers);
+    const { country, region, city } = visitorPlace(req.headers);
     const session = await getServerSession(authOptions);
     const email = session?.user?.email;
 
     const visit = await Visit.create({
       path: cleanText(body.path, 300) || "/",
-      country: req.headers.get("x-vercel-ip-country") || "",
-      city: geoCity ? decodeURIComponent(geoCity) : "",
-      region: req.headers.get("x-vercel-ip-country-region") || "",
+      country,
+      city,
+      region,
       ip,
       userAgent,
       ...parseUserAgent(userAgent),

@@ -9,6 +9,7 @@ import { Post } from "@/models/Post";
 import { User } from "@/models/User";
 import { FeedStat } from "@/models/FeedStat";
 import { FeedSeen } from "@/models/FeedSeen";
+import { clientIp } from "@/lib/visitor";
 
 const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|embedly|python|curl|wget|httpclient|axios|node-fetch|phantom|selenium|puppeteer|playwright/i;
 const MAX_IMPRESSIONS = 50;
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   const authorOf = new Map(posts.map((p) => [String(p._id), p.author]));
 
   // Signed-in people are told apart by account, everyone else by a hash of their IP and browser.
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
+  const ip = clientIp(req.headers);
   const who = viewer ? `u:${viewer.id}` : `a:${ip}|${ua}`;
   const key = (what: string) => createHash("sha256").update(`${who}|${what}|${day}`).digest("base64url");
 

@@ -1,10 +1,10 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { clientIp } from "@/lib/blocked-ips";
 import { firewallMode, inspect, SLOW_DOWN, worthLogging } from "@/lib/firewall";
 import { currentRules, refreshRules } from "@/lib/firewall/admin-rules";
 import { neighbourhood } from "@/lib/firewall/ip";
 import { firewallKey, KEY_HEADER, reportingEnabled } from "@/lib/firewall/key";
 import { crawlerName, recordBlock, recordRequest, takeReport, type Report } from "@/lib/firewall/report";
+import { clientIp, visitorPlace } from "@/lib/visitor";
 
 // Sends what the firewall saw to the site's API, which saves it for the admin panel's Firewall tab.
 async function sendReport(url: string, key: string, report: Report) {
@@ -39,12 +39,12 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   }
 
   const ip = clientIp(h);
-  const country = h.get("x-vercel-ip-country") ?? "";
+  const country = visitorPlace(h).country;
   const userAgent = h.get("user-agent") ?? "";
   const reason = await inspect({
     path,
     ip,
-    // Set by Vercel from the visitor's address; absent when running locally.
+    // Set by Vercel or Cloudflare from the visitor's address; absent when running locally.
     country,
     userAgent,
     secFetchMode: h.get("sec-fetch-mode") ?? "",

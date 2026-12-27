@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, isBlockedIp } from "@/lib/blocked-ips";
+import { isBlockedIp } from "@/lib/blocked-ips";
+import { clientIp } from "@/lib/visitor";
 
 describe("blocked scrapers", () => {
   it("blocks the Singapore scraper's addresses and nothing else", () => {

@@ -10,6 +10,7 @@ import LinkGrid from "@/components/LinkGrid";
 import JobsFilter from "@/components/JobsFilter";
 import FeaturedStudentsStrip from "@/components/FeaturedStudentsStrip";
 import NewRoleToast from "@/components/NewRoleToast";
+import { visitorPlace } from "@/lib/visitor";
 
 export const instant = false;
 
@@ -51,7 +52,7 @@ export default async function JobsPage({
   // Nothing chosen: start on the last 24 hours in the visitor's country, less whatever they've cleared before. Shown in
   // place rather than by a redirect, so /jobs stays the address search engines know.
   const jar = await cookies();
-  const country = (await headers()).get("x-vercel-ip-country");
+  const country = visitorPlace(await headers()).country || null;
   // The choices they last made come back too (a cookie the filters write as they change), signed in or not.
   const saved = lastingChoices(new URLSearchParams(jar.get(SAVED)?.value ?? ""));
   // A first visit: ask which field they're after (search engines are never asked; the box checks that in the browser).

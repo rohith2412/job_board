@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
+import { visitorPlace } from "@/lib/visitor";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -10,9 +11,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const city = req.headers.get("x-vercel-ip-city");
-  const country = req.headers.get("x-vercel-ip-country");
-  const region = req.headers.get("x-vercel-ip-country-region");
+  const { city, country, region } = visitorPlace(req.headers);
 
   if (!city && !country) {
     return NextResponse.json({ ok: true, skipped: true });
@@ -22,9 +21,9 @@ export async function POST(req: NextRequest) {
   await User.updateOne(
     { email: session.user.email },
     {
-      lastLoginCity: city ? decodeURIComponent(city) : "",
-      lastLoginCountry: country || "",
-      lastLoginRegion: region || "",
+      lastLoginCity: city,
+      lastLoginCountry: country,
+      lastLoginRegion: region,
     }
   );
 

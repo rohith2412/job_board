@@ -1,7 +1,7 @@
 import mongoose, { Schema, models, type Types } from "mongoose";
 import { FETCH_OUTCOMES, type FetchOutcome } from "./MonitoredCompany";
 
-// One check of one company's career page: when, what came back and how long it took. Kept for 30 days.
+// One check of one company's career page: when, what came back and how long it took. Kept for 2 days.
 export interface IScrapeLog {
   company: Types.ObjectId;
   url: string;
@@ -59,7 +59,7 @@ const ScrapeLogSchema = new Schema<IScrapeLog>(
 ScrapeLogSchema.index({ company: 1, createdAt: -1 });
 // The dashboard sums the last day's checks.
 ScrapeLogSchema.index({ createdAt: -1 });
-// Old entries delete themselves after 30 days.
-ScrapeLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 86_400 });
+// Old entries delete themselves after 2 days: more than that fills the 512 MB database.
+ScrapeLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 2 * 86_400 });
 
 export const ScrapeLog = models.ScrapeLog || mongoose.model<IScrapeLog>("ScrapeLog", ScrapeLogSchema);

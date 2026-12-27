@@ -11,6 +11,8 @@ import { levelsCondition } from "@/lib/job-levels";
 import { buildPlaces, findPlace, LIST_ROLES, payRange, placeName, placesCondition, ROLE_BY_SLUG, roleCondition, type LabelRow, type ListFacts, type ListPlace, type PlaceInfo } from "@/lib/job-lists";
 import type { PlaceName } from "@/lib/place-search";
 import { readJobText } from "@/lib/job-text";
+import { companyAbout } from "@/lib/company-about";
+import { slugifyCompany } from "@/lib/utils";
 
 export interface JobFilters {
   search?: string;
@@ -285,16 +287,60 @@ export async function getCompanySummaries(): Promise<{ company: string; count: n
     .map((r) => ({ company: r._id, count: r.count, locations: r.locations.filter(Boolean).sort().slice(0, 8), newest: r.newest?.toISOString() }));
 }
 
-// One company's published jobs, for its page.
+// One company's published jobs, for its page, newest first. Without their text: hundreds of jobs' worth takes the
+// database seconds to send, and the page shows none of it.
 export async function getCompanyJobs(company: string) {
   "use cache";
   cacheLife("hours");
   await connectDB();
   const jobs = await SavedJob.find({ featured: true, company })
-    .select("slug title company location salary snippet experienceType createdAt")
-    .sort({ title: 1 })
+    .select("-_id slug title company location salary experienceType createdAt")
+    .sort({ createdAt: -1, _id: -1 })
     .lean();
   return JSON.parse(JSON.stringify(jobs));
+}
+
+// What the company says it does, from its newest job posts (lib/company-about.ts); null when none of them say.
+export async function getCompanyAbout(company: string): Promise<string | null> {
+  "use cache: remote";
+  cacheLife("days");
+  await connectDB();
+  const jobs = (await SavedJob.find({ company }).sort({ createdAt: -1 }).limit(25).select("-_id snippet").lean()) as unknown as { snippet?: string }[];
+  return companyAbout(company, jobs.map((j) => j.snippet ?? ""));
+}
+
+// Companies whose last open job closed within the last 30 days. Their pages stay up and say so, since the company is
+// likely to post again: a page that comes and goes loses its place in search each time.
+export type ClosedCompany = { company: string; closedAt: string; titles: string[] };
+export async function getJustClosedCompanies(): Promise<ClosedCompany[]> {
+  "use cache: remote";
+  cacheLife("hours");
+  await connectDB();
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const rows = await SavedJob.aggregate<{ _id: string; closedAt: Date; titles: string[] }>([
+    { $match: { featured: false, closedAt: { $gte: since } } },
+    { $sort: { closedAt: -1 } },
+    { $group: { _id: "$company", closedAt: { $max: "$closedAt" }, titles: { $push: "$title" } } },
+    { $project: { closedAt: 1, titles: { $slice: ["$titles", 6] } } },
+  ]);
+  const open = new Set((await getCompanySummaries()).map((c) => slugifyCompany(c.company)));
+  return rows.filter((r) => r._id && !open.has(slugifyCompany(r._id))).map((r) => ({ company: r._id, closedAt: r.closedAt.toISOString(), titles: r.titles }));
+}
+
+// The companies with the most open jobs in one role, one place, or both: shown as similar companies. One answer serves
+// every company page that asks for the same role and place.
+export async function getTopCompanies(listRole?: string, listPlace?: string): Promise<{ name: string; jobs: number }[]> {
+  "use cache: remote";
+  cacheLife("days");
+  await connectDB();
+  const query = await buildFilterQuery({ listRole, listPlace });
+  const rows = await SavedJob.aggregate<{ _id: string; jobs: number }>([
+    { $match: query },
+    { $group: { _id: "$company", jobs: { $sum: 1 } } },
+    { $sort: { jobs: -1, _id: 1 } },
+    { $limit: 40 },
+  ]);
+  return rows.filter((r) => r._id).map((r) => ({ name: r._id, jobs: r.jobs }));
 }
 
 // Jobs per sitemap file (lib/sitemap.ts).
