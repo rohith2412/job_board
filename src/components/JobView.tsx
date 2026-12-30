@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import EmailsListAd from "@/components/EmailsListAd";
 import PostedTime from "@/components/PostedTime";
 import ApplyButton from "@/components/ApplyButton";
 import SignInToApply from "@/components/SignInToApply";
@@ -196,6 +197,8 @@ export default function JobView({ id, slug, title, company, companySlug, logo, l
                 </dl>
                 {applyCta("sm")}
               </section>
+
+              <EmailsListAd side />
 
               {related.length > 0 && (
                 <section aria-labelledby="related-roles" className={`${CARD} p-5`}>

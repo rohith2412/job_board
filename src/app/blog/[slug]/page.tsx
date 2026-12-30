@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import EmailsCta from "@/components/EmailsCta";
 import { getPost, getAllPosts, type BlogPost } from "@/lib/blog";
+import { relatedEmailGuides } from "@/lib/blog-guides-emails";
 import { jsonLd } from "@/lib/post-seo";
 
 export const instant = false;
@@ -51,6 +54,7 @@ export default async function BlogPostPage({
   const { slug } = await params;
   const post = getPost(slug);
   if (!post) notFound();
+  const related = relatedEmailGuides(slug);
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#121214]">
@@ -108,6 +112,23 @@ export default async function BlogPostPage({
           ) : null}
         </div>
 
+        {related.length > 0 && (
+          <nav aria-labelledby="more" className="mt-14">
+            <h2 id="more" className="text-lg font-semibold tracking-tight text-gray-900 dark:text-zinc-100">
+              More on emailing employers
+            </h2>
+            <ul className="mt-3 divide-y divide-gray-100 dark:divide-white/10">
+              {related.map((g) => (
+                <li key={g.slug}>
+                  <Link href={`/blog/${g.slug}`} prefetch={false} className="block py-3 text-[15px] text-gray-700 hover:text-green-600 dark:text-zinc-300 dark:hover:text-green-400">
+                    {g.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
         <div className="mt-16 pt-8 border-t border-gray-100 dark:border-white/10">
           <p className="text-gray-500 text-sm dark:text-zinc-400">
             Currently looking?{" "}
@@ -125,7 +146,7 @@ const SITE = "https://www.reblet.com";
 
 // Plain text for structured data: markdown links keep their words, bold markers go.
 function plain(text: string) {
-  return text.replace(/\[(.+?)\]\((.+?)\)/g, "$1").replace(/\*\*(.+?)\*\*/g, "$1");
+  return text.replace(/\[([^[\]]+)\]\((.+?)\)/g, "$1").replace(/\*\*(.+?)\*\*/g, "$1");
 }
 
 // Article and breadcrumb data for every post, plus FAQPage data when the post answers questions.
@@ -215,14 +236,32 @@ function BlogContent({ content }: { content: string }) {
           </table>
         </div>
       );
-    } else if (block.startsWith("- ") || block.startsWith("1. ")) {
-      const isOrdered = block.startsWith("1. ");
+    } else if (block === "[[emails]]") {
+      elements.push(
+        <Suspense key={i} fallback={null}>
+          <EmailsCta />
+        </Suspense>
+      );
+    } else if (block.startsWith(">")) {
+      // An email to copy: lines starting ">", with a bare ">" between its paragraphs.
+      const paragraphs = block.split("\n").map((l) => l.replace(/^>\s?/, "")).join("\n").split("\n\n");
+      elements.push(
+        <blockquote key={i} className="not-prose my-6 space-y-3 border-l-2 border-green-600 bg-gray-50 px-5 py-4 text-[15px] leading-relaxed text-gray-700 dark:border-green-400 dark:bg-white/5 dark:text-zinc-300">
+          {paragraphs.map((p, pi) => (
+            <p key={pi} className="whitespace-pre-line" dangerouslySetInnerHTML={{ __html: renderInline(p) }} />
+          ))}
+        </blockquote>
+      );
+    } else if (block.startsWith("- ") || /^\d+\. /.test(block)) {
+      // A list can carry on the count of the one before it.
+      const first = parseInt(block, 10);
+      const isOrdered = !Number.isNaN(first);
       const items = block.split("\n").map((line) =>
         line.replace(/^(?:-|\d+[.)])\s*/, "")
       );
       const Tag = isOrdered ? "ol" : "ul";
       elements.push(
-        <Tag key={i}>
+        <Tag key={i} {...(isOrdered && first !== 1 && { start: first })}>
           {items.map((item, li) => (
             <li key={li} dangerouslySetInnerHTML={{ __html: renderInline(item) }} />
           ))}
@@ -241,5 +280,5 @@ function BlogContent({ content }: { content: string }) {
 function renderInline(text: string): string {
   return text
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>');
+    .replace(/\[([^[\]]+)\]\((.+?)\)/g, '<a href="$2">$1</a>');
 }

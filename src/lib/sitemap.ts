@@ -6,6 +6,7 @@ import type { MetadataRoute } from "next";
 import { getCompanySummaries, getLastJobAdded, getPlaces, getRoleCounts, getRolePlaceCounts, getSitemapJobCount, getSitemapJobs, SITEMAP_CHUNK } from "@/lib/data";
 import { MIN_COMBO_JOBS, MIN_LIST_JOBS } from "@/lib/job-lists";
 import { companyRows, letterPath, lettersWith } from "@/lib/company-list";
+import { getSalaries } from "@/lib/salaries";
 import { slugifyCompany } from "@/lib/utils";
 import { getAllPosts } from "@/lib/blog";
 import { getIndexablePosts, getIndexableTopics, postUrl, profileUrl, topicUrl, SITE_URL } from "@/lib/post-seo";
@@ -66,7 +67,7 @@ export async function jobEntries(chunk: number): Promise<Entry[]> {
 // Everything but the jobs. Dates are when a page last gained something; pages with no such date carry none, since
 // Google stops trusting dates that always say "today".
 export async function pageEntries(): Promise<Entry[]> {
-  const [companies, places, roles, combos, posts, topics, changed] = await Promise.all([getCompanySummaries(), getPlaces(), getRoleCounts(), getRolePlaceCounts(), getIndexablePosts(), getIndexableTopics(), getLastJobAdded()]);
+  const [companies, places, roles, combos, posts, topics, changed, { salaries }] = await Promise.all([getCompanySummaries(), getPlaces(), getRoleCounts(), getRolePlaceCounts(), getIndexablePosts(), getIndexableTopics(), getLastJobAdded(), getSalaries()]);
   const page = (path: string, newest?: string): Entry => ({ url: `${SITE_URL}${path}`, ...(newest && { lastModified: new Date(newest) }) });
   const newest = changed ?? undefined;
 
@@ -74,12 +75,13 @@ export async function pageEntries(): Promise<Entry[]> {
     page("/", newest),
     page("/jobs", newest),
     page("/feed", posts[0]?.lastModified),
-    ...["/jobs/internships", "/jobs/new-grad", "/jobs/remote", "/jobs/roles", "/jobs/in", "/companies", "/hiring-report"].map((p) => page(p, newest)),
+    ...["/jobs/internships", "/jobs/new-grad", "/jobs/remote", "/jobs/roles", "/jobs/in", "/companies", "/salaries", "/hiring-report"].map((p) => page(p, newest)),
     ...["/employers", "/blog", "/about", "/contact"].map((p) => page(p)),
   ];
 
   // Only lists with enough jobs; the rest ask to stay out of search until they have more.
   const listPages: Entry[] = [
+    ...salaries.find.roles.map((r) => page(`/salaries/${r.slug}`, salaries.asOf)),
     ...roles.filter((r) => r.jobs >= MIN_LIST_JOBS).map((r) => page(`/jobs/roles/${r.slug}`, r.newest)),
     ...places.filter((p) => p.jobs >= MIN_LIST_JOBS).map((p) => page(`/jobs/in/${p.slug}`, p.newest)),
     ...combos.filter((c) => c.jobs >= MIN_COMBO_JOBS).map((c) => page(`/jobs/roles/${c.slug}/${c.place}`, c.newest)),

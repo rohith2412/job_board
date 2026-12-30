@@ -20,6 +20,7 @@ const ICONS: Record<string, string> = {
   profile: "M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z",
   analytics: "M3 3v18h18M7 15l4-4 3 3 6-6",
   money: "M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
+  salaries: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   plus: "M12 5v14M5 12h14",
   notes: "M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4",
   community: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75",
@@ -145,6 +146,7 @@ export default function FeedShell({ children, guides }: { children: React.ReactN
   const items: NavItem[] = [
     { href: "/feed", label: "Home", icon: "home", match: (p, t) => p === "/feed" && t !== "saved" },
     { href: "/jobs", label: "Jobs", icon: "jobs", match: (p) => p.startsWith("/jobs") },
+    { href: "/salaries", label: "Salaries", icon: "salaries", match: (p) => p.startsWith("/salaries") },
     { href: "/notifications", label: "Notifications", icon: "bell", match: (p) => p === "/notifications" },
     { href: "/feed/messages", label: "Messages", icon: "messages", match: (p) => p.startsWith("/feed/messages"), badge: unreadChats },
     { href: "/feed/communities", label: "Communities", icon: "community", match: (p) => p.startsWith("/feed/communities") || p.startsWith("/feed/c/") },

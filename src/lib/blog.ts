@@ -1,4 +1,5 @@
 import { decemberGuides } from "./blog-guides-dec-2026";
+import { emailGuides } from "./blog-guides-emails";
 
 export interface BlogPost {
   slug: string;
@@ -16,6 +17,7 @@ export interface BlogPost {
 }
 
 export const posts: BlogPost[] = [
+  ...emailGuides,
   ...decemberGuides,
   {
     slug: "how-to-ask-for-a-referral-linkedin-email-templates",

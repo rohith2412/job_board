@@ -13,6 +13,7 @@ import PageTracker from "@/components/PageTracker";
 import LocationTracker from "@/components/LocationTracker";
 import CookieConsent from "@/components/CookieConsent";
 import EmailsAd from "@/components/EmailsAd";
+import EmailsBar from "@/components/EmailsBar";
 import FeaturedSpotlight from "@/components/FeaturedSpotlight";
 import SessionProvider from "@/components/SessionProvider";
 import Footer from "@/components/Footer";
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SessionProvider>
           <DemoBanner />
           <SiteChrome>
+            <EmailsBar />
             <Navbar />
             <FeaturedSpotlight />
           </SiteChrome>

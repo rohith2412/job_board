@@ -9,6 +9,7 @@ import { topicOf } from "@/lib/topics";
 import Composer from "@/components/feed/Composer";
 import FeedList from "@/components/feed/FeedList";
 import PhotoNudge from "@/components/feed/PhotoNudge";
+import SalariesCard from "@/components/feed/SalariesCard";
 import { useHideOnScroll } from "@/components/feed/useHideOnScroll";
 
 const TABS = [
@@ -165,6 +166,8 @@ export default function FeedPage() {
           </Link>
         </div>
       ))}
+
+      {!saved && !q && !topic && <SalariesCard />}
 
       <FeedList
         key={JSON.stringify(query)}

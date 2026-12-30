@@ -9,8 +9,12 @@ import { listIntro, MIN_LIST_JOBS, payRange, ROLE_BY_SLUG, roleJobs } from "@/li
 import { companyFacts, companyQuestions, others, type CompanyJob } from "@/lib/company-facts";
 import { placePath, rolePath } from "@/lib/list-links";
 import { prettyLocation } from "@/lib/place-names";
+import { companyPay } from "@/lib/salaries";
+import { lockedPayJsonLd } from "@/lib/salary-text";
 import CompanyJobs from "@/components/CompanyJobs";
 import LinkGrid, { type GridLink } from "@/components/LinkGrid";
+import { SignInForPay } from "@/components/Pay";
+import { PayBars, PayHeadline } from "@/components/SalaryParts";
 
 // The biggest companies have hundreds of jobs. The newest are listed here; the rest are a click away on /jobs.
 const SHOWN = 100;
@@ -78,6 +82,7 @@ export default async function CompanyPage({ params }: Props) {
   if (!company) notFound();
   const { name, closed, open, logo, about, similar, places } = company;
   const facts = companyFacts(open);
+  const pay = companyPay(open);
 
   const intro = closed
     ? `${name} has no open jobs listed right now. The last one closed on ${day(closed.closedAt)}. New ones show up here when the company posts them.`
@@ -111,6 +116,7 @@ export default async function CompanyPage({ params }: Props) {
   return (
     <main className="min-h-screen bg-white dark:bg-[#121214]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd([["Companies", "/companies"], [name, `/companies/${slug}`]])) }} />
+      {pay && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(lockedPayJsonLd({ name: `${name} Jobs & Careers`, path: `/companies/${slug}` })) }} />}
       <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:max-w-6xl">
         <nav aria-label="Breadcrumb" className="mb-5 flex gap-x-2 text-sm text-gray-500 dark:text-zinc-400">
           <Link href="/companies" prefetch={false} className="hover:text-gray-900 hover:underline dark:hover:text-zinc-100">Companies</Link>
@@ -167,6 +173,15 @@ export default async function CompanyPage({ params }: Props) {
             </Link>
           )}
         </section>
+
+        {pay && (
+          <section id="pay" className="mt-12 scroll-mt-24">
+            <h2 className="border-b-2 border-gray-900 pb-3 text-base font-bold text-gray-900 dark:border-white dark:text-zinc-100">What {name} pays</h2>
+            <PayHeadline group={pay} currency={pay.currency} hourly={false} note=" From its job posts, not reported by employees." />
+            <SignInForPay className="mt-6" />
+            {pay.roles.length > 0 && <div className="mt-4"><PayBars rows={pay.roles.slice(0, 10).map((r) => ({ ...r, href: `/salaries/${r.slug}` }))} currency={pay.currency} hourly={false} /></div>}
+          </section>
+        )}
 
         <div className="mt-12 flex flex-col gap-10">
           <LinkGrid title="Similar companies hiring now" links={companyLinks(similar)} more={{ href: "/companies", label: "All companies" }} />

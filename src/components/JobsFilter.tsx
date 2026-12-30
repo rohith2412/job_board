@@ -11,6 +11,7 @@ import { formatSalary } from "@/lib/utils";
 import { ROLE_SUGGESTIONS } from "@/lib/job-roles";
 import { clearedBetween, rememberChoices, rememberCleared } from "@/lib/jobs-start";
 import AskField from "./AskField";
+import EmailsListAd from "./EmailsListAd";
 import LocationBox from "./LocationBox";
 
 interface Job {
@@ -401,11 +402,14 @@ export default function JobsFilter({
               )}
             </div>
           ) : (
-            <ul>
-              {jobs.map((job) => (
-                <JobRow key={job.slug} job={job} now={now} gate={gate} />
-              ))}
-            </ul>
+            <>
+              <EmailsListAd />
+              <ul>
+                {jobs.map((job) => (
+                  <JobRow key={job.slug} job={job} now={now} gate={gate} />
+                ))}
+              </ul>
+            </>
           )}
 
           {totalPages > 1 && (

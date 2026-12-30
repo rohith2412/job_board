@@ -7,6 +7,10 @@ export const AD_REST_MS = 20 * 60_000;
 const NOT_ON = /^\/(emails|pricing|login|welcome|unsubscribe|admin|notes|n|dating)(\/|$)/;
 export const adFits = (pathname: string) => !NOT_ON.test(pathname);
 
+// The job lists and the Salaries pages, which carry the same ad (EmailsListAd.tsx): no pop-up there. A job's own page has it.
+const JOB_LIST = /^\/jobs\/?$|^\/jobs\/(internships|new-grad|remote)\/?$|^\/jobs\/(roles|in)\/.|^\/salaries(\/|$)/;
+export const popUpFits = (pathname: string) => adFits(pathname) && !JOB_LIST.test(pathname);
+
 // How long until it may show, given when it was last closed (0: now). A time in the future means the device's clock was
 // changed, so it's ignored rather than hiding the ad for good.
 export function adWait(closedAt: number, now = Date.now()): number {

@@ -48,15 +48,18 @@ async function savedPlan(account: string): Promise<Saved | null> {
 }
 
 export type Access = { state: "hidden" | "none" | "unpaid" | "open"; plan: Saved | null; signedIn: boolean };
-// What the visitor may see: the paywall, or the list if they have a plan (the admin too). Before the emails are on sale
-// there's nothing to see, except for the admin, who can try the paywall. Taking them off sale only stops new plans:
-// people who pay keep the list.
+// What the visitor may see: the paywall, or the list if they have a plan. The admin gets the list without one on the live
+// site, on sale or not (`plan` is then null); in the demo they get the paywall like everyone, to try it. Before the
+// emails are on sale nobody else sees anything. Taking them off sale only stops new plans: people who pay keep the list.
 export async function emailsAccess(): Promise<Access> {
   await connection(); // depends on who asks and on today's date, so never part of a prerendered page
   const account = await emailsAccount();
   const plan = account ? await savedPlan(account) : null;
   const state = planState(plan), signedIn = Boolean(account) && account !== DEMO_VISITOR;
-  if (state === "none" && !usingDemoDatabase() && !(await paymentConfig()).onSale && !(await isAdmin())) return { state: "hidden", plan: null, signedIn };
+  if (state !== "open" && !usingDemoDatabase()) {
+    if (await isAdmin()) return { state: "open", plan: null, signedIn };
+    if (state === "none" && !(await paymentConfig()).onSale) return { state: "hidden", plan: null, signedIn };
+  }
   return { state, plan, signedIn };
 }
 

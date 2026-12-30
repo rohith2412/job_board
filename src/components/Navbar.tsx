@@ -32,7 +32,7 @@ function NavbarContent() {
 
   return (
     <header className={`sticky top-0 z-40 border-b border-gray-100 bg-white/80 backdrop-blur-xl backdrop-saturate-150 dark:border-zinc-800 ${onHome || onLoginPage || onEmails ? "dark:bg-black/80" : "dark:bg-[#121214]/80"}`}>
-      <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onTracker ? "mx-auto max-w-7xl" : onWideJobPage || onRecruiterLanding || onLoginPage || onEmails ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
+      <div className={`flex h-[calc(var(--header-h)-1px)] items-center justify-between px-4 sm:px-6 ${onFeedPages ? "w-full" : onTracker ? "mx-auto max-w-7xl" : onWideJobPage || onRecruiterLanding || onLoginPage || onEmails || pathname?.startsWith("/salaries") ? "mx-auto max-w-2xl lg:max-w-6xl" : "mx-auto max-w-2xl"}`}>
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         {onFeedPages && (
           <button
@@ -113,7 +113,7 @@ function NavbarContent() {
             <Link
               // Back to this page after signing in.
               href={pathname && pathname !== "/" ? `/login?callbackUrl=${encodeURIComponent(pathname)}` : "/login"}
-              className="press inline-flex h-9 items-center whitespace-nowrap rounded-full bg-gray-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-zinc-200"
+              className="press inline-flex h-9 items-center whitespace-nowrap rounded-full bg-black px-4 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-gray-900 dark:hover:bg-zinc-200"
             >
               Sign in
             </Link>

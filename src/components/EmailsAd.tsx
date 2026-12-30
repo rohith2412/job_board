@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { adFits, adNext, adRetry, adWait } from "@/lib/emails-ad";
+import { adNext, adRetry, adWait, popUpFits } from "@/lib/emails-ad";
 import { RAW_KEYS } from "@/lib/storage";
 import { setRaw, useHydrated, useRawStored } from "@/lib/storage/react";
 
-// When the ad for the hiring emails shows: a pop-up in the middle of any page, for anyone who could buy a plan. Closing
+// When the ad for the hiring emails shows: a pop-up in the middle of any page but the job lists, for anyone who could buy a plan. Closing
 // it, or opening the plans, puts it away for 20 minutes on this device. Crawlers never see it. EmailsAdBox.tsx is its look.
 
 // Just enough for the page to appear first.
@@ -29,7 +29,7 @@ const EmailsAdBox = dynamic(loadBox, { ssr: false });
 
 export default function EmailsAd() {
   const hydrated = useHydrated();
-  const fits = adFits(usePathname() ?? "");
+  const fits = popUpFits(usePathname() ?? "");
   const answered = Boolean(useRawStored(RAW_KEYS.cookieConsent));
   const stored = Number(useRawStored(RAW_KEYS.emailsAdClosedAt)) || 0;
   // Also kept here, for browsers that don't let the site store anything.

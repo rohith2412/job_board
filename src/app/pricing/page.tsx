@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const PERKS = ["Every kind of job, every country", "The open jobs beside every email", "Company inboxes, and the contact named in a job post"];
+const PERKS = ["Sorted by kind of job, industry and country", "The open jobs beside every email", "Company inboxes, and the contact named in a job post"];
 const BAR = "h-3.5 bg-gray-900/20 dark:bg-white/25";
 
 // The list as it looks behind the paywall. Only the logos are real: the rest is plain bars, so there is nothing in the

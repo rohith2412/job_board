@@ -29,13 +29,13 @@ const n = (x: number) => x.toLocaleString("en-US");
 export default async function HiringEmailsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, jar, head, { state, plan }] = await Promise.all([searchParams, cookies(), headers(), emailsAccess()]);
   if (state === "hidden") notFound();
-  // Only for people with a plan: everyone else gets the paywall, whatever address they came with.
-  if (state !== "open" || !plan) redirect("/pricing");
+  // Only for people with a plan, and the admin (who has none): everyone else gets the paywall, whatever address they came with.
+  if (state !== "open") redirect("/pricing");
   const all = await getHiringInboxes();
   // The address first, then what they chose last time. Neither: a first visit, so ask.
   const filters = parseInboxFilters(params) ?? parseInboxFilters(Object.fromEntries(new URLSearchParams(jar.get(CHOICES_COOKIE)?.value ?? "")));
 
-  const demo = plan.subscriptionId === "demo";
+  const demo = plan?.subscriptionId === "demo";
   // Straight from paying.
   const welcome = params.welcome && (
     <p role="status" className="mb-6 border border-gray-900/15 px-4 py-3 text-base font-medium leading-snug text-gray-900 dark:border-white/20 dark:text-white">
@@ -62,7 +62,7 @@ export default async function HiringEmailsPage({ searchParams }: { searchParams:
           {n(all.length)} emails at {n(new Set(all.map((i) => i.company)).size)} companies, with the jobs they have open now.
         </p>
         <EmailTable rows={inboxRows(all, filters)} filters={filters} options={inboxOptions(all, filters)} />
-        <PlanLine text={`${EMAIL_PLANS.find((p) => p.id === plan.plan)!.name} plan. ${plan.endsAt ? `Ends on ${day(plan.endsAt)}` : `Renews on ${day(plan.paidUntil)}`}.`} pretend={demo} />
+        {plan && <PlanLine text={`${EMAIL_PLANS.find((p) => p.id === plan.plan)!.name} plan. ${plan.endsAt ? `Ends on ${day(plan.endsAt)}` : `Renews on ${day(plan.paidUntil)}`}.`} pretend={demo} />}
       </div>
     </main>
   );

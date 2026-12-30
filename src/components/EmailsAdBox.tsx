@@ -3,12 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import PixelBlast from "@/components/reactbits/PixelBlast";
-import { EMAIL_PLANS, type EmailPlan } from "@/lib/email-plans";
+import { EMAIL_PLANS, MONTHLY_PLAN, planSaving } from "@/lib/email-plans";
 import { FRAME, display } from "@/lib/landing-style";
-
-// What a plan saves against paying the monthly price for as long. Real money off, not a made-up "was" price.
-const monthly = EMAIL_PLANS.find((p) => p.months === 1)!;
-const saving = (p: EmailPlan) => monthly.price * p.months - p.price;
 
 // The look of the hiring emails' ad (EmailsAd.tsx decides when it shows): the landing page's black or white box, thin
 // lines, headline and big numbers, over slow pixels in the same ink, which don't react to the mouse. Only the X closes
@@ -60,9 +56,9 @@ export default function EmailsAdBox({ onClose }: { onClose: () => void }) {
               <dt className="text-base leading-tight text-gray-700 dark:text-zinc-300">{p.name}</dt>
               <dd className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className={`${display.className} text-[32px] font-semibold leading-tight tracking-tight tabular-nums`}>${p.price}</span>
-                {saving(p) > 0 && <span className="bg-gray-900 px-2 py-0.5 text-sm font-semibold text-white [text-shadow:none] dark:bg-white dark:text-black">Save ${saving(p)}</span>}
+                {planSaving(p) > 0 && <span className="bg-gray-900 px-2 py-0.5 text-sm font-semibold text-white [text-shadow:none] dark:bg-white dark:text-black">Save ${planSaving(p)}</span>}
               </dd>
-              <dd className="mt-0.5 text-sm leading-tight text-gray-700 dark:text-zinc-300">{saving(p) > 0 ? `Instead of $${monthly.price * p.months} paid monthly` : "Cancel anytime"}</dd>
+              <dd className="mt-0.5 text-sm leading-tight text-gray-700 dark:text-zinc-300">{planSaving(p) > 0 ? `Instead of $${MONTHLY_PLAN.price * p.months} paid monthly` : "Cancel anytime"}</dd>
             </div>
           ))}
         </dl>

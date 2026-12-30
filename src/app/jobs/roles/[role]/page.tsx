@@ -40,6 +40,7 @@ export default async function RolePage({ params, searchParams }: Props) {
       links={[
         { title: `${jobs} by city`, links: cities },
         { title: `${jobs} by state, province and country`, links: regions },
+        { title: "What they pay", links: [{ href: `/salaries/${role.slug}`, label: `${role.name} salaries` }] },
         { title: "Other roles", links: roles },
       ]}
     />

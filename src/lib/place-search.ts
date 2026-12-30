@@ -4,7 +4,7 @@
 export type PlaceName = [name: string, code?: string];
 
 // What people type for a place that is written another way in the list.
-const ALSO: Record<string, string> = {
+export const ALSO: Record<string, string> = {
   us: "United States", usa: "United States", america: "United States",
   uk: "United Kingdom", britain: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom",
   uae: "United Arab Emirates", holland: "Netherlands",

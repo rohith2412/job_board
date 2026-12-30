@@ -12,6 +12,7 @@ vi.mock("@/models/EmailSubscription", () => ({ EmailSubscription: { findOne: () 
 
 const { emailsAccess, emailsAccount, emailsStripe, planState } = await import("@/lib/email-subscriptions");
 const { encrypt } = await import("@/lib/secret-box");
+const { GET: access } = await import("@/app/api/emails/access/route");
 const { POST: checkout } = await import("@/app/api/emails/checkout/route");
 const { POST: portal } = await import("@/app/api/emails/portal/route");
 const { GET: comeBack, POST: checkPayment } = await import("@/app/api/emails/return/route");
@@ -28,14 +29,23 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("who sees the hiring emails", () => {
-  it("nobody before they're on sale, and the admin gets the paywall too", async () => {
+  it("nobody before they're on sale, except the admin", async () => {
     state.email = "a@example.com";
     expect((await emailsAccess()).state).toBe("hidden");
     expect((await checkout(post({ plan: "month" }))).status).toBe(404);
     state.admin = true;
-    expect((await emailsAccess()).state).toBe("none");
+    expect(await emailsAccess()).toMatchObject({ state: "open", plan: null });
     state.saved = plan();
+    expect(await emailsAccess()).toMatchObject({ state: "open", plan: { subscriptionId: "sub_1" } });
+  });
+  it("the admin skips the paywall on the live site, but not in the demo", async () => {
+    Object.assign(state, { email: "a@example.com", admin: true, settings: { onSale: true } });
     expect((await emailsAccess()).state).toBe("open");
+    expect(await (await access()).json()).toEqual({ state: "open", manage: false });
+    state.demo = true;
+    expect((await emailsAccess()).state).toBe("none");
+    Object.assign(state, { demo: false, admin: false });
+    expect((await emailsAccess()).state).toBe("none");
   });
   it("people who pay keep them when they're taken off sale", async () => {
     Object.assign(state, { email: "a@example.com", saved: plan(), settings: { onSale: false } });

@@ -15,6 +15,9 @@ const uri = new URL(env.MONGODB_URI);
 uri.pathname = "/job_board_demo";
 env.MONGODB_URI = uri.toString();
 env.NEXT_PUBLIC_DEMO_MODE = "1";
+// Every tab here comes from the same address, so a few of them reloading would get you refused for 30 minutes.
+// Run with FIREWALL_MODE=block to try the firewall itself.
+env.FIREWALL_MODE = process.env.FIREWALL_MODE ?? "off";
 // Full job descriptions: a local file in place of Cloudflare D1.
 Object.assign(env, await startDemoD1(`${root}/.local-jobs/demo-d1.sqlite`));
 spawn("npx", ["next", "dev", "-p", "3000"], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => process.exit(c ?? 0));

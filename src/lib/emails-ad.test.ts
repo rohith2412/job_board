@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AD_REST_MS, adFits, adNext, adRetry, adWait } from "./emails-ad";
+import { AD_REST_MS, adFits, adNext, adRetry, adWait, popUpFits } from "./emails-ad";
 
 const NOW = Date.UTC(2026, 11, 22, 12);
 
@@ -23,6 +23,12 @@ describe("the hiring emails ad", () => {
   it("shows across the site, but not where it sells itself or gets in the way", () => {
     for (const p of ["/", "/jobs", "/jobs/some-job", "/companies", "/blog/a", "/feed", "/news"]) expect(adFits(p), p).toBe(true);
     for (const p of ["/emails", "/pricing", "/login", "/admin", "/admin/team", "/notes", "/n/abc", "/dating/chat"]) expect(adFits(p), p).toBe(false);
+  });
+
+  it("doesn't pop up over the job lists, which show the same ad", () => {
+    for (const p of ["/jobs", "/jobs/internships", "/jobs/new-grad", "/jobs/remote", "/jobs/roles/data", "/jobs/roles/data/texas", "/jobs/in/canada", "/salaries", "/salaries/software-engineer"]) expect(popUpFits(p), p).toBe(false);
+    for (const p of ["/", "/jobs/some-job", "/jobs/remote-support-agent-at-acme", "/jobs/in", "/jobs/roles", "/feed"]) expect(popUpFits(p), p).toBe(true);
+    expect(popUpFits("/pricing")).toBe(false);
   });
 
   it("shows to people without a plan and leaves people with one alone", () => {

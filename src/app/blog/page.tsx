@@ -5,11 +5,11 @@ import { getAllPosts } from "@/lib/blog";
 export const metadata: Metadata = {
   title: "Blog | Reblet",
   description:
-    "Internship guides, salary breakdowns, and job search advice for software engineers.",
+    "How to email employers, internship guides, salary breakdowns and job search advice.",
   openGraph: {
     title: "Reblet Blog",
     description:
-      "Internship guides, salary breakdowns, and job search advice for software engineers.",
+      "How to email employers, internship guides, salary breakdowns and job search advice.",
     type: "website",
     url: "https://www.reblet.com/blog",
     siteName: "Reblet",
@@ -29,8 +29,8 @@ export default function BlogPage() {
           Blog
         </h1>
         <p className="text-gray-500 mt-3 text-base dark:text-zinc-400">
-          Internship guides, salary breakdowns, and job search stuff we
-          wish someone told us earlier.
+          Who to email and what to say, internship guides, salary breakdowns,
+          and job search stuff we wish someone told us earlier.
         </p>
 
         <div className="mt-12 flex flex-col gap-10">
