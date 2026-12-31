@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Your applications | Reblet</title>
+    <style>
+      body { margin: 0; background: #fff; color: #111; font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 680px; margin: 0 auto; padding: 40px 20px 140px; }
+      h1 { margin: 0 0 8px; font-size: 28px; }
+      p { margin: 0; color: #555; }
+      button { font: inherit; cursor: pointer; }
+      button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+      .link { padding: 0; border: 0; background: none; color: #111; text-decoration: underline; }
+      .go { flex: none; min-width: 92px; height: 38px; border: 2px solid #000; background: #fff; font-weight: 600; }
+      ul { margin: 28px 0 0; padding: 0; list-style: none; }
+      li { display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #ddd; }
+      li > input { width: 20px; height: 20px; margin: 3px 0 0; accent-color: #000; flex: none; }
+      li > div { min-width: 0; flex: 1; }
+      .title { font-weight: 600; overflow-wrap: anywhere; }
+      .good { color: #15803d; }
+      .warn { color: #b45309; }
+      .row { display: flex; gap: 16px; justify-content: space-between; align-items: start; }
+      summary { cursor: pointer; font-size: 14px; margin-top: 6px; }
+      dl { margin: 8px 0 0; font-size: 14px; }
+      dt { color: #555; }
+      dd { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+      footer { position: fixed; inset: auto 0 0; padding: 16px 20px; background: #fff; border-top: 2px solid #000; }
+      footer button { display: block; width: 100%; max-width: 680px; height: 52px; margin: 0 auto; border: 0; background: #000; color: #fff; font-weight: 600; }
+      footer button:disabled { background: #999; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your applications</h1>
+      <p id="intro"></p>
+      <p><button id="details" class="link" type="button">Edit my details</button></p>
+      <ul id="list"></ul>
+    </main>
+    <footer><button id="apply" type="button" disabled></button></footer>
+    <script src="apply.js"></script>
+  </body>
+</html>

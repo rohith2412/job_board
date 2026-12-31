@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Reblet: fill job applications",
-  "version": "0.2.0",
-  "description": "Press Apply on Reblet and fill in the company's form with your saved details and resume. You check it and press Submit.",
+  "version": "0.3.0",
+  "description": "Press Apply on Reblet jobs. Reblet fills in each company's form, shows you the list, and sends them when you say so.",
   "icons": {
     "128": "icon.png"
   },
   "action": {
-    "default_title": "Your details for job applications",
+    "default_title": "Your applications",
     "default_icon": "icon.png"
   },
   "options_ui": {

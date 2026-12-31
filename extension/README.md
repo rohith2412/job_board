@@ -1,15 +1,17 @@
 # Reblet's Chrome extension
 
-Press Apply on a Reblet job: the company's page opens with a small Reblet box that opens the application form and fills
-it in with your saved details and resume. It never presses Submit.
+Press Apply on Reblet jobs: each company's page opens, and its form is opened and filled in with your saved details and
+resume. The list (`apply.html`) shows every one with its answers. "Apply to all" sends the ones that are complete.
+Nothing is sent before that press.
 
 To try it: open `chrome://extensions`, turn on Developer mode, press "Load unpacked" and choose this folder. After a
 change, press the reload arrow there.
 
-- `background.js`: follows the tabs opened by Reblet's Apply button, and adds the box to those only.
+- `background.js`: follows the tabs opened by Reblet's Apply button, keeps the list, and sends on "Apply to all".
+- `apply.html`, `apply.js`: the list.
 - `details.html`, `details.js`: where people save their details. They stay in the browser (`chrome.storage.local`).
 - `match.js`: which detail a field asks for. When unsure, none. Tested by `match.test.ts`.
-- `fill.js`: finds the form, fills it in, and lists the required questions left.
-- `panel.js`: the box.
+- `fill.js`: finds the form, fills it in, and reads back its answers and the required questions left.
+- `panel.js`: runs on the company's page, and shows the small box there.
 
 It asks for access to all sites because companies' application pages are on thousands of addresses.

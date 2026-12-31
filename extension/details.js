@@ -36,7 +36,7 @@ form.addEventListener("submit", async (e) => {
     resume = next;
     form.elements.resume.value = "";
     showResume();
-    message.textContent = "Saved. Press Apply on a job on Reblet, then tap “Fill in this form”.";
+    message.textContent = "Saved. Now press Apply on jobs on Reblet. Click the Reblet icon to see them all and send them.";
   } catch (err) {
     console.error(err);
     message.textContent = "Couldn't save. Try again.";

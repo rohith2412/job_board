@@ -1,5 +1,5 @@
-// Fills a job application form with the saved details. It never presses Submit, never changes something that's
-// already filled in, and leaves every question it isn't sure of to the person.
+// Fills a job application form with the saved details. It never changes something that's already filled in, and leaves
+// every question it isn't sure of to the person. It presses Submit only when panel.js passes on their "Apply to all".
 (() => {
   const { matchField, matchPlace, isApply } = globalThis.rebletMatch;
 
@@ -95,27 +95,23 @@
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  // Gives back the name of the resume it attached, or null.
   async function fill(form, details) {
     const values = { ...details, fullName: [details.firstName, details.lastName].filter(Boolean).join(" ") };
-    let filled = 0;
     for (const el of fields(form)) {
       if (["file", "checkbox", "radio"].includes(el.type) || el.disabled || el instanceof HTMLSelectElement) continue;
       const key = keyOf(el);
       const value = key && values[key];
       if (!value || el.value || picked(el)) continue;
-      if (isPicker(el)) {
-        if (key === "location" && (await pickPlace(el, value))) filled++;
-      } else {
-        type(el, value);
-        filled++;
-      }
+      if (!isPicker(el)) type(el, value);
+      else if (key === "location") await pickPlace(el, value);
     }
     const input = resumeInput(form);
     if (input && !input.disabled && !input.files.length && details.resume) {
       attach(input, details.resume);
-      filled++;
+      return details.resume.name;
     }
-    return filled;
+    return null;
   }
 
   // Required questions still without an answer, for the panel to list. Ones switched off count too: Greenhouse does that
@@ -136,5 +132,34 @@
     return out;
   }
 
-  globalThis.rebletFill = { findForm, applyButton, fill, missing };
+  const hasFile = (form, name) => fields(form).some((el) => el.type === "file" && [...el.files].some((f) => f.name === name)) || form.textContent.includes(name);
+
+  // Some pages upload the file and drop the box. It's not there yet, or failed, while they still show an upload bar or
+  // an empty resume box.
+  const uploading = (form, name) => !hasFile(form, name) && Boolean(form.querySelector('[role="progressbar"]') || resumeInput(form)?.files.length === 0);
+
+  // What the form says now, for the person to read before it's sent.
+  function answers(form) {
+    return fields(form).flatMap((el) => {
+      const choice = ["radio", "checkbox"].includes(el.type);
+      if (choice && !el.checked) return [];
+      const group = choice ? el.closest("fieldset, [role=group], [role=radiogroup]") : null;
+      const question = group?.querySelector("legend")?.textContent || group?.getAttribute("aria-label") || labelOf(el);
+      const shown = el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="multi-value"]')?.textContent;
+      const value = el.type === "file" ? [...el.files].map((f) => f.name).join(", ") : choice ? (group ? labelOf(el) : "Yes") : el instanceof HTMLSelectElement ? (el.value && el.selectedOptions[0]?.textContent) : el.value || shown;
+      return value ? [[(el.type === "file" ? "File" : question.replace(/\s*[*✱]\s*$/, "")).slice(0, 200), value.trim().slice(0, 1000)]] : [];
+    });
+  }
+
+  function submitButton(form) {
+    const buttons = [...form.querySelectorAll('button, input[type="submit"]')].filter((el) => !el.disabled && el.getClientRects().length > 0);
+    const says = (el) => (el.textContent || el.value).replace(/\s+/g, " ").trim();
+    return buttons.find((el) => /^(submit|send)( my| your)?( application)?$/i.test(says(el))) ?? (form.tagName === "FORM" ? buttons.find((el) => el.type === "submit" && isApply(says(el))) : null) ?? null;
+  }
+
+  // The company's page says the application arrived. Only asked after sending.
+  const thanked = () =>
+    !findForm() && /thank(s| you) for (applying|your (application|interest|submission))|application (has been |was )?(successfully )?(submitted|received|sent)|(received|submitted) your application/i.test(document.body.innerText);
+
+  globalThis.rebletFill = { findForm, applyButton, fill, missing, answers, hasFile, uploading, submitButton, thanked };
 })();
