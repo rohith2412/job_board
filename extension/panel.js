@@ -83,7 +83,7 @@
               })),
             )),
           ]
-        : [say("Ready. Nothing is sent until you say so.")]),
+        : [say(state?.auto ? "Ready. Reblet sends this one by itself." : "Ready. Nothing is sent until you say so.")]),
       list(),
       edit(),
     );

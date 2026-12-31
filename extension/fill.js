@@ -53,6 +53,8 @@
   // Types the place and picks it from the suggestions, or clears the box when no one suggestion fits.
   async function pickPlace(el, place) {
     el.focus();
+    // Chrome doesn't say a box has focus while its window is behind another one.
+    if (!document.hasFocus()) el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     type(el, place.split(",")[0].trim());
     // Greenhouse opens its suggestions when a key is let go.
     el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));

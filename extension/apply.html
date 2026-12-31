@@ -25,6 +25,8 @@
       dl { margin: 8px 0 0; font-size: 14px; }
       dt { color: #555; }
       dd { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+      #run { margin-top: 24px; padding: 16px; border: 2px solid #000; }
+      #run p { color: #111; }
       footer { position: fixed; inset: auto 0 0; padding: 16px 20px; background: #fff; border-top: 2px solid #000; }
       footer button { display: block; width: 100%; max-width: 680px; height: 52px; margin: 0 auto; border: 0; background: #000; color: #fff; font-weight: 600; }
       footer button:disabled { background: #999; cursor: default; }
@@ -35,6 +37,7 @@
       <h1>Your applications</h1>
       <p id="intro"></p>
       <p><button id="details" class="link" type="button">Edit my details</button></p>
+      <div id="run" hidden></div>
       <ul id="list"></ul>
     </main>
     <footer><button id="apply" type="button" disabled></button></footer>

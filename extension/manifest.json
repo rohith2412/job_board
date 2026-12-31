@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Reblet: fill job applications",
-  "version": "0.3.0",
-  "description": "Press Apply on Reblet jobs. Reblet fills in each company's form, shows you the list, and sends them when you say so.",
+  "version": "0.4.0",
+  "description": "Applies to jobs on Reblet for you: fills in each company's form with your saved details and sends it when you say so.",
   "icons": {
     "128": "icon.png"
   },
@@ -20,10 +20,23 @@
   "permissions": [
     "storage",
     "scripting",
-    "webNavigation"
+    "webNavigation",
+    "alarms"
   ],
   "host_permissions": [
     "https://*/*",
     "http://localhost:3000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.reblet.com/*",
+        "https://reblet.com/*",
+        "http://localhost:3000/*"
+      ],
+      "js": [
+        "start.js"
+      ]
+    }
   ]
 }

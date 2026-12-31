@@ -2,12 +2,16 @@
 
 Press Apply on Reblet jobs: each company's page opens, and its form is opened and filled in with your saved details and
 resume. The list (`apply.html`) shows every one with its answers. "Apply to all" sends the ones that are complete.
-Nothing is sent before that press.
+Nothing is sent before a press.
+
+"Start applying", in the box on Reblet's job lists, does it all: it goes through the list, and sends each complete form by
+itself until it reaches the number chosen. Jobs with questions left stay open for the person.
 
 To try it: open `chrome://extensions`, turn on Developer mode, press "Load unpacked" and choose this folder. After a
 change, press the reload arrow there.
 
-- `background.js`: follows the tabs opened by Reblet's Apply button, keeps the list, and sends on "Apply to all".
+- `start.js`: the box on Reblet's job lists.
+- `background.js`: goes through the jobs after "Start applying". Also follows the tabs opened by Reblet's Apply button, keeps the list, and sends on "Apply to all".
 - `apply.html`, `apply.js`: the list.
 - `details.html`, `details.js`: where people save their details. They stay in the browser (`chrome.storage.local`).
 - `match.js`: which detail a field asks for. When unsure, none. Tested by `match.test.ts`.
