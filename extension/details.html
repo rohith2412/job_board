@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Your details | Reblet</title>
+    <style>
+      body { margin: 0; background: #fff; color: #111; font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 560px; margin: 0 auto; padding: 40px 20px 80px; }
+      h1 { margin: 0 0 8px; font-size: 28px; }
+      p { margin: 0 0 24px; color: #555; }
+      form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+      label { display: block; font-size: 14px; font-weight: 600; }
+      .wide { grid-column: 1 / -1; }
+      small { display: block; font-weight: 400; color: #555; }
+      input { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid #999; font: inherit; font-weight: 400; }
+      input:focus-visible, button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+      button { height: 48px; border: 2px solid #000; background: #000; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      button.plain { background: #fff; color: #b91c1c; border-color: #b91c1c; }
+      #message { min-height: 24px; margin: 0; color: #111; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <p>Saved only in this browser. Reblet's servers never get them. They go into an application form when you tap "Fill in this form". Many forms upload your resume at that moment; the rest is sent when you press Submit.</p>
+      <form id="form">
+        <label>First name<input name="firstName" autocomplete="given-name" required /></label>
+        <label>Last name<input name="lastName" autocomplete="family-name" required /></label>
+        <label class="wide">Preferred name (optional)<input name="preferredName" /></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" placeholder="+1 416 555 0100" /></label>
+        <label class="wide">Where you live<small>City, state or province, country. Written in full, so the right city is picked.</small><input name="location" placeholder="Toronto, Ontario, Canada" /></label>
+        <label class="wide">LinkedIn<input name="linkedin" type="url" placeholder="https://www.linkedin.com/in/you" /></label>
+        <label>GitHub<input name="github" type="url" placeholder="https://github.com/you" /></label>
+        <label>Website<input name="website" type="url" placeholder="https://you.com" /></label>
+        <label class="wide">Resume<small id="resume-name">PDF or Word, up to 5 MB</small><input name="resume" type="file" accept=".pdf,.doc,.docx" /></label>
+        <button class="wide">Save</button>
+        <p id="message" class="wide" role="status"></p>
+        <button id="clear" type="button" class="wide plain">Delete my details from this browser</button>
+      </form>
+    </main>
+    <script src="details.js"></script>
+  </body>
+</html>
