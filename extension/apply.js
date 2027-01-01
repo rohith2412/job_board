@@ -1,4 +1,6 @@
 // The list of jobs whose forms are filled in, and the one button that sends them.
+if (window !== window.top) document.documentElement.classList.add("framed");
+
 const list = document.getElementById("list");
 const intro = document.getElementById("intro");
 const apply = document.getElementById("apply");
@@ -81,6 +83,6 @@ apply.addEventListener("click", () => {
   apply.disabled = true;
   if (seen.length) chrome.runtime.sendMessage({ type: "apply-all", seen });
 });
-document.getElementById("details").addEventListener("click", () => chrome.runtime.sendMessage({ type: "open-details" }));
+document.getElementById("details").addEventListener("click", () => (window === window.top ? chrome.runtime.sendMessage({ type: "open-details" }) : window.open("details.html", "_self")));
 chrome.storage.session.onChanged.addListener(draw);
 draw();

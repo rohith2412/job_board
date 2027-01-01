@@ -13,7 +13,8 @@ change, press the reload arrow there.
 - `start.js`: the box on Reblet's job lists.
 - `background.js`: goes through the jobs after "Start applying". Also follows the tabs opened by Reblet's Apply button, keeps the list, and sends on "Apply to all".
 - `apply.html`, `apply.js`: the list.
-- `details.html`, `details.js`: where people save their details. They stay in the browser (`chrome.storage.local`).
+- `read-file.js`, `resume.js`: read the details from a resume, in the browser. `vendor/` is Mozilla's pdf.js, unchanged.
+- `details.html`, `details.js`: where people upload it and check the details. They stay in the browser (`chrome.storage.local`).
 - `match.js`: which detail a field asks for. When unsure, none. Tested by `match.test.ts`.
 - `fill.js`: finds the form, fills it in, and reads back its answers and the required questions left.
 - `panel.js`: runs on the company's page, and shows the small box there.

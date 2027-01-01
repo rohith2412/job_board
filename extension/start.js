@@ -22,6 +22,9 @@
     select { padding: 5px 8px; border: 1px solid #000; background: #fff; }
     .small { font-size: 12.5px; color: #444; }
     .foot { margin: 12px 0 0; }
+    .back { margin-bottom: 8px; }
+    .wide { width: 420px; }
+    iframe { display: block; width: 100%; height: min(560px, calc(100vh - 220px)); border: 0; background: #fff; }
     .tab { position: fixed; right: 16px; bottom: 96px; z-index: 2147483000; padding: 10px 14px; background: #fff; border: 2px solid #000; box-shadow: 0 3px 0 0 #000; font: 600 14px system-ui, sans-serif; }
   `;
   const h = (tag, props = {}, ...children) => {
@@ -71,6 +74,7 @@
   let small = false;
   let limit = 10;
   let note = "";
+  let view = "start"; // or "details" or "list", which are the extension's own pages in a frame, out of this page's reach.
   let drawn = "";
 
   async function start(e) {
@@ -94,7 +98,11 @@
     }
     const [{ details }, run] = await Promise.all([chrome.storage.local.get("details"), tell({ type: "run" })]);
     const chosen = roles().map((r) => [r.textContent, r.getAttribute("aria-pressed") === "true"]);
-    const key = JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume)]);
+    const going = run?.status === "running";
+    const needed = !details?.email || !details.resume;
+    const shown = needed && !going ? "details" : view;
+    // A frame is left alone while it's open, or what they typed in it would go.
+    const key = !small && shown !== "start" ? `frame ${shown} ${needed}` : JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume)]);
     if (host?.isConnected && key === drawn) return;
     drawn = key;
     if (!host?.isConnected) {
@@ -104,25 +112,26 @@
     }
     const set = (...parts) => root.replaceChildren(h("style", { textContent: STYLE }), ...parts);
     const redraw = () => ((drawn = ""), draw());
-    const going = run?.status === "running";
     if (small) return set(button("tab", going ? `Applying: ${run.sent} of ${run.limit} sent` : "Apply for me", () => ((small = false), redraw())));
 
     const hide = button("", "✕", () => ((small = true), redraw()));
     hide.setAttribute("aria-label", "Make smaller");
     const top = (title) => h("div", { className: "top" }, h("b", { textContent: title }), hide);
-    const list = () => button("link", "See all my applications", () => tell({ type: "open-list" }));
+    const go = (to) => () => ((view = to), redraw());
+    if (shown !== "start") {
+      const frame = h("iframe", { src: chrome.runtime.getURL(shown === "list" ? "apply.html" : "details.html"), title: shown === "list" ? "Your applications" : "Your details" });
+      return set(h("div", { className: "box wide" }, top(needed ? "Let Reblet apply for you" : ""), ...(needed ? [] : [button("link back", "← Back", go("start"))]), frame));
+    }
+    const list = () => button("link", "See all my applications", go("list"));
     const counts = () => `${run.sent} of ${run.limit} sent. ${run.needs} need you, ${run.skipped} skipped.`;
 
     if (going) return set(h("div", { className: "box" }, top("Applying for you"), say(counts()), ...(run.now ? [say(`Now: ${run.now}`)] : []), button("main", "Stop", () => tell({ type: "run-stop" })), h("p", { className: "foot" }, list())));
-
-    if (!details?.email || !details.resume)
-      return set(h("div", { className: "box" }, top("Let Reblet apply for you"), say("First save your details and resume. You do this once."), button("main", "Add my details", () => tell({ type: "open-details" }))));
 
     const number = h("select", { onchange: (e) => ((limit = Number(e.target.value)), redraw()) }, ...[5, 10, 25, 50].map((n) => h("option", { value: n, textContent: `${n} jobs`, selected: n === limit })));
     set(
       h("div", { className: "box" },
         top("Let Reblet apply for you"),
-        ...(run ? [say(`${run.why} ${counts()}`), h("p", {}, list())] : []),
+        ...(run ? [say(`${run.why} ${counts()}`)] : []),
         ...(chosen.length ? [say("I'm interested in", "name"), h("div", { className: "chips" }, ...roles().map((r) => {
           const chip = button("", r.textContent, () => r.click());
           chip.setAttribute("aria-pressed", r.getAttribute("aria-pressed"));
@@ -131,10 +140,18 @@
         h("label", {}, "Apply to", number),
         ...(note ? [say(note)] : []),
         button("main", "Start applying", start),
+        h("p", { className: "foot" }, button("link", "Edit my details", go("details")), " · ", list()),
         say(`When you press Start, Reblet sends your details and resume to up to ${limit} companies in this list, without showing you each one first. Jobs with questions it can't answer are left for you. You can stop anytime.`, "small foot"),
       ),
     );
   }
+  // Saved: on to picking the jobs.
+  chrome.storage.local.onChanged.addListener(({ details }) => {
+    if (!details?.newValue || details.newValue.savedAt === details.oldValue?.savedAt) return;
+    view = "start";
+    drawn = "";
+    draw();
+  });
   draw();
   setInterval(draw, 1000);
 })();

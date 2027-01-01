@@ -9,22 +9,33 @@
       main { max-width: 560px; margin: 0 auto; padding: 40px 20px 80px; }
       h1 { margin: 0 0 8px; font-size: 28px; }
       p { margin: 0 0 24px; color: #555; }
-      form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+      form, #fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
       label { display: block; font-size: 14px; font-weight: 600; }
+      #fields[hidden] { display: none; }
+      .drop { padding: 16px; border: 2px dashed #000; }
       .wide { grid-column: 1 / -1; }
       small { display: block; font-weight: 400; color: #555; }
       input { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid #999; font: inherit; font-weight: 400; }
       input:focus-visible, button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
       button { height: 48px; border: 2px solid #000; background: #000; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      button.link { height: auto; border: 0; background: none; color: #111; font-weight: 400; text-align: left; padding: 0; text-decoration: underline; }
       button.plain { background: #fff; color: #b91c1c; border-color: #b91c1c; }
       #message { min-height: 24px; margin: 0; color: #111; font-weight: 600; }
+      /* Inside the box on Reblet's job lists. */
+      .framed main { padding: 4px 2px 20px; }
+      .framed h1 { font-size: 20px; }
+      .framed p { margin-bottom: 14px; font-size: 14px; }
     </style>
   </head>
   <body>
     <main>
       <h1>Your details</h1>
-      <p>Saved only in this browser. Reblet's servers never get them. When you press Apply on a Reblet job, they're filled in on the company's form by themselves. Many forms upload your resume at that moment; the rest is sent when you press Apply to all, or by itself after you press Start applying.</p>
+      <p>Your details are read from your resume. They're saved only in this browser, never on Reblet's servers. Companies get them when a form is filled in and sent; many forms take the resume as soon as it's filled in.</p>
       <form id="form">
+        <label class="wide drop">Upload your resume<small id="resume-name">PDF or Word, up to 5 MB</small><input name="resume" type="file" accept=".pdf,.doc,.docx" /></label>
+        <p id="message" class="wide" role="status"></p>
+        <button id="by-hand" type="button" class="wide link">Fill in by hand instead</button>
+        <div id="fields" class="wide" hidden>
         <label>First name<input name="firstName" autocomplete="given-name" required /></label>
         <label>Last name<input name="lastName" autocomplete="family-name" required /></label>
         <label class="wide">Preferred name (optional)<input name="preferredName" /></label>
@@ -34,12 +45,11 @@
         <label class="wide">LinkedIn<input name="linkedin" type="url" placeholder="https://www.linkedin.com/in/you" /></label>
         <label>GitHub<input name="github" type="url" placeholder="https://github.com/you" /></label>
         <label>Website<input name="website" type="url" placeholder="https://you.com" /></label>
-        <label class="wide">Resume<small id="resume-name">PDF or Word, up to 5 MB</small><input name="resume" type="file" accept=".pdf,.doc,.docx" /></label>
         <button class="wide">Save</button>
-        <p id="message" class="wide" role="status"></p>
         <button id="clear" type="button" class="wide plain">Delete my details from this browser</button>
+        </div>
       </form>
     </main>
-    <script src="details.js"></script>
+    <script type="module" src="details.js"></script>
   </body>
 </html>

@@ -9,7 +9,7 @@ async function openPage(page) {
   await chrome.tabs.update(tab.tabId, { active: true });
   await chrome.windows.update(tab.windowId, { focused: true });
 }
-chrome.runtime.onInstalled.addListener(({ reason }) => reason === "install" && openPage(DETAILS));
+chrome.runtime.onInstalled.addListener(({ reason }) => reason === "install" && chrome.tabs.create({ url: "https://www.reblet.com/jobs" }));
 chrome.action.onClicked.addListener(() => openPage(LIST));
 
 // One record per followed tab, kept until the tab or the browser closes. Changes run one at a time.

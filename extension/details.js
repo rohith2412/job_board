@@ -1,4 +1,9 @@
-// The page where people save their details. They stay in this browser's storage for the extension.
+// Where people upload their resume and check the details read from it: a page of its own, and inside the box on Reblet's
+// job lists. Everything stays in this browser's storage for the extension.
+import { readResume } from "./read-file.js";
+import { findDetails } from "./resume.js";
+
+if (window !== window.top) document.documentElement.classList.add("framed");
 const form = document.getElementById("form");
 const message = document.getElementById("message");
 const resumeName = document.getElementById("resume-name");
@@ -6,6 +11,33 @@ const RESUME_HINT = resumeName.textContent;
 const MAX_RESUME = 5 * 1024 * 1024;
 const TEXT = ["firstName", "lastName", "preferredName", "email", "phone", "location", "linkedin", "github", "website"];
 let resume = null;
+
+const fields = document.getElementById("fields");
+const byHand = document.getElementById("by-hand");
+function showFields() {
+  fields.hidden = false;
+  byHand.hidden = true;
+}
+byHand.addEventListener("click", showFields);
+
+// What a resume says goes into the empty boxes only, so nothing they typed is lost.
+form.elements.resume.addEventListener("change", async () => {
+  const file = form.elements.resume.files[0];
+  if (!file) return;
+  if (file.size > MAX_RESUME) return void (message.textContent = "The resume has to be under 5 MB.");
+  message.textContent = "Reading your resume…";
+  let found = {};
+  try {
+    const { lines, links } = await readResume(file);
+    found = findDetails(lines, links);
+  } catch (err) {
+    console.error("[Reblet]", err);
+  }
+  if (form.elements.resume.files[0] !== file) return; // They picked another in the meantime.
+  for (const [key, value] of Object.entries(found)) if (!form.elements[key].value) form.elements[key].value = value;
+  showFields();
+  message.textContent = Object.keys(found).length ? "Check these, add what's missing, then press Save." : "Couldn't read details from this file. Fill them in, then press Save.";
+});
 
 const showResume = () => (resumeName.textContent = resume ? `Saved: ${resume.name}. Choose a file to replace it.` : RESUME_HINT);
 
@@ -22,6 +54,7 @@ chrome.storage.local.get("details").then(({ details }) => {
   for (const key of TEXT) form.elements[key].value = details[key] ?? "";
   resume = details.resume ?? null;
   showResume();
+  showFields();
 });
 
 form.addEventListener("submit", async (e) => {
@@ -32,19 +65,27 @@ form.addEventListener("submit", async (e) => {
     if (file && file.size > MAX_RESUME) return void (message.textContent = "Not saved. The resume has to be under 5 MB.");
     const next = file ? await readFile(file) : resume;
     const details = Object.fromEntries(TEXT.map((key) => [key, form.elements[key].value.trim()]));
-    await chrome.storage.local.set({ details: { ...details, resume: next } });
+    await chrome.storage.local.set({ details: { ...details, resume: next, savedAt: Date.now() } });
     resume = next;
     form.elements.resume.value = "";
     showResume();
-    message.textContent = "Saved. Now press Apply on jobs on Reblet. Click the Reblet icon to see them all and send them.";
+    message.textContent = "Saved. Now open the jobs page on Reblet and press Start applying.";
   } catch (err) {
     console.error(err);
     message.textContent = "Couldn't save. Try again.";
   }
 });
 
-document.getElementById("clear").addEventListener("click", async () => {
-  if (!confirm("Delete your saved details and resume from this browser?")) return;
+// Asked on the button itself: Chrome shows no question boxes from inside another site's page.
+const clear = document.getElementById("clear");
+const CLEAR = clear.textContent;
+clear.addEventListener("click", async () => {
+  if (clear.textContent === CLEAR) {
+    clear.textContent = "Press again to delete";
+    setTimeout(() => (clear.textContent = CLEAR), 4000);
+    return;
+  }
+  clear.textContent = CLEAR;
   await chrome.storage.local.remove("details");
   resume = null;
   form.reset();
