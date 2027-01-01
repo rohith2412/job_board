@@ -4,16 +4,17 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import HomeBackground from "@/components/HomeBackground";
 import EmailPlans, { UpdateCard } from "@/components/EmailPlans";
 import PaymentCheck from "@/components/PaymentCheck";
-import PriceBox, { Checks } from "@/components/PriceBox";
+import PriceBox, { AllPicture, ApplyPicture, EmailsPicture } from "@/components/PriceBox";
 import { LIMITS } from "@/lib/apply-plans";
 import { applyAccess } from "@/lib/apply-subscriptions";
 import { isBundle } from "@/lib/bundle-plans";
 import { bundleOnSale } from "@/lib/bundle-subscriptions";
 import { emailsAccess, pretendPayments } from "@/lib/email-subscriptions";
 import { getHiringInboxes } from "@/lib/hiring-inboxes";
-import { CHOICES_COOKIE, NO_FILTERS, choiceLine, inboxPreview, parseInboxFilters, type InboxFilters } from "@/lib/inbox-filters";
+import { CHOICES_COOKIE, NO_FILTERS, choiceLine, inboxPreview, inboxRows, parseInboxFilters, type InboxFilters } from "@/lib/inbox-filters";
 import { FRAME, display } from "@/lib/landing-style";
 
 export const instant = false;
@@ -24,11 +25,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const PERKS = ["Sorted by kind of job, industry and country", "The open jobs beside every email", "Company inboxes, and the contact named in a job post"];
-const SENDS = `Sends up to ${LIMITS.premium.month.toLocaleString("en-US")} applications a month for you`;
-const APPLY_PERKS = [SENDS, "Fills in the forms from your resume", `Starts with the easiest forms, then does the rest`];
-const ALL_PERKS = ["Every hiring email, with the open jobs beside it", "Filter by kind of job, industry and country", SENDS, "Fills in the forms from your resume", "One payment for both"];
-const APPLY_NOTE = `Without paying you get ${LIMITS.free.day} applications a day. Some jobs need an answer from you first, and some company sites don't allow it. Only applications the company confirms are counted.`;
+const SENDS = `Up to ${LIMITS.premium.month.toLocaleString("en-US")} applications a month`;
+const EMAIL_ITEMS = ["Company inboxes, and the contact named in a job post", "The open jobs beside every email", "Sorted by kind of job, industry and country"];
+const APPLY_ITEMS = [SENDS, "Forms filled in from your resume", "Easiest forms first, then the rest"];
+const ALL_ITEMS = ["Every hiring email", SENDS, "One payment for both"];
+const APPLY_NOTE = `Auto apply is free for ${LIMITS.free.day} applications a day. Some jobs need an answer from you first, and some company sites don't allow it. Only applications the company confirms are counted.`;
 const SEE = "mt-6 flex h-14 w-full items-center justify-center bg-gray-900 text-lg font-semibold text-white transition-colors hover:bg-gray-700 dark:bg-white dark:text-black dark:hover:bg-zinc-300";
 const BAR = "h-3.5 bg-gray-900/20 dark:bg-white/25";
 
@@ -53,6 +54,11 @@ async function LockedList() {
       </div>
     </div>
   );
+}
+
+async function WithLogos({ picture: Picture }: { picture: (p: { logos: string[] }) => React.ReactNode }) {
+  const rows = inboxRows(await getHiringInboxes(), NO_FILTERS);
+  return <Picture logos={[...new Set(rows.flatMap((r) => r.logo || []))].slice(0, 18)} />;
 }
 
 const PITCH = "Write to the company instead of filling in another form.";
@@ -99,7 +105,9 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             </p>
           )}
           {checking ? <PaymentCheck payment={checking} what={forAll ? "all" : "emails"} /> : unpaid ? <UpdateCard /> : <EmailPlans pretend={pretend} signedIn={signedIn} chosen={text(params.plan)} />}
-          <Checks items={forAll ? ALL_PERKS : PERKS} />
+          <ul className="mt-6 text-base leading-snug text-gray-900 dark:text-white">
+            {(forAll ? ALL_ITEMS : EMAIL_ITEMS).map((p) => <li key={p} className="border-t border-gray-900/15 py-2.5 dark:border-white/20">{p}</li>)}
+          </ul>
         </section>
       </main>
     );
@@ -109,32 +117,32 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const all = open && premium && isBundle(plan?.plan) && isBundle(apply.plan?.plan);
   // A plan for only one of them, which the one for both takes the place of.
   const single = (open && plan && !isBundle(plan.plan)) || (premium && apply.plan && !isBundle(apply.plan.plan));
+  const showAll = all || (allSold && !unpaid && !apply.unpaid);
   const PAID = "Your last payment didn't go through. Update your card to go on.";
   const HAVE = all ? "Part of your Everything plan." : "You have this one.";
+  const picture = (Picture: typeof EmailsPicture | typeof AllPicture) => <Suspense><WithLogos picture={Picture} /></Suspense>;
   return (
-    <main className="black-main min-h-[calc(100svh-var(--header-h))] bg-white px-4 py-8 sm:px-6 md:py-14 dark:bg-black">
-      <h1 className={`${display.className} text-center text-[36px] font-semibold leading-none tracking-[-0.045em] text-gray-900 sm:text-[52px] dark:text-white`}>Pricing</h1>
-      <div className="mx-auto mt-8 flex max-w-7xl flex-col items-center justify-center gap-6 md:mt-10 lg:flex-row lg:items-stretch lg:gap-5">
-        {state !== "hidden" && (
-          <PriceBox id="emails" title="Hiring emails" line={unpaid ? PAID : open ? HAVE : PITCH} items={PERKS}>
-            {unpaid ? <UpdateCard /> : open ? <Link href="/emails" className={SEE}>See the list</Link> : <EmailPlans pretend={pretend} signedIn={signedIn} chosen={text(params.plan)} />}
+    <main className="black-main relative isolate min-h-[calc(100svh-var(--header-h))] overflow-x-clip bg-white dark:bg-black">
+      <HomeBackground />
+      <div className="mx-auto max-w-lg px-4 pb-16 pt-8 sm:px-6 md:max-w-6xl md:pb-24 md:pt-8">
+        <h1 className={`${display.className} -ml-[0.04em] text-[46px] font-semibold leading-[0.98] tracking-[-0.055em] text-gray-900 md:text-[60px] lg:text-[72px] dark:text-white`}>Skip the form</h1>
+        <p className="mt-2 max-w-2xl text-pretty text-lg leading-snug text-gray-600 md:text-xl dark:text-zinc-300">Email the company yourself, let Reblet send your applications, or do both.</p>
+        <div className={`mt-7 grid gap-px bg-gray-900/15 ring-1 ring-gray-900/15 dark:bg-white/20 dark:ring-white/20 ${state !== "hidden" && showAll ? "lg:grid-cols-3" : "md:max-w-3xl md:grid-cols-2"}`}>
+          {state !== "hidden" && (
+            <PriceBox id="emails" title="Hiring emails" line={unpaid ? PAID : open ? HAVE : "Write to the people who hire."} items={EMAIL_ITEMS} picture={picture(EmailsPicture)}>
+              {unpaid ? <UpdateCard /> : open ? <Link href="/emails" className={SEE}>See the list</Link> : <EmailPlans pretend={pretend} signedIn={signedIn} chosen={text(params.plan)} />}
+            </PriceBox>
+          )}
+          <PriceBox id="auto-apply" title="Auto apply" line={apply.unpaid ? PAID : premium ? HAVE : "Apply while you do something else."} items={APPLY_ITEMS} picture={picture(ApplyPicture)}>
+            {apply.unpaid ? <UpdateCard what="apply" /> : premium ? <Link href="/auto-apply" className={SEE}>See my plan</Link> : <EmailPlans what="apply" pretend={pretend} signedIn={google} chosen={text(params.apply)} />}
           </PriceBox>
-        )}
-        <PriceBox id="auto-apply" title="Auto apply" line={apply.unpaid ? PAID : premium ? HAVE : "Apply to jobs while you do something else."} items={APPLY_PERKS} note={APPLY_NOTE}>
-          {apply.unpaid ? <UpdateCard what="apply" /> : premium ? <Link href="/auto-apply" className={SEE}>See my plan</Link> : <EmailPlans what="apply" pretend={pretend} signedIn={google} chosen={text(params.apply)} />}
-        </PriceBox>
-        {(all || (allSold && !unpaid && !apply.unpaid)) && (
-          <PriceBox
-            id="everything"
-            title="Everything"
-            line={all ? "You have everything." : "Hiring emails and auto apply together."}
-            items={ALL_PERKS}
-            note={single && !all ? "Your plan now stops when you get this one, and the money left on it comes off your next bill." : undefined}
-            strong
-          >
-            {all ? <UpdateCard what="apply">Change card or cancel</UpdateCard> : <EmailPlans what="all" pretend={pretend} signedIn={google} chosen={text(params.all)} />}
-          </PriceBox>
-        )}
+          {showAll && (
+            <PriceBox id="everything" title="Everything" line={all ? "You have everything." : "Hiring emails and auto apply together."} items={single && !all ? [...ALL_ITEMS, "Your plan now stops, and the money left on it comes off your next bill"] : ALL_ITEMS} picture={picture(AllPicture)} green>
+              {all ? <UpdateCard what="apply" green>Change card or cancel</UpdateCard> : <EmailPlans what="all" pretend={pretend} signedIn={google} chosen={text(params.all)} green />}
+            </PriceBox>
+          )}
+        </div>
+        <p className="mt-5 max-w-3xl text-pretty text-base leading-snug text-gray-600 dark:text-zinc-300">{APPLY_NOTE}</p>
       </div>
     </main>
   );
