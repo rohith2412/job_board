@@ -4,38 +4,41 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>Your applications | Reblet</title>
+    <script src="theme.js"></script>
     <style>
-      body { margin: 0; background: #fff; color: #111; font: 16px/1.5 system-ui, sans-serif; }
       main { max-width: 680px; margin: 0 auto; padding: 40px 20px 140px; }
-      h1 { margin: 0 0 8px; font-size: 28px; }
-      p { margin: 0; color: #555; }
-      button { font: inherit; cursor: pointer; }
-      button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-      .link { padding: 0; border: 0; background: none; color: #111; text-decoration: underline; }
-      .go { flex: none; min-width: 92px; height: 38px; border: 2px solid #000; background: #fff; font-weight: 600; }
-      ul { margin: 28px 0 0; padding: 0; list-style: none; }
-      li { display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #ddd; }
-      li > input { width: 20px; height: 20px; margin: 3px 0 0; accent-color: #000; flex: none; }
-      li > div { min-width: 0; flex: 1; }
-      .title { font-weight: 600; overflow-wrap: anywhere; }
-      .good { color: #15803d; }
-      .warn { color: #b45309; }
-      .row { display: flex; gap: 16px; justify-content: space-between; align-items: start; }
-      summary { cursor: pointer; font-size: 14px; margin-top: 6px; }
+      p { margin: 0; color: var(--soft); }
+      .go { flex: none; min-width: 84px; height: 36px; border: 1px solid var(--edge); font-size: 15px; font-weight: 600; transition: background .15s, color .15s; }
+      .go:hover { background: var(--fill); color: var(--on); }
+      #list { margin: 0; padding: 0; list-style: none; }
+      .group { margin-top: 24px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); font-weight: 600; }
+      .job { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+      .job > div { min-width: 0; flex: 1; }
+      .mark { display: flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; }
+      .tile { display: flex; width: 36px; height: 36px; align-items: center; justify-content: center; background: var(--fill); color: var(--on); font-weight: 700; }
+      .mark input { appearance: none; width: 22px; height: 22px; margin: 0; border: 1px solid var(--edge); cursor: pointer; }
+      .mark input:checked { background: var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322c55e' stroke-width='4'%3E%3Cpath d='M5 13l5 5L20 7'/%3E%3C/svg%3E") center / 14px no-repeat; }
+      .job .title { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+      .job .sub { font-size: 15px; }
+      .sub b { color: var(--ink); font-weight: 500; }
+      .good { color: var(--good); }
+      .warn { color: var(--warn); }
+      summary { width: fit-content; margin-top: 2px; color: var(--soft); font-size: 14px; cursor: pointer; }
+      summary:hover { color: var(--ink); }
+      .asks { margin: 6px 0 0; padding-left: 16px; color: var(--soft); font-size: 14px; }
+      .asks li { margin-bottom: 4px; overflow-wrap: anywhere; }
       dl { margin: 8px 0 0; font-size: 14px; }
-      dt { color: #555; }
+      dt { color: var(--soft); }
       dd { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
-      #run { margin-top: 24px; padding: 16px; border: 2px solid #000; }
-      #run p { color: #111; }
-      footer { position: fixed; inset: auto 0 0; padding: 16px 20px; background: #fff; border-top: 2px solid #000; }
-      footer button { display: block; width: 100%; max-width: 680px; height: 52px; margin: 0 auto; border: 0; background: #000; color: #fff; font-weight: 600; }
-      footer button:disabled { background: #999; cursor: default; }
+      #run { margin-top: 20px; padding: 16px; border: 1px solid var(--edge); }
+      #run p { color: var(--ink); }
+      footer { position: fixed; inset: auto 0 0; padding: 14px 20px; background: var(--bg); border-top: 1px solid var(--line); }
+      footer button { display: block; max-width: 680px; margin: 0 auto; }
       /* Inside the box on Reblet's job lists. */
-      .framed main { padding: 4px 2px 90px; }
-      .framed h1 { font-size: 20px; }
-      .framed p { font-size: 14px; }
-      .framed footer { padding: 10px 2px; }
-      .framed footer button { height: 44px; }
+      .framed main { padding: 2px 2px 90px; }
+      .framed h1 { display: none; }
+      .framed p { font-size: 15px; }
+      .framed footer { padding: 10px 2px 2px; }
     </style>
   </head>
   <body>
@@ -46,7 +49,7 @@
       <div id="run" hidden></div>
       <ul id="list"></ul>
     </main>
-    <footer><button id="apply" type="button" disabled></button></footer>
+    <footer><button id="apply" class="main" type="button" disabled></button></footer>
     <script src="apply.js"></script>
   </body>
 </html>

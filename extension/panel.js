@@ -5,26 +5,32 @@
   if (globalThis.rebletPanel) return;
   globalThis.rebletPanel = true;
 
-  const { findForm, applyButton, fill, missing, answers, hasFile, uploading, submitButton, thanked } = globalThis.rebletFill;
+  const { findForm, applyButton, fill, missing, given, answers, hasFile, uploading, submitButton, thanked } = globalThis.rebletFill;
 
   const STYLE = `
     :host { all: initial; }
-    .box { box-sizing: border-box; width: 300px; max-width: calc(100vw - 32px); padding: 16px; background: #fff; color: #000; border: 2px solid #000;
-      box-shadow: 0 4px 0 0 #000; font: 14px/1.45 system-ui, sans-serif; }
+    ${globalThis.rebletTheme.css(":host")}
+    .box { box-sizing: border-box; width: 320px; max-width: calc(100vw - 32px); padding: 18px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); box-shadow: var(--shadow); font: 16px/1.45 var(--font); }
     .fixed { position: fixed; right: 16px; bottom: 20px; z-index: 2147483647; }
     .inline { margin: 0 0 20px; }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    b { font-size: 15px; }
+    .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .top b { flex: 1; font-size: 18px; }
+    .top i { width: 12px; height: 12px; background: #4ade80; }
+    .close { margin: 0 -8px 0 0; }
     p { margin: 0 0 10px; }
-    button { font: inherit; cursor: pointer; background: none; border: 0; padding: 0; color: #000; }
-    button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-    .main { width: 100%; height: 42px; background: #000; color: #fff; font-weight: 600; }
-    .main:disabled { opacity: .6; cursor: default; }
-    .link { text-decoration: underline; }
-    ul { margin: 0 0 10px; padding: 0; list-style: none; max-height: 160px; overflow: auto; }
-    li button { display: block; width: 100%; padding: 5px 0; text-align: left; text-decoration: underline; }
-    .foot { margin: 10px 0 0; }
+    ul { margin: 0 0 12px; padding: 0; list-style: none; max-height: 170px; overflow: auto; }
+    li button { display: block; width: 100%; padding: 7px 0; border-bottom: 1px solid var(--line); text-align: left; }
+    li button:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .foot { margin: 10px 0 0; font-size: 15px; }
   `;
+
+  // Reblet's font, handed over by background.js: the company's page may not allow loading it.
+  chrome.runtime.sendMessage({ type: "font" }).then((data) => {
+    if (!data) return;
+    const font = new FontFace("Anaheim Reblet", Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { weight: "400 800" });
+    document.fonts.add(font);
+    return font.load();
+  }).catch(() => {});
 
   const h = (tag, props = {}, ...children) => {
     const el = Object.assign(document.createElement(tag), props);
@@ -46,14 +52,15 @@
   function box(form) {
     if (closed || host?.isConnected) return;
     host = h("reblet-panel");
+    globalThis.rebletTheme.follow(host);
     const root = host.attachShadow({ mode: "open" });
     body = h("div");
     drawn = "";
     // Inside a company's own page the form is in a tall frame, whose bottom corner can be far off screen.
     const inline = framed && form && form !== document.body;
-    const close = button("", "✕", () => ((closed = true), host.remove()));
+    const close = button("close", "✕", () => ((closed = true), host.remove()));
     close.setAttribute("aria-label", "Close");
-    root.append(h("style", { textContent: STYLE }), h("div", { className: `box ${inline ? "inline" : "fixed"}` }, h("div", { className: "top" }, h("b", { textContent: "Reblet" }), close), body));
+    root.append(h("style", { textContent: STYLE }), h("div", { className: `box ${inline ? "inline" : "fixed"}` }, h("div", { className: "top" }, h("i"), h("b", { textContent: "Reblet" }), close), body));
     if (inline) form.before(host);
     else document.body.append(host);
   }
@@ -75,7 +82,7 @@
       JSON.stringify(left.map((l) => l.label)),
       ...(left.length
         ? [
-            say("Filled in. These still need your answer:"),
+            say("Filled in. Only these need your answer. Next time the same question comes up, it's answered for you:"),
             h("ul", {}, ...left.map(({ el, label }) =>
               h("li", {}, button("", label.length > 70 ? `${label.slice(0, 70)}…` : label, () => {
                 (el.type === "file" ? el.parentElement : el).scrollIntoView({ block: "center" });
@@ -83,7 +90,7 @@
               })),
             )),
           ]
-        : [say(state?.auto ? "Ready. Reblet sends this one by itself." : "Ready. Nothing is sent until you say so.")]),
+        : [say(state?.auto && !asked.length ? "Ready. Reblet sends this one by itself." : "Ready. Nothing is sent until you say so.")]),
       list(),
       edit(),
     );
@@ -95,6 +102,21 @@
   let resume = null; // The name of the resume attached here.
   let opened = false;
   let reported = "";
+  let asked = []; // Questions left to the person when the form was filled in.
+  let touched = false; // They've done something on this page themselves.
+  let taught = ""; // Their answers already passed on.
+  let again = false; // Something new is saved that may fill more of this form.
+  for (const type of ["input", "click", "keydown"]) document.addEventListener(type, (e) => e.isTrusted && (touched = true), true);
+  chrome.storage.local.onChanged.addListener(({ memory, details }) => (memory || details) && (again = true));
+
+  // Their own answers to what was left, kept for the same questions on other forms.
+  async function learn(form) {
+    if (!touched || !asked.length) return;
+    const all = given(form, asked);
+    if (!all.length || JSON.stringify(all) === taught) return;
+    taught = JSON.stringify(all);
+    await tell({ type: "learn", answers: all });
+  }
 
   function unanswered(form) {
     const left = missing(form);
@@ -139,15 +161,23 @@
     }
 
     if (form !== filledForm) {
-      const { details } = await chrome.storage.local.get("details");
+      const { details, memory } = await chrome.storage.local.get(["details", "memory"]);
       if (!details?.email) return draw(form, "no-details", say("Save your details once, and forms like this get filled in for you."), button("main", "Add my details", () => tell({ type: "open-details" })));
       draw(form, "filling", say("Filling in…"));
       filledForm = form;
       failed = false;
-      resume = await fill(form, details).catch((e) => (console.error("[Reblet]", e), (failed = true), null));
+      resume = await fill(form, details, memory).catch((e) => (console.error("[Reblet]", e), (failed = true), null));
       // Uploading takes a moment.
       for (let i = 0; resume && uploading(form, resume) && i < 20; i++) await new Promise((r) => setTimeout(r, 250));
+      asked = missing(form).map((l) => l.label);
+      again = false;
+    } else if (again && !document.hasFocus()) {
+      // Never while they're on this page.
+      again = false;
+      const { details, memory } = await chrome.storage.local.get(["details", "memory"]);
+      if (details?.email) resume = (await fill(form, details, memory)) ?? resume;
     }
+    await learn(form);
 
     const left = unanswered(form);
     const labels = left.map((l) => l.label);
@@ -186,6 +216,7 @@
     (e) => {
       const form = findForm();
       if (!e.isTrusted || !state || state.sentAt || !form || form !== filledForm || missing(form).length || !submitButton(form)?.contains(e.target)) return;
+      learn(form);
       state = { ...state, status: "sending", sentAt: Date.now() };
       tell({ type: "sent-by-hand" });
     },

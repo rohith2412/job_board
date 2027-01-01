@@ -35,7 +35,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId,
   if (REBLET.test(url)) return;
   const [source, before] = await Promise.all([chrome.tabs.get(sourceTabId).catch(() => null), read(sourceTabId)]);
   if (!before && !JOBS.test(source?.url ?? "")) return;
-  await change(tabId, () => ({ status: "opening", title: "", url, left: [], answers: [], opens: before?.opens ?? 0, auto: before?.auto ?? false, since: Date.now() }));
+  await change(tabId, () => ({ status: "opening", title: "", name: before?.name, company: before?.company, url, left: [], answers: [], opens: before?.opens ?? 0, auto: before?.auto ?? false, since: Date.now() }));
   // The form opened in its own tab: that one is the application now.
   if (before?.status === "opening") await change(sourceTabId, (item) => item && { ...item, status: "moved" });
   const run = await getRun();
@@ -46,7 +46,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId,
 });
 chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(key(tabId)));
 
-const FILES = ["match.js", "fill.js", "panel.js"];
+const FILES = ["theme.js", "match.js", "fill.js", "panel.js"];
 chrome.webNavigation.onCompleted.addListener(async ({ tabId, frameId, url }) => {
   if (!url.startsWith("https://") || REBLET.test(url) || !(await read(tabId))) return;
   // The page can close or move on in the meantime.
@@ -65,9 +65,31 @@ async function remember(job) {
   await chrome.storage.local.set({ applied: [...applied.filter((j) => j !== job), job].slice(-2000) });
 }
 
+// Answers they gave by hand on one form, for the same questions on the next.
+let learning = Promise.resolve();
+function learn(answers) {
+  learning = learning.then(async () => {
+    const { memory = {} } = await chrome.storage.local.get("memory");
+    const news = answers.filter(([question, answer]) => memory[question] !== answer);
+    if (!news.length) return;
+    const all = Object.entries(memory).filter(([question]) => !news.some(([q]) => q === question));
+    await chrome.storage.local.set({ memory: Object.fromEntries([...all, ...news].slice(-1000)), learnedAt: Date.now() });
+  }).catch((e) => console.error("[Reblet]", e));
+  return learning;
+}
+
+async function readFont() {
+  const bytes = new Uint8Array(await (await fetch("fonts/anaheim.woff2")).arrayBuffer());
+  return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+}
+
 async function fromPage(message, sender) {
   const tabId = sender.tab.id;
   switch (message.type) {
+    case "font":
+      return readFont();
+    case "learn":
+      return learn(message.answers);
     case "state":
       return read(tabId);
     case "may-open": {
@@ -123,6 +145,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     work.then((run) => reply(run && { status: run.status, why: run.why, limit: run.limit, sent: run.sent, needs: run.needs, skipped: run.skipped, now: run.now }), () => reply(null));
     return true;
   }
+  if (message.type === "open-later") {
+    if (sender.url === chrome.runtime.getURL(LIST)) openLater(message.id);
+    return;
+  }
   if (message.type === "apply-all") {
     if (sender.url === chrome.runtime.getURL(LIST)) applyAll(message.seen);
     return;
@@ -132,11 +158,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 // Applying by itself. "Start applying" on a Reblet list gives the jobs and the number; this opens them one at a time in a
-// window of its own, waits for panel.js to fill the form in, and sends it if nothing is left to answer. It stops at the
-// number, when the list ends, or when the person says so.
+// window of its own, waits for panel.js to fill the form in, and sends it if nothing is left to answer. Jobs that need the person are put
+// aside and never hold it up. It stops at the number, when the list ends, or when the person says so.
 const RUN = "run";
-const MAX_WAITING = 15; // Tabs left open for the person's answers before it stops.
-const PER_COMPANY = 2; // More than this at once looks like spam to a company.
+const MAX_OPEN = 10; // Tabs left open for the person's answers. More are closed and kept as links, and it carries on.
+const MAX_TRIED = 200; // Jobs opened in one go.
+const PER_COMPANY = 2; // More than this at once looks like spam to a company, and asks the person the same things again.
 const getRun = async () => (await chrome.storage.session.get(RUN))[RUN] ?? null;
 let runQueue = Promise.resolve();
 function setRun(patch) {
@@ -151,6 +178,11 @@ function setRun(patch) {
 
 async function startRun({ jobs, next, limit }, sender) {
   if ((await getRun())?.status === "running") return getRun();
+  // Ones put aside before they answered something new may be complete now, so those go first.
+  const { details, learnedAt = 0 } = await chrome.storage.local.get(["details", "learnedAt"]);
+  const since = Math.max(learnedAt, details?.savedAt ?? 0);
+  const retry = (await records()).filter(([k, i]) => k.startsWith("later-") && i.at < since).map(([, i]) => ({ title: i.name, company: i.company, url: i.url, retry: true }));
+  jobs = [...retry, ...jobs];
   const run = await setRun({ status: "running", why: "", limit: Math.min(50, Math.max(1, Number(limit) || 10)), jobs, next, listTab: sender.tab.id, sent: 0, needs: 0, skipped: 0, companies: {}, seen: [], log: [], now: "", job: null, tabId: null, windowId: null });
   // Wakes this up again if Chrome puts it to sleep half way.
   await chrome.alarms.create(RUN, { periodInMinutes: 0.5 });
@@ -183,15 +215,36 @@ async function step() {
   }
 }
 
+const records = async () => Object.entries(await chrome.storage.session.get(null)).filter(([k]) => /^(tab|later)-/.test(k));
+
+// Too many open tabs slow the computer down, so past MAX_OPEN a job is kept as a link and filled in again when opened.
+async function putAside(run) {
+  const item = await read(run.tabId);
+  const open = (await records()).filter(([k, i]) => k.startsWith("tab-") && i.auto && i.status === "filled").length;
+  if (item?.status !== "filled" || open <= MAX_OPEN) return;
+  await chrome.storage.session.set({ [`later-${jobKey(run.job.url)}`]: { status: "later", at: Date.now(), title: `${run.job.title} at ${run.job.company}`, name: run.job.title, company: run.job.company, url: run.job.url, job: item.job, left: item.left, answers: [] } });
+  await chrome.tabs.remove(run.tabId).catch(() => {});
+}
+
+async function openLater(id) {
+  const item = (await chrome.storage.session.get(id))[id];
+  if (!id.startsWith("later-") || !item) return;
+  const tab = await chrome.tabs.create({ url: "about:blank" });
+  await change(tab.id, () => ({ status: "opening", title: item.title, name: item.name, company: item.company, url: item.url, left: [], answers: [], opens: 0, auto: false, since: Date.now() }));
+  await chrome.storage.session.remove(id);
+  await chrome.tabs.update(tab.id, { url: item.url });
+}
+
 // How the job that's open now ended. Its tab stays only if the person has something to do there.
 async function finish(run, result) {
   const sent = result === "sent";
   if (sent || result === "skipped") await chrome.tabs.remove(run.tabId).catch(() => {});
+  if (result === "needs") await putAside(run);
   const company = run.job.company;
   await setRun({
     tabId: null, job: null, now: "",
     [result]: run[result] + 1,
-    companies: sent ? { ...run.companies, [company]: (run.companies[company] ?? 0) + 1 } : run.companies,
+    companies: result !== "skipped" ? { ...run.companies, [company]: (run.companies[company] ?? 0) + 1 } : run.companies,
     log: [...run.log, { ...run.job, result }].slice(-300),
   });
 }
@@ -216,7 +269,7 @@ async function runOnce(run) {
   }
 
   if (run.sent >= run.limit) return endRun("Done.");
-  if (run.needs >= MAX_WAITING) return endRun(`Paused: ${run.needs} jobs need you first.`);
+  if (run.sent + run.needs + run.skipped >= MAX_TRIED) return endRun(`Tried ${MAX_TRIED} jobs.`);
 
   const [job, ...jobs] = run.jobs;
   if (!job) {
@@ -226,16 +279,19 @@ async function runOnce(run) {
   }
   const id = jobKey(job.url);
   await setRun({ jobs, seen: [...run.seen, id] });
-  if (run.seen.includes(id) || applied.includes(id) || (run.companies[job.company] ?? 0) >= PER_COMPANY) return;
+  // One that's waiting for them already isn't opened a second time.
+  const waiting = (await records()).some(([k, i]) => !(job.retry && k.startsWith("later-")) && (i.job === id || (i.url && jobKey(i.url) === id)));
+  if (waiting || run.seen.includes(id) || applied.includes(id) || (run.companies[job.company] ?? 0) >= PER_COMPANY) return;
 
   // Recorded before the page loads, so it's followed from the start. A window of its own, so it isn't in their way and
   // the page isn't slowed down like a hidden tab.
   const blank = { url: "about:blank" };
   let tab = run.windowId && (await chrome.tabs.create({ ...blank, windowId: run.windowId }).catch(() => null));
   if (!tab) [tab] = (await chrome.windows.create({ ...blank, focused: false, width: 1000, height: 800 })).tabs;
-  await change(tab.id, () => ({ status: "opening", title: `${job.title} at ${job.company}`, url: job.url, left: [], answers: [], opens: 0, auto: true, since: Date.now() }));
+  await change(tab.id, () => ({ status: "opening", title: `${job.title} at ${job.company}`, name: job.title, company: job.company, url: job.url, left: [], answers: [], opens: 0, auto: true, since: Date.now() }));
   // Stopped in the meantime: nothing more is opened.
   if ((await getRun()).status !== "running") return void chrome.tabs.remove(tab.id);
+  await chrome.storage.session.remove(`later-${id}`);
   await setRun({ tabId: tab.id, windowId: tab.windowId, job, now: `${job.title} at ${job.company}` });
   await chrome.tabs.update(tab.id, { url: job.url });
 }

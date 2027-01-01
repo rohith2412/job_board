@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import "./match.js";
 
-const { matchField, matchPlace, isApply } = (globalThis as unknown as {
-  rebletMatch: { matchField: (f: { id?: string; name?: string; autocomplete?: string; label?: string }) => string | null; isApply: (text: string) => boolean; matchPlace: (saved: string, options: string[]) => number };
+const { matchField, matchPlace, matchOption, answerFor, memoryKey, isApply } = (globalThis as unknown as {
+  rebletMatch: { matchField: (f: { id?: string; name?: string; autocomplete?: string; label?: string }) => string | null; isApply: (text: string) => boolean; memoryKey: (q: string, company: string) => string | null; answerFor: (q: string, details: Record<string, unknown>) => { wants: string[]; strict?: boolean } | null; matchOption: (a: { wants: string[]; strict?: boolean; exact?: boolean }, options: string[]) => number; matchPlace: (saved: string, options: string[]) => number };
 }).rebletMatch;
 
 describe("which detail a field asks for", () => {
@@ -56,4 +56,53 @@ describe("which suggested place is theirs", () => {
 it("knows an Apply button from other buttons", () => {
   for (const text of ["Apply", " Apply  now ", "Apply for this job", "APPLY TO THIS POSITION", "I'm interested"]) expect(isApply(text), text).toBe(true);
   for (const text of ["Apply filters", "Apply with LinkedIn", "How to apply", "Submit application", ""]) expect(isApply(text), text).toBe(false);
+});
+
+describe("common questions", () => {
+  const me = { location: "Toronto, Ontario, Canada", work: "Canada, India", sponsor: "yes", salary: "100k", privacy: true };
+  const first = (q: string, details: Record<string, unknown> = me) => answerFor(q, details)?.wants[0] ?? null;
+
+  it("answers work permits from the countries they gave", () => {
+    for (const [q, a] of [
+      ["Are you legally authorized to work in Canada?", "Yes"],
+      ["Will you require sponsorship to work in Canada?", "No"],
+      ["Will you need sponsorship now or in the future to work in Portugal?", "Yes"],
+      ["Eligibility Requirement: Are you legally authorized to work in the United Kingdom without employer sponsorship, now or in the future?", "No"],
+      ["Will you require sponsorship from Anduril for employment now or in the future (e.g, H1B visa)?", "Yes"],
+      ["Do you reside in Portugal?", "No"],
+    ]) expect(first(q), q).toBe(a);
+    expect(first("Will you now or in the future require visa sponsorship?", { sponsor: "no" })).toBe("No");
+  });
+
+  it("leaves what their details don't settle", () => {
+    for (const q of [
+      "Are you authorized to work in the United States?", "Are you authorized to work in the U.S. and Canada?", "In what countries do you have the unrestricted right to work?",
+      "Do you reside in Portugal and have work authorization to work in Portugal?", "Do you reside within the London Metropolitan Area?", "What is your sponsorship status?",
+      "CLEARANCE ELIGIBILITY - This position requires eligibility to obtain and maintain a U.S. security clearance.", "Are you authorized to work in the U.S., and will you require sponsorship?",
+      "SMS Consent: I consent to messages under the privacy policy", "Do you consent to biometric processing of your personal data?", "Would you work with us?",
+    ]) expect(first(q), q).toBeNull();
+    expect(first("Are you authorized to work in Canada?", {})).toBeNull();
+    expect(first("I have read the privacy notice and agree", { ...me, privacy: false })).toBeNull();
+  });
+
+  it("answers the rest", () => {
+    expect(first("How did you hear about this job?")).toBe("Reblet");
+    expect(first("What are your base salary expectations?")).toBe("100k");
+    expect(first("What is your current salary?")).toBeNull();
+    expect(first("CLO Virtual Fashion has my consent to retain my data for the purpose of considering me")).toBe("Yes");
+  });
+
+  it("finds the option", () => {
+    expect(matchOption({ wants: ["Canada"], exact: true }, ["Cameroon +237", "Canada +1"])).toBe(1);
+    expect(matchOption({ wants: ["No"] }, ["Yes, I need it", "No, I don't", "Not sure"])).toBe(1);
+    expect(matchOption({ wants: ["Yes"], strict: true }, ["Yes, with a visa", "No"])).toBe(-1);
+    expect(matchOption({ wants: ["Yes"] }, ["Yes, a citizen", "Yes, on a permit", "No"])).toBe(-1);
+    expect(matchOption({ wants: ["Reblet", "Job board", "Other"] }, ["LinkedIn", "Other"])).toBe(1);
+  });
+
+  it("keeps an answer about one company for that company", () => {
+    expect(memoryKey("Years of Python *", "a/x")).toBe("years of python");
+    expect(memoryKey("Have you worked for us before?", "a/x")).toBe("a/x have you worked for us before?");
+    for (const q of ["Gender", "Why do you want this job?", "Are you a veteran?"]) expect(memoryKey(q, "a/x")).toBeNull();
+  });
 });

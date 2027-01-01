@@ -9,7 +9,7 @@ const message = document.getElementById("message");
 const resumeName = document.getElementById("resume-name");
 const RESUME_HINT = resumeName.textContent;
 const MAX_RESUME = 5 * 1024 * 1024;
-const TEXT = ["firstName", "lastName", "preferredName", "email", "phone", "location", "linkedin", "github", "website"];
+const TEXT = ["firstName", "lastName", "preferredName", "email", "phone", "location", "linkedin", "github", "website", "work", "sponsor", "start", "salary", "employer", "pronouns", "school", "degree", "discipline", "address", "postal"];
 let resume = null;
 
 const fields = document.getElementById("fields");
@@ -52,6 +52,8 @@ const readFile = (file) =>
 chrome.storage.local.get("details").then(({ details }) => {
   if (!details) return;
   for (const key of TEXT) form.elements[key].value = details[key] ?? "";
+  form.elements.privacy.checked = Boolean(details.privacy);
+  if (!details.asked) message.textContent = "New: a few common questions below. Answer them once, press Save, and far fewer jobs wait for you.";
   resume = details.resume ?? null;
   showResume();
   showFields();
@@ -65,7 +67,7 @@ form.addEventListener("submit", async (e) => {
     if (file && file.size > MAX_RESUME) return void (message.textContent = "Not saved. The resume has to be under 5 MB.");
     const next = file ? await readFile(file) : resume;
     const details = Object.fromEntries(TEXT.map((key) => [key, form.elements[key].value.trim()]));
-    await chrome.storage.local.set({ details: { ...details, resume: next, savedAt: Date.now() } });
+    await chrome.storage.local.set({ details: { ...details, privacy: form.elements.privacy.checked, asked: true, resume: next, savedAt: Date.now() } });
     resume = next;
     form.elements.resume.value = "";
     showResume();
@@ -86,7 +88,7 @@ clear.addEventListener("click", async () => {
     return;
   }
   clear.textContent = CLEAR;
-  await chrome.storage.local.remove("details");
+  await chrome.storage.local.remove(["details", "memory"]);
   resume = null;
   form.reset();
   showResume();

@@ -1,7 +1,7 @@
 // Fills a job application form with the saved details. It never changes something that's already filled in, and leaves
 // every question it isn't sure of to the person. It presses Submit only when panel.js passes on their "Apply to all".
 (() => {
-  const { matchField, matchPlace, isApply } = globalThis.rebletMatch;
+  const { matchField, matchPlace, matchOption, answerFor, memoryKey, isApply } = globalThis.rebletMatch;
 
   // An application asks for an email and a file; a sign-in or newsletter form doesn't. Some pages have no form tag.
   function findForm() {
@@ -38,6 +38,73 @@
     return (byId || wrapped || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
   }
 
+  const CHOICE = ["radio", "checkbox"];
+  const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+  const title = (q) => q.label.replace(/\s*[*✱]\s*$/, "");
+
+  // The words just before a box that has no label of its own. It never looks past the box's own question.
+  function near(els, form, all) {
+    let node = els[0];
+    while (node && node !== form && !els.every((el) => node.contains(el))) node = node.parentElement;
+    for (let i = 0; node && node !== form && node !== document.body && i < 6; i++, node = node.parentElement) {
+      if (all.some((el) => node.contains(el) && !els.includes(el))) return "";
+      const before = node.previousElementSibling;
+      if (before && !before.querySelector("input, select, textarea") && !before.matches("input, select, textarea, button")) {
+        const text = clean(before.textContent);
+        if (text && text.length < 900) return text;
+      }
+    }
+    return "";
+  }
+
+  // The form as questions: boxes that answer one question together are one.
+  function questions(form) {
+    const all = fields(form);
+    const out = [];
+    const seen = new Set();
+    const entry = (el) => el.closest(".ashby-application-form-field-entry, .ashby-application-form-input-radio-group")?.querySelector(".ashby-application-form-question-title");
+    const add = (kind, els, label, required) => {
+      const heading = entry(els[0]);
+      label = clean(heading?.textContent) || clean(label) || near(els, form, all);
+      out.push({ kind, els, el: els[0], label, required: required || /_required_/.test(heading?.className ?? "") || /[*✱]\s*$/.test(label) });
+    };
+    // Ashby's Yes and No are buttons, with a hidden box behind them.
+    const pairs = [...form.querySelectorAll('[role="group"]')].filter((g) => g.querySelectorAll("button[aria-pressed]").length > 1);
+    for (const el of all) {
+      if (seen.has(el)) continue;
+      const pair = pairs.find((g) => g.contains(el));
+      if (pair) {
+        for (const e of all) if (pair.contains(e)) seen.add(e);
+        add("buttons", [...pair.querySelectorAll("button[aria-pressed]")], pair.getAttribute("aria-label"), false);
+      } else if (CHOICE.includes(el.type)) {
+        const group = el.closest("fieldset, [role=group], [role=radiogroup]");
+        const inGroup = group ? all.filter((e) => group.contains(e)) : [];
+        // A fieldset can also be a whole section of the form; then the shared name says what belongs together.
+        const one = inGroup.length > 0 && inGroup.every((e) => e.type === el.type) && (el.type === "checkbox" || new Set(inGroup.map((e) => e.name)).size === 1);
+        const els = one ? inGroup : el.name ? all.filter((e) => e.type === el.type && e.name === el.name) : [el];
+        for (const e of els) seen.add(e);
+        const heading = one ? clean(group.querySelector("legend")?.textContent) || group.getAttribute("aria-label") || clean(document.getElementById(group.getAttribute("aria-labelledby") ?? "")?.textContent) : "";
+        const required = els.some(isRequired) || (one && group.getAttribute("aria-required") === "true");
+        add("choice", els, heading || (els.length === 1 ? labelOf(el) : ""), required);
+      } else {
+        seen.add(el);
+        add(el.type === "file" ? "file" : el instanceof HTMLSelectElement ? "select" : isPicker(el) ? "picker" : "text", [el], labelOf(el), isRequired(el));
+      }
+    }
+    return out;
+  }
+
+  const isRequired = (el) => el.required || el.getAttribute("aria-required") === "true";
+
+  // What's in it now, or "".
+  function valueOf({ kind, el, els }) {
+    if (kind === "file") return [...el.files].map((f) => f.name).join(", ");
+    if (kind === "buttons") return clean(els.find((b) => b.getAttribute("aria-pressed") === "true")?.textContent);
+    if (kind === "choice") return els.length === 1 ? (el.checked ? "Yes" : "") : els.filter((e) => e.checked).map(labelOf).join(", ");
+    if (kind === "select") return el.value ? clean(el.selectedOptions[0]?.textContent) : "";
+    return el.value || clean(el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="multi-value"]')?.textContent);
+  }
+
   // The page is built with React, which only notices a value set the way typing sets it.
   function type(el, value) {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
@@ -50,29 +117,54 @@
   // A picker shows its choice beside the box, which itself stays empty.
   const picked = (el) => Boolean(el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="multi-value"]'));
 
-  // Types the place and picks it from the suggestions, or clears the box when no one suggestion fits.
-  async function pickPlace(el, place) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Opens a picker, typing `text` to narrow it down if there is any, and taps the option `choose` points at. Clears the
+  // box again when none fits.
+  async function pick(el, text, choose) {
     el.focus();
     // Chrome doesn't say a box has focus while its window is behind another one.
     if (!document.hasFocus()) el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    type(el, place.split(",")[0].trim());
-    // Greenhouse opens its suggestions when a key is let go.
-    el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+    if (text) {
+      type(el, text);
+      // Greenhouse opens its suggestions when a key is let go.
+      el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+    } else (el.closest('[class*="control"]') ?? el).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     for (let i = 0; i < 20; i++) {
-      await new Promise((r) => setTimeout(r, 200));
-      const list = document.getElementById(el.getAttribute("aria-controls") ?? "");
-      const options = [...(list?.querySelectorAll('[role="option"]') ?? [])];
-      const at = matchPlace(place, options.map((o) => o.textContent));
+      await wait(200);
+      const list = document.getElementById(el.getAttribute("aria-controls") || el.getAttribute("aria-owns") || "") ?? (el.id === "location-input" ? el.parentElement.querySelector(".dropdown-results") : null);
+      const options = [...(list?.querySelectorAll('[role="option"], .dropdown-location') ?? [])];
+      const at = choose(options.map((o) => clean(o.textContent)));
       if (at >= 0) {
+        // Lever takes the press, before the box loses focus; the others take the click.
+        options[at].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
         options[at].click();
-        await new Promise((r) => setTimeout(r, 50));
-        return picked(el);
+        await wait(50);
+        return Boolean(picked(el) || el.value);
       }
-      if (options.length) break;
+      if (options.length && i > 2) break;
     }
-    type(el, "");
+    if (text) type(el, "");
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     el.blur();
     return false;
+  }
+
+  const pickPlace = (el, place) => pick(el, place.split(",")[0].trim(), (options) => matchPlace(place, options));
+
+  // Puts one answer in. False when the form has no option for it.
+  async function put(q, answer) {
+    if (q.kind === "text") return type(q.el, answer.wants[0]), true;
+    // A country, school or name kept from before can be far down a long list, so it's typed; "Yes" isn't.
+    if (q.kind === "picker") return pick(q.el, answer.typed ? answer.wants[0] : "", (options) => matchOption(answer, options));
+    const options = q.kind === "select" ? [...q.el.options] : q.els;
+    const at = q.kind === "choice" && q.els.length === 1 ? (answer.wants[0] === "Yes" ? 0 : -1) : matchOption(answer, options.map((o) => (q.kind === "choice" ? labelOf(o) : clean(o.textContent))));
+    if (at < 0) return false;
+    if (q.kind === "select") {
+      q.el.value = options[at].value;
+      q.el.dispatchEvent(new Event("change", { bubbles: true }));
+    } else options[at].click();
+    return true;
   }
 
   function resumeInput(form) {
@@ -97,16 +189,34 @@
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  // Gives back the name of the resume it attached, or null.
-  async function fill(form, details) {
-    const values = { ...details, fullName: [details.firstName, details.lastName].filter(Boolean).join(" ") };
-    for (const el of fields(form)) {
-      if (["file", "checkbox", "radio"].includes(el.type) || el.disabled || el instanceof HTMLSelectElement) continue;
-      const key = keyOf(el);
+  // Which company's form this is, to keep answers about one company with it.
+  const company = () => `${location.host}/${new URLSearchParams(location.search).get("for") ?? location.pathname.split("/")[1] ?? ""}`;
+  const keyFor = (q) => (q.label ? memoryKey(title(q), company()) : null);
+
+  // Gives back the name of the resume it attached, or null. `memory` holds their own answers from earlier forms.
+  async function fill(form, details, memory = {}) {
+    const place = (details.location ?? "").split(",").map((p) => p.trim());
+    const values = {
+      ...details, fullName: [details.firstName, details.lastName].filter(Boolean).join(" "),
+      city: place[0], country: place.length > 1 ? place.at(-1) : "", region: place.length > 2 ? place[1] : "",
+    };
+    for (const q of questions(form)) {
+      if (q.kind === "file" || q.el.disabled || valueOf(q)) continue;
+      const key = ["choice", "buttons"].includes(q.kind) ? null : matchField({ id: q.el.id, name: q.el.name, autocomplete: q.el.autocomplete, label: q.label });
       const value = key && values[key];
-      if (!value || el.value || picked(el)) continue;
-      if (!isPicker(el)) type(el, value);
-      else if (key === "location") await pickPlace(el, value);
+      if (value) {
+        if (key === "location" || (key === "city" && q.kind === "picker")) {
+          // Lever's box suggests places too, but takes what's typed as well.
+          if (q.kind === "picker") await pickPlace(q.el, details.location);
+          else if (q.el.id !== "location-input" || !(await pickPlace(q.el, details.location))) type(q.el, value);
+        } else await put(q, { wants: [value], exact: true, typed: true });
+        continue;
+      }
+      // Anything else only when the form insists on it.
+      if (!q.required || key) continue;
+      const kept = memory[keyFor(q)];
+      const answer = kept ? { wants: [kept], exact: true, typed: !/^(yes|no)\b/i.test(kept) } : answerFor(title(q), details);
+      if (answer) await put(q, answer);
     }
     const input = resumeInput(form);
     if (input && !input.disabled && !input.files.length && details.resume) {
@@ -118,20 +228,19 @@
 
   // Required questions still without an answer, for the panel to list. Ones switched off count too: Greenhouse does that
   // to the city box when its suggestions fail.
-  function missing(form) {
-    const seen = new Set();
-    const out = [];
-    for (const el of fields(form)) {
-      const group = ["radio", "checkbox"].includes(el.type) ? el.closest("fieldset, [role=group], [role=radiogroup]") : null;
-      const label = (group && (group.querySelector("legend")?.textContent || group.getAttribute("aria-label"))) || labelOf(el);
-      const required = el.required || el.getAttribute("aria-required") === "true" || group?.getAttribute("aria-required") === "true" || /[*✱]\s*$/.test(label);
-      const key = group ?? el;
-      if (!required || seen.has(key)) continue;
-      seen.add(key);
-      const answered = group ? group.querySelector("input:checked") : ["radio", "checkbox"].includes(el.type) ? el.checked : el.value || picked(el);
-      if (!answered) out.push({ el, label: el.type === "file" ? "Resume or other file" : label.replace(/\s*[*✱]\s*$/, "") || "A question without a name" });
-    }
-    return out;
+  const missing = (form) =>
+    questions(form).filter((q) => q.required && !valueOf(q)).map((q) => ({ el: q.el, label: q.kind === "file" ? "Resume or other file" : title(q) || "A question without a name" }));
+
+  // The answers the person gave here to `asked`, the questions left to them, to use on other forms. One they're still
+  // typing waits.
+  function given(form, asked) {
+    return questions(form).flatMap((q) => {
+      const key = asked.includes(title(q)) && q.kind !== "file" && q.el.tagName !== "TEXTAREA" && !(["text", "picker"].includes(q.kind) && q.el === document.activeElement) ? keyFor(q) : null;
+      const value = key && valueOf(q);
+      // Several ticks at once can't be given back as one answer.
+      if (!value || value.length > 120 || (q.kind === "choice" && q.els.filter((e) => e.checked).length > 1)) return [];
+      return [[key, value]];
+    });
   }
 
   const hasFile = (form, name) => fields(form).some((el) => el.type === "file" && [...el.files].some((f) => f.name === name)) || form.textContent.includes(name);
@@ -141,17 +250,11 @@
   const uploading = (form, name) => !hasFile(form, name) && Boolean(form.querySelector('[role="progressbar"]') || resumeInput(form)?.files.length === 0);
 
   // What the form says now, for the person to read before it's sent.
-  function answers(form) {
-    return fields(form).flatMap((el) => {
-      const choice = ["radio", "checkbox"].includes(el.type);
-      if (choice && !el.checked) return [];
-      const group = choice ? el.closest("fieldset, [role=group], [role=radiogroup]") : null;
-      const question = group?.querySelector("legend")?.textContent || group?.getAttribute("aria-label") || labelOf(el);
-      const shown = el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="multi-value"]')?.textContent;
-      const value = el.type === "file" ? [...el.files].map((f) => f.name).join(", ") : choice ? (group ? labelOf(el) : "Yes") : el instanceof HTMLSelectElement ? (el.value && el.selectedOptions[0]?.textContent) : el.value || shown;
-      return value ? [[(el.type === "file" ? "File" : question.replace(/\s*[*✱]\s*$/, "")).slice(0, 200), value.trim().slice(0, 1000)]] : [];
+  const answers = (form) =>
+    questions(form).flatMap((q) => {
+      const value = valueOf(q);
+      return value ? [[(q.kind === "file" ? "File" : title(q)).slice(0, 200), value.trim().slice(0, 1000)]] : [];
     });
-  }
 
   function submitButton(form) {
     const buttons = [...form.querySelectorAll('button, input[type="submit"]')].filter((el) => !el.disabled && el.getClientRects().length > 0);
@@ -163,5 +266,5 @@
   const thanked = () =>
     !findForm() && /thank(s| you) for (applying|your (application|interest|submission))|application (has been |was )?(successfully )?(submitted|received|sent)|(received|submitted) your application/i.test(document.body.innerText);
 
-  globalThis.rebletFill = { findForm, applyButton, fill, missing, answers, hasFile, uploading, submitButton, thanked };
+  globalThis.rebletFill = { findForm, applyButton, fill, missing, given, answers, hasFile, uploading, submitButton, thanked };
 })();

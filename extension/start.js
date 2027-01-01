@@ -3,29 +3,29 @@
 (() => {
   const STYLE = `
     :host { all: initial; }
-    .box { position: fixed; right: 16px; bottom: 96px; z-index: 2147483000; box-sizing: border-box; width: 320px; max-width: calc(100vw - 32px); max-height: calc(100vh - 120px); overflow: auto;
-      padding: 18px; background: #fff; color: #000; border: 2px solid #000; box-shadow: 0 4px 0 0 #000; font: 14px/1.45 system-ui, sans-serif; }
-    .top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-    b { font-size: 17px; line-height: 1.25; }
+    ${globalThis.rebletTheme.css(":host")}
+    /* On the left, over the filters: the jobs' own Apply buttons and the site's notices are on the right. */
+    .box, .tab { position: fixed; left: 16px; bottom: 16px; z-index: 55; box-sizing: border-box; border: 1px solid var(--line); background: var(--bg); color: var(--ink); box-shadow: var(--shadow); font: 16px/1.45 var(--font); }
+    .box { width: 360px; max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; }
+    .wide { width: 440px; }
+    .tab { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px 0 11px; border-color: var(--fill); background: var(--fill); color: var(--on); font-weight: 600; transition: opacity .15s; }
+    .tab:hover { opacity: .9; }
+    .top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+    .top b { flex: 1; font-size: 20px; line-height: 1.3; }
+    img { width: 26px; height: 26px; flex: none; }
     p { margin: 0 0 12px; }
-    button, select { font: inherit; color: #000; }
-    button { cursor: pointer; background: none; border: 0; padding: 0; }
-    button:focus-visible, select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-    .main { width: 100%; height: 46px; background: #000; color: #fff; font-weight: 600; font-size: 15px; }
-    .main:disabled { opacity: .6; cursor: default; }
-    .link { text-decoration: underline; }
-    .name { font-weight: 600; margin-bottom: 6px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-    .chips button { padding: 5px 9px; background: #f0f0f0; font-size: 13px; }
-    .chips button[aria-pressed="true"] { background: #000; color: #fff; }
-    label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-weight: 600; }
-    select { padding: 5px 8px; border: 1px solid #000; background: #fff; }
-    .small { font-size: 12.5px; color: #444; }
-    .foot { margin: 12px 0 0; }
-    .back { margin-bottom: 8px; }
-    .wide { width: 420px; }
-    iframe { display: block; width: 100%; height: min(560px, calc(100vh - 220px)); border: 0; background: #fff; }
-    .tab { position: fixed; right: 16px; bottom: 96px; z-index: 2147483000; padding: 10px 14px; background: #fff; border: 2px solid #000; box-shadow: 0 3px 0 0 #000; font: 600 14px system-ui, sans-serif; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 18px; }
+    .chips button { padding: 6px 10px; background: var(--chip); font-size: 15px; font-weight: 500; }
+    .chips button[aria-pressed="true"] { background: var(--fill); color: var(--on); }
+    .chips .many { flex: 1; height: 40px; border: 1px solid var(--line); background: none; }
+    .chips .many[aria-pressed="true"] { border-color: var(--fill); }
+    .note { color: var(--warn); font-weight: 600; }
+    .small { font-size: 14px; color: var(--soft); }
+    .foot { margin: 12px 0 0; font-size: 15px; }
+    .back { margin-bottom: 10px; font-size: 15px; }
+    .bar { height: 4px; margin-bottom: 14px; background: var(--chip); }
+    .bar div { height: 100%; background: #4ade80; transition: width .3s; }
+    iframe { display: block; width: 100%; height: min(540px, calc(100vh - 150px)); border: 0; }
   `;
   const h = (tag, props = {}, ...children) => {
     const el = Object.assign(document.createElement(tag), props);
@@ -76,6 +76,7 @@
   let note = "";
   let view = "start"; // or "details" or "list", which are the extension's own pages in a frame, out of this page's reach.
   let drawn = "";
+  let noted = ""; // Reblet's light or dark, as last noted for the other pages.
 
   async function start(e) {
     e.target.disabled = true;
@@ -96,10 +97,13 @@
       host = null;
       return;
     }
+    const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
+    if (theme !== noted) chrome.storage.local.set({ theme: (noted = theme) });
     const [{ details }, run] = await Promise.all([chrome.storage.local.get("details"), tell({ type: "run" })]);
     const chosen = roles().map((r) => [r.textContent, r.getAttribute("aria-pressed") === "true"]);
     const going = run?.status === "running";
-    const needed = !details?.email || !details.resume;
+    // Without these nearly every form gets stuck. `asked` says they've seen the common questions.
+    const needed = !details?.email || !details.resume || !details.phone || !details.location || !details.asked;
     const shown = needed && !going ? "details" : view;
     // A frame is left alone while it's open, or what they typed in it would go.
     const key = !small && shown !== "start" ? `frame ${shown} ${needed}` : JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume)]);
@@ -107,41 +111,57 @@
     drawn = key;
     if (!host?.isConnected) {
       host = h("reblet-start");
+      globalThis.rebletTheme.follow(host);
       root = host.attachShadow({ mode: "open" });
       document.body.append(host);
     }
     const set = (...parts) => root.replaceChildren(h("style", { textContent: STYLE }), ...parts);
     const redraw = () => ((drawn = ""), draw());
-    if (small) return set(button("tab", going ? `Applying: ${run.sent} of ${run.limit} sent` : "Apply for me", () => ((small = false), redraw())));
+    const logo = () => h("img", { src: chrome.runtime.getURL("icon.png"), alt: "" });
+    if (small) {
+      const tab = button("tab", "", () => ((small = false), redraw()));
+      tab.append(logo(), going ? `Applying: ${run.sent} of ${run.limit} sent` : "Apply for me");
+      return set(tab);
+    }
 
-    const hide = button("", "✕", () => ((small = true), redraw()));
+    const hide = button("close", "✕", () => ((small = true), redraw()));
     hide.setAttribute("aria-label", "Make smaller");
-    const top = (title) => h("div", { className: "top" }, h("b", { textContent: title }), hide);
+    const top = (title) => h("div", { className: "top" }, logo(), h("b", { textContent: title }), hide);
     const go = (to) => () => ((view = to), redraw());
     if (shown !== "start") {
       const frame = h("iframe", { src: chrome.runtime.getURL(shown === "list" ? "apply.html" : "details.html"), title: shown === "list" ? "Your applications" : "Your details" });
-      return set(h("div", { className: "box wide" }, top(needed ? "Let Reblet apply for you" : ""), ...(needed ? [] : [button("link back", "← Back", go("start"))]), frame));
+      return set(h("div", { className: "box wide" }, top(needed ? "Let Reblet apply for you" : shown === "list" ? "Applications" : "Details"), ...(needed ? [] : [button("link back", "← Back", go("start"))]), frame));
     }
     const list = () => button("link", "See all my applications", go("list"));
+    const bar = () => {
+      const done = h("div");
+      done.style.width = `${Math.round((run.sent / run.limit) * 100)}%`;
+      return h("div", { className: "bar" }, done);
+    };
     const counts = () => `${run.sent} of ${run.limit} sent. ${run.needs} need you, ${run.skipped} skipped.`;
 
-    if (going) return set(h("div", { className: "box" }, top("Applying for you"), say(counts()), ...(run.now ? [say(`Now: ${run.now}`)] : []), button("main", "Stop", () => tell({ type: "run-stop" })), h("p", { className: "foot" }, list())));
+    if (going) return set(h("div", { className: "box" }, top("Applying for you"), bar(), say(counts()), ...(run.now ? [say(`Now: ${run.now}`)] : []), button("main", "Stop", () => tell({ type: "run-stop" })), h("p", { className: "foot" }, list())));
 
-    const number = h("select", { onchange: (e) => ((limit = Number(e.target.value)), redraw()) }, ...[5, 10, 25, 50].map((n) => h("option", { value: n, textContent: `${n} jobs`, selected: n === limit })));
+    const number = h("div", { className: "chips" }, ...[5, 10, 25, 50].map((n) => {
+      const pick = button("many", String(n), () => ((limit = n), redraw()));
+      pick.setAttribute("aria-pressed", String(n === limit));
+      pick.setAttribute("aria-label", `${n} jobs`);
+      return pick;
+    }));
     set(
       h("div", { className: "box" },
         top("Let Reblet apply for you"),
         ...(run ? [say(`${run.why} ${counts()}`)] : []),
-        ...(chosen.length ? [say("I'm interested in", "name"), h("div", { className: "chips" }, ...roles().map((r) => {
+        ...(chosen.length ? [say("I'm interested in", "heading"), h("div", { className: "chips" }, ...roles().map((r) => {
           const chip = button("", r.textContent, () => r.click());
           chip.setAttribute("aria-pressed", r.getAttribute("aria-pressed"));
           return chip;
         }))] : []),
-        h("label", {}, "Apply to", number),
-        ...(note ? [say(note)] : []),
+        say("How many jobs", "heading"), number,
+        ...(note ? [say(note, "note")] : []),
         button("main", "Start applying", start),
         h("p", { className: "foot" }, button("link", "Edit my details", go("details")), " · ", list()),
-        say(`When you press Start, Reblet sends your details and resume to up to ${limit} companies in this list, without showing you each one first. Jobs with questions it can't answer are left for you. You can stop anytime.`, "small foot"),
+        say(`When you press Start, Reblet sends your details and resume to up to ${limit} companies in this list, without showing you each one first. Jobs with questions it can't answer are put aside for you, and it carries on. You can stop anytime.`, "small foot"),
       ),
     );
   }
