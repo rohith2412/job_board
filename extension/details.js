@@ -1,7 +1,7 @@
 // Where people upload their resume and check the details read from it: a page of its own, and inside the box on Reblet's
 // job lists. Everything stays in this browser's storage for the extension.
 import { readResume } from "./read-file.js";
-import { findDetails } from "./resume.js";
+import { findDetails, fullPlace } from "./resume.js";
 
 if (window !== window.top) document.documentElement.classList.add("framed");
 const form = document.getElementById("form");
@@ -11,6 +11,7 @@ const RESUME_HINT = resumeName.textContent;
 const MAX_RESUME = 5 * 1024 * 1024;
 const TEXT = ["firstName", "lastName", "preferredName", "email", "phone", "location", "linkedin", "github", "website", "work", "sponsor", "start", "salary", "employer", "pronouns", "school", "degree", "discipline", "address", "postal"];
 let resume = null;
+let warned = ""; // What they were told is still empty, so a second Save goes through.
 
 const fields = document.getElementById("fields");
 const byHand = document.getElementById("by-hand");
@@ -65,6 +66,14 @@ form.addEventListener("submit", async (e) => {
     const file = form.elements.resume.files[0];
     if (file && !/\.(pdf|docx?)$/i.test(file.name)) return void (message.textContent = "Not saved. The resume has to be a PDF or Word file.");
     if (file && file.size > MAX_RESUME) return void (message.textContent = "Not saved. The resume has to be under 5 MB.");
+    form.elements.location.value = fullPlace(form.elements.location.value.trim());
+    if (!form.elements.location.value.includes(",")) return void (message.textContent = "Not saved. Write where you live as city, province or state, country.");
+    const empty = Object.entries({ linkedin: "LinkedIn", work: "countries where you can work", sponsor: "visa sponsorship" }).filter(([key]) => !form.elements[key].value.trim()).map(([, name]) => name);
+    if (empty.length && warned !== empty.join()) {
+      warned = empty.join();
+      message.textContent = `Not saved yet. Still empty: ${empty.join(", ")}. Most companies ask for these. Fill them in, or press Save again to leave them.`;
+      return message.scrollIntoView({ block: "center" });
+    }
     const next = file ? await readFile(file) : resume;
     const details = Object.fromEntries(TEXT.map((key) => [key, form.elements[key].value.trim()]));
     await chrome.storage.local.set({ details: { ...details, privacy: form.elements.privacy.checked, asked: true, resume: next, savedAt: Date.now() } });

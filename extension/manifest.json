@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Reblet: fill job applications",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Applies to jobs on Reblet for you: fills in each company's form with your saved details and sends it when you say so.",
   "icons": {
     "128": "icon.png"

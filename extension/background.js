@@ -98,7 +98,7 @@ async function fromPage(message, sender) {
     }
     case "filled": {
       await change(tabId, (item) => item && !item.sentAt && {
-        ...item, status: "filled", title: sender.tab.title, url: sender.tab.url, job: jobKey(sender.url), frameId: sender.frameId, left: message.left, answers: message.answers, since: item.status === "filled" ? item.since : Date.now(),
+        ...item, status: "filled", title: sender.tab.title, url: sender.tab.url, job: jobKey(sender.url), frameId: sender.frameId, left: message.left, answers: message.answers, asks: message.asks, since: item.status === "filled" ? item.since : Date.now(),
       });
       return true;
     }
@@ -222,7 +222,7 @@ async function putAside(run) {
   const item = await read(run.tabId);
   const open = (await records()).filter(([k, i]) => k.startsWith("tab-") && i.auto && i.status === "filled").length;
   if (item?.status !== "filled" || open <= MAX_OPEN) return;
-  await chrome.storage.session.set({ [`later-${jobKey(run.job.url)}`]: { status: "later", at: Date.now(), title: `${run.job.title} at ${run.job.company}`, name: run.job.title, company: run.job.company, url: run.job.url, job: item.job, left: item.left, answers: [] } });
+  await chrome.storage.session.set({ [`later-${jobKey(run.job.url)}`]: { status: "later", at: Date.now(), title: `${run.job.title} at ${run.job.company}`, name: run.job.title, company: run.job.company, url: run.job.url, job: item.job, left: item.left, asks: item.asks, answers: [] } });
   await chrome.tabs.remove(run.tabId).catch(() => {});
 }
 
@@ -257,7 +257,12 @@ async function runOnce(run) {
     if (!item) return finish(run, "skipped"); // They closed the tab.
     if (item.status === "sent") return finish(run, "sent");
     if (item.status === "check") return finish(run, "needs");
-    if (item.status === "sending") return;
+    if (item.status === "sending") {
+      // The page went somewhere panel.js can't tell from. It's for them to look at; the others carry on.
+      if (Date.now() - item.sentAt < 60_000) return;
+      await change(run.tabId, (i) => ({ ...i, status: "check" }));
+      return finish(run, "needs");
+    }
     if (item.status !== "filled") return age > 40_000 ? finish(run, "skipped") : undefined; // No form found.
     if (applied.includes(item.job)) return finish(run, "skipped");
     // A moment for the page to settle, longer when something like an upload may still be finishing.

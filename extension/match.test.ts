@@ -23,7 +23,7 @@ describe("which detail a field asks for", () => {
 
   it("knows a company's own questions by label", () => {
     for (const [label, key] of [
-      ["LinkedIn Profile", "linkedin"], ["LinkedIn Profile URL *", "linkedin"], ["What is your LinkedIn URL?", "linkedin"], ["GitHub (optional)", "github"],
+      ["LinkedIn Profile", "linkedin"], ["LinkedIn Profile URL *", "linkedin"], ["What is your LinkedIn URL?", "linkedin"], ["GitHub (optional)", "github"], ["Github or similar portfolio link (if you do not have one, enter N/A):", "github"],
       ["Website", "website"], ["Portfolio/Website", "website"], ["Full name*", "fullName"], ["Current location", "location"],
     ]) expect(matchField({ id: "question_123", label }), label).toBe(key);
   });
@@ -70,6 +70,7 @@ describe("common questions", () => {
       ["Eligibility Requirement: Are you legally authorized to work in the United Kingdom without employer sponsorship, now or in the future?", "No"],
       ["Will you require sponsorship from Anduril for employment now or in the future (e.g, H1B visa)?", "Yes"],
       ["Do you reside in Portugal?", "No"],
+      ["Do you currently reside in the United States? (Please note, your answer will not be used, as applicable.)", "No"],
     ]) expect(first(q), q).toBe(a);
     expect(first("Will you now or in the future require visa sponsorship?", { sponsor: "no" })).toBe("No");
   });
@@ -82,6 +83,8 @@ describe("common questions", () => {
       "SMS Consent: I consent to messages under the privacy policy", "Do you consent to biometric processing of your personal data?", "Would you work with us?",
     ]) expect(first(q), q).toBeNull();
     expect(first("Are you authorized to work in Canada?", {})).toBeNull();
+    expect(first("Is your right to work based (now or in the future) on obtaining a visa, work permit or equivalent?", { sponsor: "no" })).toBeNull();
+    expect(first("Do you have the legal right to perform this role in the country in which you are applying?", { sponsor: "no" })).toBe("Yes");
     expect(first("I have read the privacy notice and agree", { ...me, privacy: false })).toBeNull();
   });
 

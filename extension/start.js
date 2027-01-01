@@ -106,7 +106,7 @@
     const needed = !details?.email || !details.resume || !details.phone || !details.location || !details.asked;
     const shown = needed && !going ? "details" : view;
     // A frame is left alone while it's open, or what they typed in it would go.
-    const key = !small && shown !== "start" ? `frame ${shown} ${needed}` : JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume)]);
+    const key = !small && shown !== "start" ? `frame ${shown} ${needed}` : JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume), details?.savedAt]);
     if (host?.isConnected && key === drawn) return;
     drawn = key;
     if (!host?.isConnected) {
@@ -142,6 +142,7 @@
 
     if (going) return set(h("div", { className: "box" }, top("Applying for you"), bar(), say(counts()), ...(run.now ? [say(`Now: ${run.now}`)] : []), button("main", "Stop", () => tell({ type: "run-stop" })), h("p", { className: "foot" }, list())));
 
+    const gaps = [["linkedin", "LinkedIn"], ["work", "countries you can work in"], ["sponsor", "visa sponsorship"]].filter(([k]) => !details[k]).map(([, name]) => name);
     const number = h("div", { className: "chips" }, ...[5, 10, 25, 50].map((n) => {
       const pick = button("many", String(n), () => ((limit = n), redraw()));
       pick.setAttribute("aria-pressed", String(n === limit));
@@ -158,6 +159,7 @@
           return chip;
         }))] : []),
         say("How many jobs", "heading"), number,
+        ...(gaps.length ? [h("p", { className: "small" }, h("span", { className: "note", textContent: `Empty in your details: ${gaps.join(", ")}. ` }), "Jobs that ask for these will wait for you. ", button("link", "Fill them in", go("details")))] : []),
         ...(note ? [say(note, "note")] : []),
         button("main", "Start applying", start),
         h("p", { className: "foot" }, button("link", "Edit my details", go("details")), " · ", list()),

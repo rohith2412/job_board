@@ -26,7 +26,7 @@
     [/^email( address)?$/, "email"],
     [/^(phone|mobile)( number)?$/, "phone"],
     [/^linked ?in( profile)?( url| link)?$/, "linkedin"],
-    [/^git ?hub( profile)?( url| link)?$/, "github"],
+    [/^git ?hub( or similar portfolio)?( profile)?( url| link)?$/, "github"],
     [/^((personal )?(website|portfolio)|(website|portfolio) ?(\/|or) ?(website|portfolio))( url| link)?$/, "website"],
     [/^((current )?location( \(city\))?|current city|(please enter your )?current (working )?location|where (are you|do you) (currently )?(located|based|live))$/, "location"],
     [/^city$/, "city"],
@@ -43,7 +43,7 @@
   function cleanLabel(label) {
     return label
       .toLowerCase()
-      .replace(/\((optional|required)\)/g, "")
+      .replace(/\((optional|required|if|please|e\.g)\b[^)]*\)/g, "")
       .replace(/[*✱:?]/g, "")
       .replace(/\s+/g, " ")
       .trim()
@@ -80,12 +80,12 @@
   // Answers to common questions, worked out from what the person saved: { wants } lists them best first, or null. It
   // answers only what their own details settle. `strict` is for work permits, where a longer option can mean more.
   function answerFor(question, details) {
-    const text = question.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
+    const text = question.toLowerCase().replace(/[’]/g, "'").replace(/\((please|if)\b[^)]*\)/g, "").replace(/\s+/g, " ").trim();
     const yes = (is) => ({ wants: [is ? "Yes" : "No"] });
     if (/^(how|where) did you (first |originally )?(hear|find out|find|learn)\b/.test(text)) return { wants: ["Reblet", "Job board", "Online job board", "Job boards", "Job site", "Other"] };
     if (/pronouns/.test(text)) return details.pronouns ? { wants: [details.pronouns] } : null;
     if (/\b(expected|desired|expectations?)\b/.test(text) && /\b(salary|compensation|pay)\b/.test(text)) return details.salary ? { wants: [details.salary] } : null;
-    if (/\bstart date\b|when (can|could|are|would) you (be )?(able |available )?(to )?start|notice period|(earliest|available|availability).{0,20}\bstart\b/.test(text)) return details.start ? { wants: [details.start] } : null;
+    if (/\bstart date\b|when (can|could|are|would) you (be )?(able |available )?(to )?start|soonest.{0,30}\bstart\b|notice period|(earliest|available|availability).{0,20}\bstart\b/.test(text)) return details.start ? { wants: [details.start] } : null;
     if (/^(how|what|which|in what|in which|where|if|please|explain)\b/.test(text)) return null;
 
     const named = countriesIn(question);
@@ -96,8 +96,10 @@
     }
 
     const sponsor = /sponsor/.test(text);
-    const allowed = /authori[sz]ed to work|(right|permission|eligible|entitled|able) to (legally )?work|legally work|work authori[sz]ation/.test(text);
+    const allowed = /authori[sz]ed to work|(right|permission|eligible|entitled|able) to (legally )?work|legal right to perform|legally work|work authori[sz]ation/.test(text);
     if (!sponsor && !allowed) return privacy(text, details);
+    // "Is your right to work based on a visa?" asks the opposite.
+    if (!sponsor && /visa|permit|obtain|expir|restrict|limit|based/.test(text)) return null;
     if (/security clearance|citizen/.test(text) || named.length > 1 || named[0] === "eu") return null;
     const places = (details.work ?? "").split(/[,;]/).filter((p) => p.trim()).map(country);
     const can = named.length ? (places.length ? places.includes(named[0]) : null) : { no: true, yes: false }[details.sponsor] ?? null;

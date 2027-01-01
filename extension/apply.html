@@ -21,6 +21,13 @@
       .job .title { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
       .job .sub { font-size: 15px; }
       .sub b { color: var(--ink); font-weight: 500; }
+      #questions { margin-top: 24px; }
+      #questions[hidden] { display: none; }
+      .ask { padding: 14px 0; border-bottom: 1px solid var(--line); }
+      .ask label { display: block; max-height: 150px; overflow: auto; margin-bottom: 8px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .ask input, .ask select { box-sizing: border-box; width: 100%; height: 42px; padding: 0 10px; border: 1px solid var(--edge); background: var(--bg); font-size: 15px; }
+      .ask small { display: block; margin-top: 4px; color: var(--soft); font-size: 13px; }
+      #questions .main { margin-top: 14px; }
       .good { color: var(--good); }
       .warn { color: var(--warn); }
       summary { width: fit-content; margin-top: 2px; color: var(--soft); font-size: 14px; cursor: pointer; }
@@ -47,6 +54,7 @@
       <p id="intro"></p>
       <p><button id="details" class="link" type="button">Edit my details</button></p>
       <div id="run" hidden></div>
+      <form id="questions" hidden></form>
       <ul id="list"></ul>
     </main>
     <footer><button id="apply" class="main" type="button" disabled></button></footer>

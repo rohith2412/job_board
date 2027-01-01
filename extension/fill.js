@@ -40,7 +40,8 @@
 
   const CHOICE = ["radio", "checkbox"];
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
-  const title = (q) => q.label.replace(/\s*[*✱]\s*$/, "");
+  // Without the star, or the "(required) 7c8bab2d" some sites put behind it.
+  const title = (q) => q.label.replace(/\s*[*✱]\s*$/, "").replace(/\s*\(required\)(\s+[0-9a-f]{6,})?\s*$/i, "");
 
   // The words just before a box that has no label of its own. It never looks past the box's own question.
   function near(els, form, all) {
@@ -66,7 +67,7 @@
     const add = (kind, els, label, required) => {
       const heading = entry(els[0]);
       label = clean(heading?.textContent) || clean(label) || near(els, form, all);
-      out.push({ kind, els, el: els[0], label, required: required || /_required_/.test(heading?.className ?? "") || /[*✱]\s*$/.test(label) });
+      out.push({ kind, els, el: els[0], label, required: required || /_required_/.test(heading?.className ?? "") || /[*✱]\s*$|\(required\)(\s+[0-9a-f]{6,})?\s*$/i.test(label) });
     };
     // Ashby's Yes and No are buttons, with a hidden box behind them.
     const pairs = [...form.querySelectorAll('[role="group"]')].filter((g) => g.querySelectorAll("button[aria-pressed]").length > 1);
@@ -130,8 +131,9 @@
       // Greenhouse opens its suggestions when a key is let go.
       el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
     } else (el.closest('[class*="control"]') ?? el).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    for (let i = 0; i < 20; i++) {
-      await wait(200);
+    // Places are looked up online; a fixed list is there at once.
+    for (let i = 0; i < (text ? 20 : 5); i++) {
+      await wait(text ? 200 : 100);
       const list = document.getElementById(el.getAttribute("aria-controls") || el.getAttribute("aria-owns") || "") ?? (el.id === "location-input" ? el.parentElement.querySelector(".dropdown-results") : null);
       const options = [...(list?.querySelectorAll('[role="option"], .dropdown-location') ?? [])];
       const at = choose(options.map((o) => clean(o.textContent)));
@@ -194,15 +196,16 @@
   const keyFor = (q) => (q.label ? memoryKey(title(q), company()) : null);
 
   // Gives back the name of the resume it attached, or null. `memory` holds their own answers from earlier forms.
-  async function fill(form, details, memory = {}) {
+  // `pickers: false` leaves out the slow boxes, for a second look at the others.
+  async function fill(form, details, memory = {}, { pickers = true } = {}) {
     const place = (details.location ?? "").split(",").map((p) => p.trim());
     const values = {
       ...details, fullName: [details.firstName, details.lastName].filter(Boolean).join(" "),
       city: place[0], country: place.length > 1 ? place.at(-1) : "", region: place.length > 2 ? place[1] : "",
     };
     for (const q of questions(form)) {
-      if (q.kind === "file" || q.el.disabled || valueOf(q)) continue;
-      const key = ["choice", "buttons"].includes(q.kind) ? null : matchField({ id: q.el.id, name: q.el.name, autocomplete: q.el.autocomplete, label: q.label });
+      if (q.kind === "file" || q.el.disabled || valueOf(q) || (q.kind === "picker" && !pickers)) continue;
+      const key = ["choice", "buttons"].includes(q.kind) ? null : matchField({ id: q.el.id, name: q.el.name, autocomplete: q.el.autocomplete, label: title(q) });
       const value = key && values[key];
       if (value) {
         if (key === "location" || (key === "city" && q.kind === "picker")) {
@@ -213,8 +216,11 @@
         continue;
       }
       // Anything else only when the form insists on it.
-      if (!q.required || key) continue;
+      if (!q.required) continue;
       const kept = memory[keyFor(q)];
+      // The form itself says what to put when they have none.
+      if (!kept && key && q.kind === "text" && /\benter n\/?a\b/i.test(q.label)) type(q.el, "N/A");
+      if (!kept && key) continue;
       const answer = kept ? { wants: [kept], exact: true, typed: !/^(yes|no)\b/i.test(kept) } : answerFor(title(q), details);
       if (answer) await put(q, answer);
     }
@@ -230,6 +236,23 @@
   // to the city box when its suggestions fail.
   const missing = (form) =>
     questions(form).filter((q) => q.required && !valueOf(q)).map((q) => ({ el: q.el, label: q.kind === "file" ? "Resume or other file" : title(q) || "A question without a name" }));
+
+  // What's left, with the options there are, so the list can ask it once for every job. Ones not to be kept aren't in it.
+  async function asks(form) {
+    const out = [];
+    for (const q of questions(form)) {
+      const key = q.required && q.kind !== "file" && !q.el.disabled && !valueOf(q) ? keyFor(q) : null;
+      if (!key) continue;
+      let options = null;
+      if (q.kind === "buttons") options = q.els.map((b) => clean(b.textContent));
+      if (q.kind === "choice") options = q.els.length === 1 ? ["Yes"] : q.els.map(labelOf);
+      if (q.kind === "select") options = [...q.el.options].filter((o) => o.value).map((o) => clean(o.textContent));
+      if (q.kind === "picker") await pick(q.el, "", (all) => ((options = all.length ? all : options), -1));
+      // A list this long is easier typed.
+      out.push({ key, label: title(q), options: options?.length && options.length <= 60 ? options : null });
+    }
+    return out;
+  }
 
   // The answers the person gave here to `asked`, the questions left to them, to use on other forms. One they're still
   // typing waits.
@@ -266,5 +289,5 @@
   const thanked = () =>
     !findForm() && /thank(s| you) for (applying|your (application|interest|submission))|application (has been |was )?(successfully )?(submitted|received|sent)|(received|submitted) your application/i.test(document.body.innerText);
 
-  globalThis.rebletFill = { findForm, applyButton, fill, missing, given, answers, hasFile, uploading, submitButton, thanked };
+  globalThis.rebletFill = { findForm, applyButton, fill, missing, asks, given, answers, hasFile, uploading, submitButton, thanked };
 })();

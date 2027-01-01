@@ -5,7 +5,7 @@
   if (globalThis.rebletPanel) return;
   globalThis.rebletPanel = true;
 
-  const { findForm, applyButton, fill, missing, given, answers, hasFile, uploading, submitButton, thanked } = globalThis.rebletFill;
+  const { findForm, applyButton, fill, missing, asks, given, answers, hasFile, uploading, submitButton, thanked } = globalThis.rebletFill;
 
   const STYLE = `
     :host { all: initial; }
@@ -102,6 +102,7 @@
   let resume = null; // The name of the resume attached here.
   let opened = false;
   let reported = "";
+  let toAsk = []; // The same questions with their options, for the list.
   let asked = []; // Questions left to the person when the form was filled in.
   let touched = false; // They've done something on this page themselves.
   let taught = ""; // Their answers already passed on.
@@ -169,7 +170,13 @@
       resume = await fill(form, details, memory).catch((e) => (console.error("[Reblet]", e), (failed = true), null));
       // Uploading takes a moment.
       for (let i = 0; resume && uploading(form, resume) && i < 20; i++) await new Promise((r) => setTimeout(r, 250));
+      // Some forms redraw while they're being filled in, and lose an answer.
+      if (missing(form).length) {
+        await new Promise((r) => setTimeout(r, 1000));
+        resume = (await fill(form, details, memory, { pickers: false }).catch(() => null)) ?? resume;
+      }
       asked = missing(form).map((l) => l.label);
+      toAsk = await asks(form).catch(() => []);
       again = false;
     } else if (again && !document.hasFocus()) {
       // Never while they're on this page.
@@ -182,7 +189,7 @@
     const left = unanswered(form);
     const labels = left.map((l) => l.label);
     if (failed) labels.push("Something went wrong while filling in. Check every box, then send this one yourself.");
-    const now = { left: labels, answers: said(form) };
+    const now = { left: labels, answers: said(form), asks: toAsk.filter((a) => labels.includes(a.label)) };
     if (JSON.stringify(now) !== reported) {
       reported = JSON.stringify(now);
       await tell({ type: "filled", ...now });

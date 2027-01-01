@@ -6,6 +6,7 @@ const intro = document.getElementById("intro");
 const apply = document.getElementById("apply");
 const skipped = new Set(); // Tabs the person unticked.
 let items = [];
+let memory = {}; // Their answers so far.
 
 const h = (tag, props = {}, ...children) => {
   const el = Object.assign(document.createElement(tag), props);
@@ -90,12 +91,62 @@ function drawRun(run) {
   );
 }
 
+// Every question still open, asked once whatever number of jobs wait for it.
+const form = document.getElementById("questions");
+const typed = new Map();
+let shown = "";
+function drawQuestions() {
+  const all = new Map();
+  for (const item of items) {
+    if (item.before || !["filled", "later"].includes(item.status)) continue;
+    for (const ask of item.asks ?? []) {
+      // Answered already, for one that's filled in again only when it's opened.
+      if (ask.key in memory) continue;
+      const seen = all.get(ask.key) ?? { ...ask, jobs: [] };
+      seen.jobs.push(nameOf(item)[1] || nameOf(item)[0]);
+      seen.options ??= ask.options;
+      all.set(ask.key, seen);
+    }
+  }
+  const asks = [...all.values()].sort((a, b) => b.jobs.length - a.jobs.length);
+  const now = JSON.stringify(asks);
+  // Not swapped out while they're answering.
+  if (now === shown || form.contains(document.activeElement)) return;
+  shown = now;
+  form.hidden = !asks.length;
+  form.replaceChildren(
+    h("div", { className: "group", textContent: `Questions to answer once (${asks.length})` }),
+    ...asks.map(({ key, label, options, jobs }, i) => {
+      const id = `ask-${i}`;
+      const box = options
+        ? h("select", { id }, h("option", { value: "", textContent: "Choose" }), ...options.map((o) => h("option", { value: o, textContent: options.length === 1 ? "Yes, tick this box for me" : o })))
+        : h("input", { id, type: "text" });
+      box.value = typed.get(key) ?? "";
+      box.addEventListener("input", () => typed.set(key, box.value));
+      return h("div", { className: "ask" }, h("label", { htmlFor: id, textContent: label }), box, h("small", { textContent: jobs.length === 1 ? jobs[0] : `${jobs.length} jobs: ${[...new Set(jobs)].slice(0, 3).join(", ")}` }));
+    }),
+    h("button", { className: "main", textContent: "Save answers" }),
+  );
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const answers = [...typed].map(([key, value]) => [key, value.trim()]).filter(([, value]) => value);
+  if (!answers.length) return;
+  document.activeElement?.blur();
+  await chrome.runtime.sendMessage({ type: "learn", answers });
+  typed.clear();
+  draw();
+});
+form.addEventListener("focusout", () => setTimeout(drawQuestions, 300));
+
 async function draw() {
-  const [all, { applied = [] }] = await Promise.all([chrome.storage.session.get(null), chrome.storage.local.get("applied")]);
+  const [all, { applied = [], memory: kept = {} }] = await Promise.all([chrome.storage.session.get(null), chrome.storage.local.get(["applied", "memory"])]);
   items = Object.entries(all).filter(([k, item]) => /^(tab|later)-/.test(k) && item.status !== "moved").map(([k, item]) => ({ ...item, before: applied.includes(item.job), id: k, tabId: k.startsWith("tab-") ? Number(k.slice(4)) : k }));
+  memory = kept;
   drawRun(all.run);
+  drawQuestions();
   intro.textContent = items.length
-    ? "Press Answer to finish one. What you answer is remembered, so the same question is filled in on the other jobs too. Then send all the ready ones with the button at the bottom."
+    ? "Answer each question once below and it goes into every job that asks it. Then send all the ready ones with the button at the bottom."
     : "Nothing here yet. Press Apply on jobs on Reblet, and each one shows up here filled in.";
   const open = new Set([...list.querySelectorAll("details[open]")].map((d) => d.dataset.tab));
   let rest = items;

@@ -65,3 +65,6 @@ export function findDetails(lines, links = []) {
 
   return Object.fromEntries(Object.entries({ firstName, lastName: rest.join(" "), email, phone, location: findPlace(parts), linkedin, github, website }).filter(([, value]) => value));
 }
+
+// "Toronto, ON" in full, the way companies' lists of places have it. Anything else stays as they wrote it.
+export const fullPlace = (place) => findPlace([place]) || place;

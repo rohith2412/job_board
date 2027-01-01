@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDetails } from "./resume.js";
+import { findDetails, fullPlace } from "./resume.js";
 
 describe("details from a resume", () => {
   it("reads a usual header", () => {
@@ -17,6 +17,12 @@ describe("details from a resume", () => {
   it("finds the city in a full address", () => {
     expect(findDetails(["Sam Lee", "12 Main St, San Jose, CA 95112"]).location).toBe("San Jose, California, United States");
     expect(findDetails(["Sam Lee", "London, UK"]).location).toBe("London, United Kingdom");
+  });
+
+  it("writes a place out in full", () => {
+    expect(fullPlace("Toronto, ON")).toBe("Toronto, Ontario, Canada");
+    expect(fullPlace("Toronto, ON, Canada")).toBe("Toronto, Ontario, Canada");
+    expect(fullPlace("Oslo")).toBe("Oslo");
   });
 
   it("leaves out what isn't there", () => {
