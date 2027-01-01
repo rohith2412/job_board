@@ -78,6 +78,81 @@ function learn(answers) {
   return learning;
 }
 
+// ---- The plan, kept by Reblet's server ----
+
+// Which Reblet this is used with: the last one its box was open on.
+const site = async () => (await chrome.storage.local.get("site")).site ?? "https://www.reblet.com";
+
+// Asks the server with the person's own Reblet sign-in. Null: no answer.
+async function ask(path, body) {
+  try {
+    const res = await fetch(`${await site()}/api/auto-apply/${path}`, {
+      credentials: "include",
+      cache: "no-store",
+      ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    });
+    return res.status < 500 && res.headers.get("content-type")?.includes("json") && res.status !== 404 ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// A made-up id for this browser: auto apply runs in one browser at a time.
+async function browserId() {
+  const { browser } = await chrome.storage.local.get("browser");
+  if (browser) return browser;
+  const made = crypto.randomUUID();
+  await chrome.storage.local.set({ browser: made });
+  return made;
+}
+
+// What the box shows, asked again every half minute and after each application.
+let plan = null;
+let planAt = 0;
+let planAsking = null;
+function getPlan(fresh = false) {
+  if (!fresh && Date.now() - planAt < 30_000) return plan;
+  planAsking ??= ask("access").then((answer) => {
+    plan = answer;
+    planAt = Date.now();
+    planAsking = null;
+    return plan;
+  });
+  return planAsking;
+}
+
+// Before every application. Gives back { pass } or { no: why }.
+async function takePass(job) {
+  const body = { browser: await browserId(), host: new URL(job).hostname };
+  for (let i = 0; i < 20; i++) {
+    const answer = (await ask("pass", body)) ?? { no: "offline" };
+    // The last places are held by ones whose pages haven't answered yet.
+    if (answer.no !== "pending") return answer.pass ? answer : { no: answer.no ?? "offline" };
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  return { no: "limit" };
+}
+
+// How it went, told once.
+async function report(tabId, result) {
+  let pass = null;
+  await change(tabId, (item) => {
+    pass = item?.pass;
+    return pass && { ...item, pass: null };
+  });
+  if (!pass) return;
+  await ask("result", { pass, result });
+  planAt = 0;
+}
+
+const WHY = {
+  limit: () => (plan?.tier === "premium" ? "That's all Premium sends in a day. More tomorrow." : "You've used today's free applications."),
+  elsewhere: () => "You started auto apply in another browser, so it stopped here.",
+  shared: () => "Someone else already used today's free applications in this browser.",
+  signin: () => "Sign in to Reblet with Google first.",
+  offline: () => "Reblet isn't answering. Try again in a minute.",
+};
+
 async function readFont() {
   const bytes = new Uint8Array(await (await fetch("fonts/anaheim.woff2")).arrayBuffer());
   return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
@@ -109,27 +184,42 @@ async function fromPage(message, sender) {
     }
     case "result":
       await change(tabId, (item) => item?.sentAt && { ...item, status: message.status });
+      await report(tabId, message.status === "sent" ? "sent" : "failed");
       return true;
   }
 }
 
 // Sends the ones the person chose, as they saw them. `seen` holds each tab's answers from the list, so a form that
-// changed after they looked isn't sent.
+// changed after they looked isn't sent. Gives back why it stopped early, if it did.
 async function applyAll(seen) {
   for (const { tabId, answers } of seen) {
     const item = await read(tabId);
     const { applied = [] } = await chrome.storage.local.get("applied");
     if (item?.auto && (await getRun())?.tabId === tabId && (await getRun()).status !== "running") continue; // They pressed Stop.
     if (!item || item.status !== "filled" || item.left.length || applied.includes(item.job)) continue;
+    const { pass, no } = await takePass(item.job);
+    // Not for free: they can still press Submit on the page themselves.
+    if (no) await change(tabId, (i) => i && { ...i, held: no });
+    if (no === "site") continue;
+    if (no) return no;
+    if (item.auto && (await getRun())?.tabId === tabId && (await getRun()).status !== "running") {
+      // They pressed Stop while the server was answering.
+      await ask("result", { pass, result: "back" });
+      continue;
+    }
     // Noted before sending: if anything stops half way, it's never sent twice.
     await remember(item.job);
-    await change(tabId, (i) => ({ ...i, status: "sending", sentAt: Date.now() }));
+    await change(tabId, (i) => ({ ...i, status: "sending", sentAt: Date.now(), pass, held: undefined }));
     const sent = await chrome.tabs.sendMessage(tabId, { type: "submit", answers }, { frameId: item.frameId }).catch(() => null);
     if (sent === false) {
       // The page refused before pressing anything.
       await chrome.storage.local.set({ applied });
       await change(tabId, (i) => ({ ...i, status: "filled", sentAt: undefined, refused: true }));
-    } else if (sent === null) await change(tabId, (i) => ({ ...i, status: "check" }));
+      await report(tabId, "back");
+    } else if (sent === null) {
+      await change(tabId, (i) => ({ ...i, status: "check" }));
+      await report(tabId, "failed");
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
 }
@@ -137,20 +227,35 @@ async function applyAll(seen) {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.type === "open-details") return void openPage(DETAILS);
   if (message.type === "open-list") return void openPage(LIST);
-  // Only the list page may send applications, never a script running on a company's page.
+  if (message.type === "plan") {
+    if (!REBLET.test(sender.url)) return;
+    const origin = new URL(sender.url).origin;
+    site().then(async (now) => {
+      if (now !== origin) await chrome.storage.local.set({ site: origin });
+      return getPlan(message.fresh || now !== origin);
+    }).then(reply, () => reply(null));
+    return true;
+  }
   if (message.type?.startsWith("run")) {
     // Only the box on Reblet, and the list, may start or stop it.
     if (!REBLET.test(sender.url) && sender.url !== chrome.runtime.getURL(LIST)) return;
     const work = message.type === "run-start" ? startRun(message, sender) : message.type === "run-stop" ? endRun("Stopped.") : getRun();
-    work.then((run) => reply(run && { status: run.status, why: run.why, limit: run.limit, sent: run.sent, needs: run.needs, skipped: run.skipped, now: run.now }), () => reply(null));
+    work.then((run) => reply(run?.refused ? run : run && { status: run.status, why: run.why, limit: run.limit, sent: run.sent, needs: run.needs, skipped: run.skipped, now: run.now }), () => reply(null));
     return true;
   }
   if (message.type === "open-later") {
     if (sender.url === chrome.runtime.getURL(LIST)) openLater(message.id);
     return;
   }
+  // Only the list page may send applications, never a script running on a company's page.
   if (message.type === "apply-all") {
-    if (sender.url === chrome.runtime.getURL(LIST)) applyAll(message.seen);
+    if (sender.url === chrome.runtime.getURL(LIST)) {
+      browserId().then((browser) => ask("start", { browser })).then((now) => {
+        if (!now || now.error || now.no) return reply({ why: WHY[!now ? "offline" : now.no ?? "signin"]() });
+        return applyAll(message.seen).then((no) => reply({ why: no ? WHY[no]() : "" }));
+      }).catch(() => reply(null));
+      return true;
+    }
     return;
   }
   fromPage(message, sender).then(reply, () => reply(null));
@@ -163,6 +268,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 const RUN = "run";
 const MAX_OPEN = 10; // Tabs left open for the person's answers. More are closed and kept as links, and it carries on.
 const MAX_TRIED = 200; // Jobs opened in one go.
+const MAX_PAGES = 20; // Pages of the list read in one go.
 const PER_COMPANY = 2; // More than this at once looks like spam to a company, and asks the person the same things again.
 const getRun = async () => (await chrome.storage.session.get(RUN))[RUN] ?? null;
 let runQueue = Promise.resolve();
@@ -176,14 +282,26 @@ function setRun(patch) {
   return next;
 }
 
+// Sites whose forms go through well come first. A company's own page can hold one of their forms, which its link tells.
+const easy = (url, sites) => sites.includes(new URL(url).hostname) || /[?&](gh_jid|ashby_jid)=/.test(url);
+// Free runs go only there.
+const pick = (jobs, sites, free) => [...jobs.filter((j) => easy(j.url, sites)), ...(free ? [] : jobs.filter((j) => !easy(j.url, sites)))];
+
 async function startRun({ jobs, next, limit }, sender) {
   if ((await getRun())?.status === "running") return getRun();
+  // The server says what the plan allows; starting here stops it in any other browser.
+  const now = await ask("start", { browser: await browserId() });
+  if (!now || now.error || now.no) return { refused: WHY[!now ? "offline" : now.no ?? "signin"]() };
+  plan = now;
+  planAt = Date.now();
+  if (!now.left) return { refused: WHY.limit() };
+  const free = now.tier !== "premium";
   // Ones put aside before they answered something new may be complete now, so those go first.
   const { details, learnedAt = 0 } = await chrome.storage.local.get(["details", "learnedAt"]);
   const since = Math.max(learnedAt, details?.savedAt ?? 0);
   const retry = (await records()).filter(([k, i]) => k.startsWith("later-") && i.at < since).map(([, i]) => ({ title: i.name, company: i.company, url: i.url, retry: true }));
-  jobs = [...retry, ...jobs];
-  const run = await setRun({ status: "running", why: "", limit: Math.min(50, Math.max(1, Number(limit) || 10)), jobs, next, listTab: sender.tab.id, sent: 0, needs: 0, skipped: 0, companies: {}, seen: [], log: [], now: "", job: null, tabId: null, windowId: null });
+  jobs = pick([...retry, ...jobs], now.sites, free);
+  const run = await setRun({ status: "running", why: "", limit: free ? now.left : Math.min(50, now.left, Math.max(1, Number(limit) || 10)), free, sites: now.sites, pages: 1, jobs, next, listTab: sender.tab.id, sent: 0, needs: 0, skipped: 0, companies: {}, seen: [], log: [], now: "", job: null, tabId: null, windowId: null });
   // Wakes this up again if Chrome puts it to sleep half way.
   await chrome.alarms.create(RUN, { periodInMinutes: 0.5 });
   step();
@@ -221,7 +339,8 @@ const records = async () => Object.entries(await chrome.storage.session.get(null
 async function putAside(run) {
   const item = await read(run.tabId);
   const open = (await records()).filter(([k, i]) => k.startsWith("tab-") && i.auto && i.status === "filled").length;
-  if (item?.status !== "filled" || open <= MAX_OPEN) return;
+  // Free runs look through many jobs for the few that go by themselves.
+  if (item?.status !== "filled" || open <= (run.free ? 0 : MAX_OPEN)) return;
   await chrome.storage.session.set({ [`later-${jobKey(run.job.url)}`]: { status: "later", at: Date.now(), title: `${run.job.title} at ${run.job.company}`, name: run.job.title, company: run.job.company, url: run.job.url, job: item.job, left: item.left, asks: item.asks, answers: [] } });
   await chrome.tabs.remove(run.tabId).catch(() => {});
 }
@@ -261,26 +380,38 @@ async function runOnce(run) {
       // The page went somewhere panel.js can't tell from. It's for them to look at; the others carry on.
       if (Date.now() - item.sentAt < 60_000) return;
       await change(run.tabId, (i) => ({ ...i, status: "check" }));
+      await report(run.tabId, "failed");
       return finish(run, "needs");
     }
     if (item.status !== "filled") return age > 40_000 ? finish(run, "skipped") : undefined; // No form found.
     if (applied.includes(item.job)) return finish(run, "skipped");
     // A moment for the page to settle, longer when something like an upload may still be finishing.
     if (item.left.length) return age > 8_000 ? finish(run, "needs") : undefined;
+    if (run.free && !run.sites.includes(new URL(item.job).hostname)) return finish(run, "skipped");
     if (age < 2_500) return;
-    await applyAll([{ tabId: run.tabId, answers: item.answers }]);
-    if ((await read(run.tabId))?.refused) return finish(run, "needs");
+    const no = await applyAll([{ tabId: run.tabId, answers: item.answers }]);
+    if (no) {
+      // Filled in and left open, for them to send.
+      await setRun({ tabId: null, job: null });
+      return endRun(WHY[no]());
+    }
+    const after = await read(run.tabId);
+    if (after?.held === "site") return finish(run, "skipped");
+    if (after?.refused) return finish(run, "needs");
     return;
   }
 
-  if (run.sent >= run.limit) return endRun("Done.");
+  if (run.sent >= run.limit) return endRun(run.free ? "Done. That's today's free applications." : "Done.");
   if (run.sent + run.needs + run.skipped >= MAX_TRIED) return endRun(`Tried ${MAX_TRIED} jobs.`);
 
   const [job, ...jobs] = run.jobs;
   if (!job) {
+    if (run.pages >= MAX_PAGES) return endRun(run.free ? "No more jobs here that the free plan can send. Try another field." : "Looked through 20 pages. Press Start to go on.");
+    // Slowly: Reblet's firewall counts these as page loads.
+    await new Promise((r) => setTimeout(r, 3000));
     const more = run.next && (await chrome.tabs.sendMessage(run.listTab, { type: "more", url: run.next }).catch(() => null));
     if (!more?.jobs.length) return endRun("No more jobs in this list.");
-    return setRun({ jobs: more.jobs, next: more.next });
+    return setRun({ pages: run.pages + 1, jobs: pick(more.jobs, run.sites, run.free), next: more.next });
   }
   const id = jobKey(job.url);
   await setRun({ jobs, seen: [...run.seen, id] });

@@ -5,7 +5,7 @@
   if (globalThis.rebletPanel) return;
   globalThis.rebletPanel = true;
 
-  const { findForm, applyButton, fill, missing, asks, given, answers, hasFile, uploading, submitButton, thanked } = globalThis.rebletFill;
+  const { findForm, applyButton, fill, missing, humanCheck, asks, given, answers, hasFile, uploading, submitButton, thanked } = globalThis.rebletFill;
 
   const STYLE = `
     :host { all: initial; }
@@ -122,6 +122,8 @@
   function unanswered(form) {
     const left = missing(form);
     if (resume && uploading(form, resume)) left.unshift({ el: form.querySelector('[role="progressbar"], input[type="file"]') ?? form, label: "Your resume hasn't attached yet" });
+    const check = humanCheck();
+    if (check) left.push({ el: check, label: "Show that you're a person, at the bottom of the form" });
     return left;
   }
 

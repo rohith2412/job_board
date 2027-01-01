@@ -7,6 +7,8 @@ declare module "next-auth" {
       name?: string | null;
       email?: string | null;
       image?: string | null;
+      // Signed in with Google, not a password.
+      google?: boolean;
     };
   }
 }

@@ -19,6 +19,11 @@
     .chips button[aria-pressed="true"] { background: var(--fill); color: var(--on); }
     .chips .many { flex: 1; height: 40px; border: 1px solid var(--line); background: none; }
     .chips .many[aria-pressed="true"] { border-color: var(--fill); }
+    .status { font-weight: 600; }
+    a.main { display: flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; }
+    .offer { margin-top: 14px; padding: 14px; border: 1px solid var(--edge); background: var(--chip); }
+    .offer b { font-size: 17px; }
+    .offer p { margin: 4px 0 12px; font-size: 15px; }
     .note { color: var(--warn); font-weight: 600; }
     .small { font-size: 14px; color: var(--soft); }
     .foot { margin: 12px 0 0; font-size: 15px; }
@@ -76,18 +81,30 @@
   let note = "";
   let view = "start"; // or "details" or "list", which are the extension's own pages in a frame, out of this page's reach.
   let drawn = "";
+  let looked = false; // Whether the plan was asked for since this page opened.
   let noted = ""; // Reblet's light or dark, as last noted for the other pages.
 
   async function start(e) {
     e.target.disabled = true;
     note = "";
     const jobs = jobsIn(document);
-    const session = await fetch("/api/auth/session").then((r) => r.json()).catch(() => null);
-    if (!session?.user) note = "Sign in to Reblet first.";
-    else if (!jobs.length) note = "No jobs in this list to apply to. Pick another field.";
-    else if (!(await tell({ type: "run-start", jobs, next: nextIn(document), limit }))) note = "Couldn't start. Reload this page and try again.";
+    if (!jobs.length) note = "No jobs in this list to apply to. Pick another field.";
+    else {
+      const run = await tell({ type: "run-start", jobs, next: nextIn(document), limit });
+      note = run ? (run.refused ?? "") : "Couldn't start. Reload this page and try again.";
+    }
     drawn = "";
     draw();
+  }
+
+  // Straight to Google, and back to this page.
+  async function signIn(e) {
+    e.target.disabled = true;
+    const token = await fetch("/api/auth/csrf").then((r) => r.json()).catch(() => null);
+    if (!token?.csrfToken) return void (e.target.disabled = false);
+    const form = h("form", { method: "POST", action: "/api/auth/signin/google", hidden: true }, ...Object.entries({ csrfToken: token.csrfToken, callbackUrl: location.href }).map(([name, value]) => h("input", { type: "hidden", name, value })));
+    document.body.append(form);
+    form.submit();
   }
 
   async function draw() {
@@ -99,14 +116,15 @@
     }
     const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
     if (theme !== noted) chrome.storage.local.set({ theme: (noted = theme) });
-    const [{ details }, run] = await Promise.all([chrome.storage.local.get("details"), tell({ type: "run" })]);
+    const [{ details }, run, plan] = await Promise.all([chrome.storage.local.get("details"), tell({ type: "run" }), tell({ type: "plan", fresh: !looked })]);
+    looked = true;
     const chosen = roles().map((r) => [r.textContent, r.getAttribute("aria-pressed") === "true"]);
     const going = run?.status === "running";
     // Without these nearly every form gets stuck. `asked` says they've seen the common questions.
     const needed = !details?.email || !details.resume || !details.phone || !details.location || !details.asked;
     const shown = needed && !going ? "details" : view;
     // A frame is left alone while it's open, or what they typed in it would go.
-    const key = !small && shown !== "start" ? `frame ${shown} ${needed}` : JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume), details?.savedAt]);
+    const key = !small && shown !== "start" ? `frame ${shown} ${needed}` : JSON.stringify([small, limit, note, chosen, run, Boolean(details?.email), Boolean(details?.resume), details?.savedAt, plan]);
     if (host?.isConnected && key === drawn) return;
     drawn = key;
     if (!host?.isConnected) {
@@ -143,6 +161,19 @@
     if (going) return set(h("div", { className: "box" }, top("Applying for you"), bar(), say(counts()), ...(run.now ? [say(`Now: ${run.now}`)] : []), button("main", "Stop", () => tell({ type: "run-stop" })), h("p", { className: "foot" }, list())));
 
     const gaps = [["linkedin", "LinkedIn"], ["work", "countries you can work in"], ["sponsor", "visa sponsorship"]].filter(([k]) => !details[k]).map(([, name]) => name);
+    const premium = plan?.tier === "premium";
+    const used = plan?.google && !plan.left;
+    const more = plan && new Date(plan.resetsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const status = !plan ? "Auto apply isn't answering right now. Try again in a minute."
+      : !plan.google ? (plan.signedIn ? "Auto apply works with a Google account. Sign in with Google to get your free applications." : "Sign in with Google to get your free applications.")
+      : premium ? (used ? `That's all for today. More after ${more}.` : `Premium: ${plan.left} left today, ${plan.monthLeft.toLocaleString()} this month.`)
+      : used ? `You've used today's free applications. More after ${more}.` : `Free: ${plan.left} left today.`;
+    // For anyone without Premium, once it's on sale.
+    const offer = plan?.google && !premium && plan.onSale && h("div", { className: "offer" },
+      h("b", { textContent: plan.unpaid ? "Your last payment didn't go through" : used ? "Keep applying with Premium" : "Want it to apply to more?" }),
+      say(plan.unpaid ? "Update your card and Premium turns on again." : `Premium sends up to 1,000 applications a month, for ${plan.prices}. Cancel anytime.`),
+      h("a", { className: "main", href: "/auto-apply", textContent: plan.unpaid ? "Update card" : "Go Premium" }),
+    );
     const number = h("div", { className: "chips" }, ...[5, 10, 25, 50].map((n) => {
       const pick = button("many", String(n), () => ((limit = n), redraw()));
       pick.setAttribute("aria-pressed", String(n === limit));
@@ -158,12 +189,14 @@
           chip.setAttribute("aria-pressed", r.getAttribute("aria-pressed"));
           return chip;
         }))] : []),
-        say("How many jobs", "heading"), number,
+        ...(premium && !used ? [say("How many jobs", "heading"), number] : []),
+        say(status, "status"),
         ...(gaps.length ? [h("p", { className: "small" }, h("span", { className: "note", textContent: `Empty in your details: ${gaps.join(", ")}. ` }), "Jobs that ask for these will wait for you. ", button("link", "Fill them in", go("details")))] : []),
         ...(note ? [say(note, "note")] : []),
-        button("main", "Start applying", start),
+        ...(plan && !plan.google ? [button("main", "Continue with Google", signIn)] : plan && !used ? [button("main", "Start applying", start)] : []),
+        ...(offer ? [offer] : []),
         h("p", { className: "foot" }, button("link", "Edit my details", go("details")), " · ", list()),
-        say(`When you press Start, Reblet sends your details and resume to up to ${limit} companies in this list, without showing you each one first. Jobs with questions it can't answer are put aside for you, and it carries on. You can stop anytime.`, "small foot"),
+        ...(plan?.google && !used ? [say(`When you press Start, Reblet sends your details and resume to up to ${premium ? Math.min(limit, plan.left) : plan.left} companies in this list, without showing you each one first. Jobs with questions it can't answer are put aside for you, and it carries on. You can stop anytime.`, "small foot")] : []),
       ),
     );
   }

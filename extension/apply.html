@@ -40,6 +40,8 @@
       #run { margin-top: 20px; padding: 16px; border: 1px solid var(--edge); }
       #run p { color: var(--ink); }
       footer { position: fixed; inset: auto 0 0; padding: 14px 20px; background: var(--bg); border-top: 1px solid var(--line); }
+      #problem { max-width: 680px; margin: 0 auto; color: var(--warn); font-weight: 600; }
+      #problem:not(:empty) { padding-bottom: 10px; }
       footer button { display: block; max-width: 680px; margin: 0 auto; }
       /* Inside the box on Reblet's job lists. */
       .framed main { padding: 2px 2px 90px; }
@@ -57,7 +59,7 @@
       <form id="questions" hidden></form>
       <ul id="list"></ul>
     </main>
-    <footer><button id="apply" class="main" type="button" disabled></button></footer>
+    <footer><p id="problem" class="warn" role="status"></p><button id="apply" class="main" type="button" disabled></button></footer>
     <script src="apply.js"></script>
   </body>
 </html>

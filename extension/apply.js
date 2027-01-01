@@ -4,6 +4,7 @@ if (window !== window.top) document.documentElement.classList.add("framed");
 const list = document.getElementById("list");
 const intro = document.getElementById("intro");
 const apply = document.getElementById("apply");
+const problem = document.getElementById("problem");
 const skipped = new Set(); // Tabs the person unticked.
 let items = [];
 let memory = {}; // Their answers so far.
@@ -24,6 +25,7 @@ function status(item) {
   if (item.status === "check") return ["warn", "Submit was pressed, but it may need something from you. Open the tab and look."];
   if (item.before) return ["warn", "You sent this one before, so it won't be sent again."];
   if (item.left.length) return ["warn", item.left.length === 1 ? "1 question for you" : `${item.left.length} questions for you`];
+  if (item.held === "site") return ["good", "Ready. Press Apply and send this one yourself"];
   return ["good", item.refused ? "It changed while sending, so it wasn't sent. Read it again." : "Ready"];
 }
 
@@ -161,7 +163,12 @@ async function draw() {
 apply.addEventListener("click", () => {
   const seen = chosen().map(({ tabId, answers }) => ({ tabId, answers }));
   apply.disabled = true;
-  if (seen.length) chrome.runtime.sendMessage({ type: "apply-all", seen });
+  if (!seen.length) return;
+  problem.textContent = "";
+  chrome.runtime.sendMessage({ type: "apply-all", seen }).then((answer) => {
+    problem.textContent = answer?.why ?? "";
+    draw();
+  }, () => draw());
 });
 document.getElementById("details").addEventListener("click", () => (window === window.top ? chrome.runtime.sendMessage({ type: "open-details" }) : window.open("details.html", "_self")));
 chrome.storage.session.onChanged.addListener(draw);

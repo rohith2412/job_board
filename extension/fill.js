@@ -237,6 +237,16 @@
   const missing = (form) =>
     questions(form).filter((q) => q.required && !valueOf(q)).map((q) => ({ el: q.el, label: q.kind === "file" ? "Resume or other file" : title(q) || "A question without a name" }));
 
+  // A "prove you're human" box that hasn't been ticked. Only the person can do that one.
+  function humanCheck() {
+    for (const frame of document.querySelectorAll('iframe[src*="hcaptcha.com"], iframe[src*="/recaptcha/"], iframe[src*="challenges.cloudflare.com"]')) {
+      if (/size=invisible|frame=challenge|\/bframe/.test(frame.src) || frame.getBoundingClientRect().height < 40) continue;
+      const box = frame.closest(".h-captcha, .g-recaptcha, .cf-turnstile") ?? frame.parentElement;
+      if (!box.querySelector('[name="h-captcha-response"], [name="g-recaptcha-response"], [name="cf-turnstile-response"]')?.value) return frame;
+    }
+    return null;
+  }
+
   // What's left, with the options there are, so the list can ask it once for every job. Ones not to be kept aren't in it.
   async function asks(form) {
     const out = [];
@@ -289,5 +299,5 @@
   const thanked = () =>
     !findForm() && /thank(s| you) for (applying|your (application|interest|submission))|application (has been |was )?(successfully )?(submitted|received|sent)|(received|submitted) your application/i.test(document.body.innerText);
 
-  globalThis.rebletFill = { findForm, applyButton, fill, missing, asks, given, answers, hasFile, uploading, submitButton, thanked };
+  globalThis.rebletFill = { findForm, applyButton, fill, missing, humanCheck, asks, given, answers, hasFile, uploading, submitButton, thanked };
 })();

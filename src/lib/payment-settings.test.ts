@@ -35,15 +35,15 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("payment settings", () => {
   it("come only from the admin page, and work as soon as they're saved", async () => {
-    expect(await paymentConfig()).toEqual({ secretKey: "", webhookSecret: "", onSale: false });
+    expect(await paymentConfig()).toEqual({ secretKey: "", webhookSecret: "", onSale: false, applyOnSale: false });
     expect(await savePaymentSettings({ secretKey: LIVE, webhookSecret: HOOK, onSale: true })).toBe("");
-    expect(await paymentConfig()).toEqual({ secretKey: LIVE, webhookSecret: HOOK, onSale: true });
+    expect(await paymentConfig()).toEqual({ secretKey: LIVE, webhookSecret: HOOK, onSale: true, applyOnSale: false });
     expect(await savePaymentSettings({ secretKey: "", onSale: false })).toBe("");
-    expect(await paymentConfig()).toEqual({ secretKey: "", webhookSecret: HOOK, onSale: false });
+    expect(await paymentConfig()).toEqual({ secretKey: "", webhookSecret: HOOK, onSale: false, applyOnSale: false });
   });
   it("still count when they were saved while the page had a Vercel choice", async () => {
     state.doc = { source: "vercel", secretKey: encrypt("secretKey", LIVE), webhookSecret: encrypt("webhookSecret", HOOK), onSale: false };
-    expect(await paymentConfig()).toEqual({ secretKey: LIVE, webhookSecret: HOOK, onSale: false });
+    expect(await paymentConfig()).toEqual({ secretKey: LIVE, webhookSecret: HOOK, onSale: false, applyOnSale: false });
   });
   it("are only for the admin", async () => {
     state.admin = false;
@@ -55,7 +55,7 @@ describe("payment settings", () => {
     const res = await post({ secretKey: LIVE, webhookSecret: HOOK });
     const texts = [await res.text(), await (await GET()).text(), JSON.stringify(state.doc)];
     for (const t of texts) for (const secret of [LIVE, HOOK, "abcdefghij"]) expect(t).not.toContain(secret);
-    expect(JSON.parse(texts[1])).toEqual({ demo: false, key: true, webhook: true, onSale: false });
+    expect(JSON.parse(texts[1])).toEqual({ demo: false, key: true, webhook: true, onSale: false, applyOnSale: false });
     expect(await (await post({ show: "secretKey" })).json()).toEqual({ value: LIVE });
     state.admin = false;
     expect(await (await post({ show: "secretKey" })).text()).not.toContain(LIVE);

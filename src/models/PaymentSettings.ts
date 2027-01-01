@@ -6,6 +6,7 @@ export interface IPaymentSettings {
   secretKey?: string;
   webhookSecret?: string;
   onSale: boolean;
+  applyOnSale?: boolean;
   updatedAt: Date;
 }
 
@@ -15,6 +16,7 @@ const PaymentSettingsSchema = new Schema<IPaymentSettings>(
     secretKey: String,
     webhookSecret: String,
     onSale: { type: Boolean, default: false },
+    applyOnSale: { type: Boolean, default: false },
     updatedAt: { type: Date, default: Date.now },
   },
   { collection: "payment_settings", versionKey: false }

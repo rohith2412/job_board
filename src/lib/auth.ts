@@ -87,7 +87,14 @@ export const authOptions: NextAuthOptions = {
       }
       return true;
     },
-    async jwt({ token, trigger }) {
+    async jwt({ token, trigger, account }) {
+      // Auto apply is only for people who signed in with Google. Sessions from before this was kept don't say: an
+      // account without a password can only be Google's.
+      if (account) token.google = account.provider === "google";
+      else if (token.google === undefined) {
+        await connectDB();
+        token.google = Boolean(await User.exists({ email: token.email, password: { $in: [null, ""] } }));
+      }
       // The name and photo come from the database, not the Google account, so a chosen avatar or upload
       // shows everywhere. They're re-read at sign-in, on update(), and every few minutes, so a change made
       // on another device (or before this session started) shows up without signing out.
@@ -106,6 +113,7 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub!;
+        session.user.google = token.google === true;
         session.user.name = token.name as string;
         session.user.image = resolveImage(token.picture as string);
       }

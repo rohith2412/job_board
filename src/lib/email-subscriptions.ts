@@ -189,17 +189,21 @@ export async function finishCheckout(account: string, sessionId: string): Promis
 
 // A notice from Stripe. Throws on a bad signature. Notices can come late, twice or out of order, so each one only says
 // which subscription to look at: what gets saved is how it stands in Stripe now.
-export async function receiveNotice(body: string, signature: string): Promise<void> {
+// `also` takes what Reblet sells through the same endpoint: the other product's mark, and what saves it.
+export async function receiveNotice(body: string, signature: string, also?: { product: string; save: (s: Stripe.Subscription) => Promise<unknown> }): Promise<void> {
   const { secretKey, webhookSecret } = await paymentConfig();
   if (!secretKey || !webhookSecret) throw new Error("Stripe is not set up for the hiring emails");
   const stripe = new Stripe(secretKey);
   const event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+  const ours = (product?: string) => product !== undefined && (product === PRODUCT || product === also?.product);
   let id: string | null = null;
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const { metadata, subscription } = event.data.object;
-    if (metadata?.product === PRODUCT && subscription) id = idOf(subscription);
+    if (ours(metadata?.product) && subscription) id = idOf(subscription);
   } else if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-    if (event.data.object.metadata?.product === PRODUCT) id = event.data.object.id;
+    if (ours(event.data.object.metadata?.product)) id = event.data.object.id;
   }
-  if (id) await saveSubscription(await stripe.subscriptions.retrieve(id));
+  if (!id) return;
+  const s = await stripe.subscriptions.retrieve(id);
+  await (s.metadata?.product === also?.product && also ? also.save(s) : saveSubscription(s));
 }
