@@ -26,6 +26,7 @@ vi.mock("@/lib/admin-auth", () => ({ isAdmin: async () => false }));
 vi.mock("@/lib/mongodb", () => ({ connectDB: async () => {} }));
 vi.mock("@/lib/demo-db", () => ({ usingDemoDatabase: () => fake.demo }));
 vi.mock("@/lib/payment-settings", () => ({ paymentConfig: async () => ({ secretKey: fake.key, webhookSecret: "", onSale: true }) }));
+vi.mock("@/models/ApplySubscription", () => ({ ApplySubscription: { findOne: () => ({ select: () => ({ lean: async () => null }) }) } }));
 vi.mock("@/models/EmailSubscription", () => ({ EmailSubscription: { findOne: () => ({ select: () => ({ lean: async () => null }) }) } }));
 
 const { default: Stripe } = await import("stripe");

@@ -12,7 +12,7 @@ vi.mock("stripe", async (original) => {
     default: class {
       static errors = Real.errors;
       webhooks = new Real("sk_test_x").webhooks;
-      subscriptions = { retrieve: async (id: string) => fake.subs[id], cancel: async (id: string) => void Object.assign(fake.subs[id] as object, { status: "canceled" }) };
+      subscriptions = { retrieve: async (id: string) => fake.subs[id], cancel: async (id: string, how?: object) => void Object.assign(fake.subs[id] as object, { status: "canceled", how }) };
       checkout = { sessions: { create: async (p: Record<string, unknown>) => (fake.created.push(p), { url: "https://checkout.stripe.test/pay" }), retrieve: async (id: string) => fake.sessions[id] } };
       billingPortal = { sessions: { create: async (p: { customer: string }) => ({ url: `https://billing.stripe.test/${p.customer}` }) } };
     },
@@ -78,7 +78,7 @@ describe.skipIf(!enabled)("auto apply in the demo database", () => {
   afterAll(async () => {
     vi.unstubAllEnvs();
     const db = mongoose.connection;
-    for (const name of ["apply_usage", "apply_subscriptions"]) await db.collection(name).deleteMany({ account: { $regex: `^${RUN}-` } });
+    for (const name of ["apply_usage", "apply_subscriptions", "email_subscriptions"]) await db.collection(name).deleteMany({ account: { $regex: `^${RUN}-` } });
     await db.collection("payment_settings_test").deleteMany({});
     await mongoose.disconnect();
   });
@@ -132,6 +132,28 @@ describe.skipIf(!enabled)("auto apply in the demo database", () => {
     expect(fake.created[0]).toMatchObject({ line_items: [{ price_data: { unit_amount: 9900, recurring: { interval: "year" } } }] });
     expect((await post("checkout", { plan: "quarter" })).error).toBe("Pick a plan");
     expect((await access()).prices).toBe("$12 a month or $99 a year");
+  });
+
+  it("opens both for one payment, in place of a plan for one of them", async () => {
+    const { startBundleCheckout } = await import("@/lib/bundle-subscriptions");
+    const { emailsAccess } = await import("@/lib/email-subscriptions");
+    await notice(); // auto apply by itself, by the month
+    const old = fake.subs[`sub_${who}`] as { status: string };
+    await startBundleCheckout(who, "all-year", "https://example.test");
+    expect(fake.created[0]).toMatchObject({ customer: "cus_1", metadata: { product: "everything", account: who }, line_items: [{ price_data: { unit_amount: 14900, recurring: { interval: "year" } } }] });
+    const both = { id: `sub_all_${who}`, metadata: { product: "everything", account: who }, items: { data: [{ current_period_end: now + 365 * DAY, price: { recurring: { interval: "year", interval_count: 1 } } }] } };
+    expect((await notice(both)).status).toBe(200);
+    expect(old).toMatchObject({ status: "canceled", how: { prorate: true } });
+    expect((await lib.applyAccess()).plan?.plan).toBe("all-year");
+    expect(await emailsAccess()).toMatchObject({ state: "open", plan: { plan: "all-year" } });
+    // News that the old one ended changes nothing.
+    await notice({ status: "canceled" });
+    expect((await access()).tier).toBe("premium");
+    await startBundleCheckout(who, "all-month", "https://example.test");
+    expect(fake.created).toHaveLength(1);
+    await notice({ ...both, status: "canceled" });
+    expect((await access()).tier).toBe("free");
+    expect((await emailsAccess()).state).not.toBe("open");
   });
 
   it("only turns on for the account that paid, and is stopped when the account is deleted", async () => {

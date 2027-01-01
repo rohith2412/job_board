@@ -62,7 +62,7 @@ export default async function HiringEmailsPage({ searchParams }: { searchParams:
           {n(all.length)} emails at {n(new Set(all.map((i) => i.company)).size)} companies, with the jobs they have open now.
         </p>
         <EmailTable rows={inboxRows(all, filters)} filters={filters} options={inboxOptions(all, filters)} />
-        {plan && <PlanLine text={`${EMAIL_PLANS.find((p) => p.id === plan.plan)!.name} plan. ${plan.endsAt ? `Ends on ${day(plan.endsAt)}` : `Renews on ${day(plan.paidUntil)}`}.`} pretend={demo} />}
+        {plan && <PlanLine text={`${EMAIL_PLANS.find((p) => p.id === plan.plan)?.name ?? "Everything"} plan. ${plan.endsAt ? `Ends on ${day(plan.endsAt)}` : `Renews on ${day(plan.paidUntil)}`}.`} pretend={demo} />}
       </div>
     </main>
   );

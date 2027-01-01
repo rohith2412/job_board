@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { getServerSession } from "next-auth";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { isAdmin } from "@/lib/admin-auth";
 import { APPLY_PLANS, APPLY_PRODUCT, type Tier } from "@/lib/apply-plans";
 import { left, NO_USAGE, nextDay, reliableSites, takePass, spendPass, type Refusal, type Usage } from "@/lib/apply-usage";
 import { authOptions } from "@/lib/auth";
+import { BUNDLE_PRODUCT, isBundle } from "@/lib/bundle-plans";
 import { usingDemoDatabase } from "@/lib/demo-db";
-import { emailsStripe, planState } from "@/lib/email-subscriptions";
+import { emailsStripe, endPretendBundle, planState, saveSubscription, standing, stripeCustomer } from "@/lib/email-subscriptions";
 import { connectDB } from "@/lib/mongodb";
 import { paymentConfig } from "@/lib/payment-settings";
 import { ApplySite, type IApplySite } from "@/models/ApplySite";
@@ -120,6 +121,7 @@ export async function startApplyCheckout(account: string, planId: unknown, origi
     await ApplySubscription.updateOne({ account }, { $set: { plan: plan.id, status: "active", paidUntil, endsAt: null, customerId: "demo", subscriptionId: "demo", updatedAt: new Date() } }, { upsert: true });
     return HOME;
   }
+  const customer = await stripeCustomer(account);
   const metadata = { product: APPLY_PRODUCT, account };
   const checkout = await stripe.checkout.sessions.create({
     mode: "subscription",
@@ -134,7 +136,7 @@ export async function startApplyCheckout(account: string, planId: unknown, origi
         },
       },
     ],
-    ...(saved?.customerId.startsWith("cus_") ? { customer: saved.customerId } : { customer_email: account }),
+    ...(customer ? { customer } : { customer_email: account }),
     metadata,
     subscription_data: { metadata },
     success_url: `${origin}/api/auto-apply/return?session_id={CHECKOUT_SESSION_ID}`,
@@ -151,7 +153,8 @@ export async function openApplyPortal(account: string, origin: string): Promise<
   const stripe = await emailsStripe();
   if (saved.subscriptionId === "demo" || !stripe) {
     if (!usingDemoDatabase()) throw new Error("No Stripe key is set");
-    await ApplySubscription.updateOne({ account }, { $set: { status: "ended", updatedAt: new Date() } });
+    if (isBundle(saved.plan)) await endPretendBundle(account);
+    else await ApplySubscription.updateOne({ account }, { $set: { status: "ended", updatedAt: new Date() } });
     return HOME;
   }
   return (await stripe.billingPortal.sessions.create({ customer: saved.customerId, return_url: `${origin}/api/auto-apply/return` })).url;
@@ -174,28 +177,15 @@ export async function forgetApply(account: string): Promise<void> {
 
 // ---- What Stripe tells us ----
 
-const idOf = (x: string | { id: string }) => (typeof x === "string" ? x : x.id);
-
 // Saves a subscription as Stripe has it now. Returns the account it's for, or null if it isn't for auto apply.
 export async function saveApplySubscription(s: Stripe.Subscription): Promise<string | null> {
-  const account = s.metadata?.account, item = s.items.data[0];
-  if (s.metadata?.product !== APPLY_PRODUCT || !account || !item) return null;
-  // Its first payment hasn't gone through: not a plan yet.
-  if (s.status === "incomplete") return null;
-  const status = s.status === "active" || s.status === "trialing" ? "active" : s.status === "past_due" || s.status === "unpaid" ? "unpaid" : "ended";
-  const paidUntil = new Date(item.current_period_end * 1000);
-  const fields = {
-    plan: item.price.recurring?.interval === "year" ? "year" : "month",
-    status,
-    paidUntil,
-    endsAt: s.cancel_at ? new Date(s.cancel_at * 1000) : s.cancel_at_period_end ? paidUntil : null,
-    customerId: idOf(s.customer),
-    subscriptionId: s.id,
-    updatedAt: new Date(),
-  };
+  if (s.metadata?.product === BUNDLE_PRODUCT) return saveSubscription(s);
+  const account = s.metadata?.account, now = standing(s);
+  if (s.metadata?.product !== APPLY_PRODUCT || !account || !now) return null;
+  const fields = { ...now, plan: s.items.data[0].price.recurring?.interval === "year" ? "year" : "month" };
   await connectDB();
   // Late news about an old subscription must not close the one they bought after it.
-  if (status === "active") await ApplySubscription.updateOne({ account }, { $set: fields }, { upsert: true });
+  if (now.status === "active") await ApplySubscription.updateOne({ account }, { $set: fields }, { upsert: true });
   else await ApplySubscription.updateOne({ account, subscriptionId: s.id }, { $set: fields });
   return account;
 }

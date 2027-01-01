@@ -31,6 +31,9 @@ export default function EmailPlans({ pretend, signedIn, chosen, what = "emails" 
   const { plans, button, demo, google } = PLAN_PAGES[what];
   const [picked, setPicked] = useState((plans.find((p) => p.id === chosen) ?? plans[0]).id);
   const plan = plans.find((p) => p.id === picked)!;
+  // Against paying the monthly price for as long.
+  const monthly = plans.find((p) => p.months === 1)!.price;
+  const saving = (p: { price: number; months: number }) => monthly * p.months - p.price;
   const started = useRef(false);
   useEffect(() => {
     if (!signedIn || started.current || !plans.some((p) => p.id === chosen)) return;
@@ -42,22 +45,24 @@ export default function EmailPlans({ pretend, signedIn, chosen, what = "emails" 
 
   return (
     <>
-      <fieldset className="mt-6 grid grid-cols-2 gap-3 text-left">
-        <legend className="sr-only">Choose a plan</legend>
-        {plans.map((p) => (
+      <fieldset className="mt-6 grid grid-cols-2 ring-1 ring-inset ring-gray-900/20 dark:ring-white/25">
+        <legend className="sr-only">How often you pay</legend>
+        {plans.toReversed().map((p) => (
           <label
             key={p.id}
-            className="relative cursor-pointer px-3 pb-3 pt-4 text-gray-900 ring-1 ring-inset ring-gray-900/20 transition-shadow hover:ring-gray-900/50 has-checked:ring-2 has-checked:ring-gray-900 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-current sm:px-4 sm:pb-4 sm:pt-5 dark:text-white dark:ring-white/25 dark:hover:ring-white/50 dark:has-checked:ring-white"
+            className="flex min-h-12 cursor-pointer flex-wrap items-center justify-center gap-x-2 px-2 py-1.5 text-base font-medium leading-tight text-gray-900 transition-colors hover:bg-gray-100 has-checked:bg-gray-900 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gray-900 dark:text-white dark:hover:bg-zinc-900 dark:has-checked:bg-white dark:has-checked:text-black dark:has-focus-visible:outline-white"
           >
             <input type="radio" name={`${what}-plan`} value={p.id} checked={picked === p.id} onChange={() => setPicked(p.id)} className="sr-only" />
-            {p.best && <span className="absolute -top-2.5 left-3 bg-gray-900 px-2 py-0.5 text-xs font-semibold text-white sm:left-4 dark:bg-white dark:text-black">Best value</span>}
-            <span className="block text-base font-medium leading-tight">{p.name}</span>
-            <span className={`${display.className} mt-1 block text-[34px] font-semibold leading-none tracking-tight tabular-nums sm:text-[40px]`}>${p.price}</span>
-            <span className="mt-1.5 block text-sm leading-tight text-gray-600 dark:text-zinc-400">{p.note}</span>
+            {p.name}
+            {saving(p) > 0 && <span className="text-sm font-semibold">Save ${saving(p)}</span>}
           </label>
         ))}
       </fieldset>
-      <button type="button" disabled={busy} onClick={() => go("checkout", { plan: picked })} className={`mt-3 ${BUTTON}`}>
+      <p aria-live="polite" className="mt-5">
+        <span className={`${display.className} block text-[52px] font-semibold leading-none tracking-tight tabular-nums text-gray-900 dark:text-white`}>${plan.price}</span>
+        <span className="mt-1.5 block text-base leading-tight text-gray-600 dark:text-zinc-400">{plan.note}</span>
+      </p>
+      <button type="button" disabled={busy} onClick={() => go("checkout", { plan: picked })} className={`mt-5 ${BUTTON}`}>
         {busy ? "One moment" : button}
       </button>
       {problem && <p role="alert" className={PROBLEM}>{problem}</p>}

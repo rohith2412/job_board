@@ -3,10 +3,12 @@ import { getServerSession } from "next-auth";
 import Stripe from "stripe";
 import { isAdmin } from "@/lib/admin-auth";
 import { authOptions } from "@/lib/auth";
+import { BUNDLE_PRODUCT, isBundle } from "@/lib/bundle-plans";
 import { usingDemoDatabase } from "@/lib/demo-db";
 import { EMAIL_PLANS } from "@/lib/email-plans";
 import { connectDB } from "@/lib/mongodb";
 import { paymentConfig } from "@/lib/payment-settings";
+import { ApplySubscription } from "@/models/ApplySubscription";
 import { EmailSubscription, type IEmailSubscription } from "@/models/EmailSubscription";
 
 // Plans for the hiring emails: who may see the list, and buying, renewing and cancelling through Stripe.
@@ -65,6 +67,25 @@ export async function emailsAccess(): Promise<Access> {
 
 // ---- Buying and managing ----
 
+// One Stripe customer for everything a person buys, so their receipts and any money left over stay together.
+export async function stripeCustomer(account: string): Promise<string | undefined> {
+  await connectDB();
+  for (const Model of [EmailSubscription, ApplySubscription]) {
+    const saved = await Model.findOne({ account }).select("customerId").lean<{ customerId: string }>();
+    if (saved?.customerId.startsWith("cus_")) return saved.customerId;
+  }
+}
+
+// Saves a plan that covers both the emails and auto apply.
+const saveBoth = (account: string, fields: object) =>
+  Promise.all([EmailSubscription, ApplySubscription].map((Model) => Model.updateOne({ account }, { $set: { ...fields, updatedAt: new Date() } }, { upsert: true })));
+export function pretendBundle(account: string, plan: string, months: number) {
+  const paidUntil = new Date();
+  paidUntil.setMonth(paidUntil.getMonth() + months);
+  return saveBoth(account, { plan, status: "active", paidUntil, endsAt: null, customerId: "demo", subscriptionId: "demo" });
+}
+export const endPretendBundle = (account: string) => saveBoth(account, { status: "ended" });
+
 // Where to send someone who picked a plan: Stripe's payment page, or the list if they already have it.
 export async function startCheckout(account: string, planId: unknown, origin: string): Promise<string> {
   const plan = EMAIL_PLANS.find((p) => p.id === planId);
@@ -82,6 +103,7 @@ export async function startCheckout(account: string, planId: unknown, origin: st
     await EmailSubscription.updateOne({ account }, { $set: { plan: plan.id, status: "active", paidUntil, endsAt: null, customerId: "demo", subscriptionId: "demo", updatedAt: new Date() } }, { upsert: true });
     return "/emails?welcome=1";
   }
+  const customer = await stripeCustomer(account);
   const metadata = { product: PRODUCT, account };
   const open = (product: { product: string } | { product_data: { name: string } }) => stripe.checkout.sessions.create({
     mode: "subscription",
@@ -96,8 +118,7 @@ export async function startCheckout(account: string, planId: unknown, origin: st
         },
       },
     ],
-    // Someone coming back keeps their Stripe customer, so their receipts stay together.
-    ...(saved?.customerId.startsWith("cus_") ? { customer: saved.customerId } : { customer_email: account.includes("@") ? account : undefined }),
+    ...(customer ? { customer } : { customer_email: account.includes("@") ? account : undefined }),
     metadata,
     subscription_data: { metadata },
     success_url: `${origin}/api/emails/return?session_id={CHECKOUT_SESSION_ID}`,
@@ -124,7 +145,8 @@ export async function openPortal(account: string, origin: string): Promise<strin
   const stripe = await emailsStripe();
   if (saved.subscriptionId === "demo" || !stripe) {
     if (!usingDemoDatabase()) throw new Error("No Stripe key is set");
-    await EmailSubscription.updateOne({ account }, { $set: { status: "ended", updatedAt: new Date() } });
+    if (isBundle(saved.plan)) await endPretendBundle(account);
+    else await EmailSubscription.updateOne({ account }, { $set: { status: "ended", updatedAt: new Date() } });
     return "/pricing";
   }
   return (await stripe.billingPortal.sessions.create({ customer: saved.customerId, return_url: `${origin}/api/emails/return` })).url;
@@ -153,16 +175,13 @@ export async function refreshPlan(account: string): Promise<void> {
 
 const idOf = (x: string | { id: string }) => (typeof x === "string" ? x : x.id);
 
-// Saves a subscription as Stripe has it now. Returns the account it's for, or null if it isn't one of ours.
-export async function saveSubscription(s: Stripe.Subscription): Promise<string | null> {
-  const account = s.metadata?.account, item = s.items.data[0];
-  if (s.metadata?.product !== PRODUCT || !account || !item) return null;
-  // Its first payment hasn't gone through: not a plan yet.
-  if (s.status === "incomplete") return null;
-  const status = s.status === "active" || s.status === "trialing" ? "active" : s.status === "past_due" || s.status === "unpaid" ? "unpaid" : "ended";
+// How a subscription stands in Stripe, as we save it. Null: its first payment hasn't gone through, so not a plan yet.
+export function standing(s: Stripe.Subscription) {
+  const item = s.items.data[0];
+  if (!item || s.status === "incomplete") return null;
+  const status: IEmailSubscription["status"] = s.status === "active" || s.status === "trialing" ? "active" : s.status === "past_due" || s.status === "unpaid" ? "unpaid" : "ended";
   const paidUntil = new Date(item.current_period_end * 1000);
-  const fields = {
-    plan: item.price.recurring?.interval_count === 3 ? "quarter" : "month",
+  return {
     status,
     paidUntil,
     endsAt: s.cancel_at ? new Date(s.cancel_at * 1000) : s.cancel_at_period_end ? paidUntil : null,
@@ -170,10 +189,42 @@ export async function saveSubscription(s: Stripe.Subscription): Promise<string |
     subscriptionId: s.id,
     updatedAt: new Date(),
   };
+}
+
+// Saves a subscription as Stripe has it now. Returns the account it's for, or null if it isn't one of ours.
+export async function saveSubscription(s: Stripe.Subscription): Promise<string | null> {
+  if (s.metadata?.product === BUNDLE_PRODUCT) return saveBundle(s);
+  const account = s.metadata?.account, now = standing(s);
+  if (s.metadata?.product !== PRODUCT || !account || !now) return null;
+  const fields = { ...now, plan: s.items.data[0].price.recurring?.interval_count === 3 ? "quarter" : "month" };
   await connectDB();
   // Late news about an old subscription must not close the one they bought after it.
-  if (status === "active") await EmailSubscription.updateOne({ account }, { $set: fields }, { upsert: true });
+  if (now.status === "active") await EmailSubscription.updateOne({ account }, { $set: fields }, { upsert: true });
   else await EmailSubscription.updateOne({ account, subscriptionId: s.id }, { $set: fields });
+  return account;
+}
+
+// The plan for everything takes the place of one for only the emails or auto apply. That one stops now, and what's left
+// of it comes off their next bill.
+async function saveBundle(s: Stripe.Subscription): Promise<string | null> {
+  const account = s.metadata?.account, now = standing(s);
+  if (!account || !now) return null;
+  const fields = { ...now, plan: s.items.data[0].price.recurring?.interval === "year" ? "all-year" : "all-month" };
+  await connectDB();
+  for (const Model of [EmailSubscription, ApplySubscription]) {
+    if (now.status !== "active") {
+      await Model.updateOne({ account, subscriptionId: s.id }, { $set: fields });
+      continue;
+    }
+    const old = await Model.findOne({ account }).select("status subscriptionId").lean<Pick<Saved, "status" | "subscriptionId">>();
+    if (old && old.status !== "ended" && old.subscriptionId !== s.id && old.subscriptionId.startsWith("sub_")) {
+      const stripe = await emailsStripe();
+      if (!stripe) throw new Error("No Stripe key is set");
+      const { status } = await stripe.subscriptions.retrieve(old.subscriptionId);
+      if (status !== "canceled" && status !== "incomplete_expired") await stripe.subscriptions.cancel(old.subscriptionId, status === "active" ? { prorate: true, invoice_now: true } : {});
+    }
+    await Model.updateOne({ account }, { $set: fields }, { upsert: true });
+  }
   return account;
 }
 
@@ -195,7 +246,7 @@ export async function receiveNotice(body: string, signature: string, also?: { pr
   if (!secretKey || !webhookSecret) throw new Error("Stripe is not set up for the hiring emails");
   const stripe = new Stripe(secretKey);
   const event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
-  const ours = (product?: string) => product !== undefined && (product === PRODUCT || product === also?.product);
+  const ours = (product?: string) => product !== undefined && [PRODUCT, BUNDLE_PRODUCT, also?.product].includes(product);
   let id: string | null = null;
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const { metadata, subscription } = event.data.object;

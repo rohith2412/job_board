@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { button, card, heading, input, quiet, SavedValue, type Fresh } from "@/components/admin/SavedValue";
 import VariablesCard from "@/components/admin/VariablesCard";
 import { APPLY_PLANS } from "@/lib/apply-plans";
+import { BUNDLE_PLANS } from "@/lib/bundle-plans";
 import { EMAIL_PLANS } from "@/lib/email-plans";
 import type { PaymentChange, PaymentView } from "@/lib/payment-settings";
 
@@ -93,7 +94,7 @@ export default function PaymentsPanel() {
         <button disabled={busy || !(secretKey.trim() || webhookSecret.trim())} className={button}>
           {busy ? "Checking" : "Save"}
         </button>
-        <p className="mt-3 text-xs text-gray-500 dark:text-zinc-400">One key covers every plan ({[...EMAIL_PLANS, ...APPLY_PLANS].map((p) => `$${p.price}`).join(", ")}). Nothing to create in Stripe for each. Saved encrypted, and checked with Stripe first.</p>
+        <p className="mt-3 text-xs text-gray-500 dark:text-zinc-400">One key covers every plan ({[...EMAIL_PLANS, ...APPLY_PLANS, ...BUNDLE_PLANS].map((p) => `$${p.price}`).join(", ")}). Nothing to create in Stripe for each. Saved encrypted, and checked with Stripe first.</p>
         {!demo && (
           <label className="mt-4 flex cursor-pointer items-center gap-3 border-t border-gray-100 pt-4 text-sm font-medium text-gray-900 dark:border-zinc-800 dark:text-zinc-100">
             <input type="checkbox" checked={onSale} disabled={busy} onChange={(e) => save({ onSale: e.target.checked }, e.target.checked ? "On sale." : "Not on sale.")} className="h-4 w-4 accent-gray-900 dark:accent-white" />
