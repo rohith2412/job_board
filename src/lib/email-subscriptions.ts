@@ -36,7 +36,7 @@ export async function emailsAccount(): Promise<string | null> {
 
 type Saved = Pick<IEmailSubscription, "plan" | "status" | "paidUntil" | "endsAt" | "customerId" | "subscriptionId">;
 // "unpaid" is a renewal that failed: they need another card, not another plan.
-export function planState(s: Saved | null, now = Date.now()): "open" | "unpaid" | "none" {
+export function planState(s: Pick<Saved, "status" | "paidUntil"> | null, now = Date.now()): "open" | "unpaid" | "none" {
   if (!s || s.status === "ended") return "none";
   if (s.status === "unpaid") return "unpaid";
   return s.paidUntil.getTime() + GRACE_MS > now ? "open" : "none";

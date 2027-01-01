@@ -10,7 +10,7 @@ const LINK = "cursor-pointer py-2 font-medium text-gray-900 underline underline-
 
 // Back from paying, before Stripe has confirmed it: checks every few seconds and opens the list by itself.
 export default function PaymentCheck({ payment, what = "emails" }: { payment: string; what?: PlanKey }) {
-  const { api, page, paid, opens } = PLAN_PAGES[what];
+  const { api, paid, opens } = PLAN_PAGES[what];
   const router = useRouter();
   const [round, setRound] = useState(0);
   const [slow, setSlow] = useState(false);
@@ -41,7 +41,7 @@ export default function PaymentCheck({ payment, what = "emails" }: { payment: st
           <p>Your bank is taking longer than usual. Don&apos;t pay again: {opens} as soon as the payment is confirmed.</p>
           <p className="mt-2 flex gap-5">
             <button type="button" onClick={() => { setSlow(false); setRound((r) => r + 1); }} className={LINK}>Check again</button>
-            <Link href={page} className={LINK}>I didn&apos;t pay</Link>
+            <Link href="/pricing" className={LINK}>I didn&apos;t pay</Link>
           </p>
         </>
       ) : (

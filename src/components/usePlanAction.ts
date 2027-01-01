@@ -8,7 +8,7 @@ import { PLAN_PAGES, type PlanKey } from "@/lib/plan-pages";
 // Asks the server to start paying or to open the plan's page, then goes where it says. Signed out: signs in
 // first, then paying goes on with the plan they picked.
 export function usePlanAction(what: PlanKey = "emails") {
-  const { api, page, home, google } = PLAN_PAGES[what];
+  const { api, param, home, google } = PLAN_PAGES[what];
   const router = useRouter();
   const [moving, startMoving] = useTransition();
   const [asking, setAsking] = useState(false);
@@ -21,7 +21,7 @@ export function usePlanAction(what: PlanKey = "emails") {
       const res = await fetch(`${api}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const { url, error } = await res.json();
       if (res.status === 401) {
-        const back = body.plan ? `${page}?plan=${body.plan}` : home;
+        const back = body.plan ? `/pricing?${param}=${body.plan}` : home;
         return google ? void signIn("google", { callbackUrl: back }) : router.push(`/login?callbackUrl=${encodeURIComponent(back)}`);
       }
       if (!res.ok || !url) return setProblem(error || "Something went wrong. Try again.");

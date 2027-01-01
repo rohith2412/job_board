@@ -2,9 +2,9 @@ import type { EmailPlan } from "@/lib/email-plans";
 
 // Auto apply: the browser extension (extension/) sends applications by itself. Free accounts get a few a day, Premium
 // gets these limits. `product` is missing until the plans are made in the live Stripe account; they're sold by name then.
-export type ApplyPlan = Omit<EmailPlan, "product"> & { product?: string };
+export type ApplyPlan = Omit<EmailPlan, "id" | "product"> & { id: "year" | "month"; product?: string };
 export const APPLY_PLANS: ApplyPlan[] = [
-  { id: "quarter", name: "3 months", price: 29, months: 3, every: "every 3 months", note: "$9.67 a month", best: true },
+  { id: "year", name: "1 year", price: 99, months: 12, every: "every year", note: "$8.25 a month", best: true },
   { id: "month", name: "1 month", price: 12, months: 1, every: "every month", note: "Billed monthly" },
 ];
 

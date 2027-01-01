@@ -11,14 +11,13 @@ import { emailsStripe, planState } from "@/lib/email-subscriptions";
 import { connectDB } from "@/lib/mongodb";
 import { paymentConfig } from "@/lib/payment-settings";
 import { ApplySite, type IApplySite } from "@/models/ApplySite";
-import { ApplySubscription } from "@/models/ApplySubscription";
+import { ApplySubscription, type IApplySubscription } from "@/models/ApplySubscription";
 import { ApplyUsage, type IApplyUsage } from "@/models/ApplyUsage";
-import type { IEmailSubscription } from "@/models/EmailSubscription";
 
 // Auto apply: who may use it and how much, and buying, renewing and cancelling Premium. Paid through the same Stripe
 // account, webhook and settings as the hiring emails (email-subscriptions.ts).
 
-type Saved = Pick<IEmailSubscription, "plan" | "status" | "paidUntil" | "endsAt" | "customerId" | "subscriptionId">;
+type Saved = Pick<IApplySubscription, "plan" | "status" | "paidUntil" | "endsAt" | "customerId" | "subscriptionId">;
 
 async function savedPlan(account: string): Promise<Saved | null> {
   await connectDB();
@@ -69,7 +68,7 @@ export async function applySummary(access: ApplyAccess) {
   return {
     signedIn, google: account !== null, tier, unpaid, onSale,
     left: rest.day, monthLeft: tier === "premium" ? rest.month : null, resetsAt: nextDay(now),
-    prices: APPLY_PLANS.toReversed().map((p) => `$${p.price} ${p.months === 1 ? "a month" : `for ${p.months} months`}`).join(" or "),
+    prices: APPLY_PLANS.toReversed().map((p) => `$${p.price} ${p.months === 1 ? "a month" : "a year"}`).join(" or "),
     sites: await sites(),
   };
 }
@@ -130,7 +129,7 @@ export async function startApplyCheckout(account: string, planId: unknown, origi
         price_data: {
           currency: "usd",
           unit_amount: plan.price * 100,
-          recurring: { interval: "month", interval_count: plan.months },
+          recurring: plan.id === "year" ? { interval: "year" } : { interval: "month" },
           ...(plan.product && !usingDemoDatabase() ? { product: plan.product } : { product_data: { name: `Reblet auto apply Premium, ${plan.name}` } }),
         },
       },
@@ -139,7 +138,7 @@ export async function startApplyCheckout(account: string, planId: unknown, origi
     metadata,
     subscription_data: { metadata },
     success_url: `${origin}/api/auto-apply/return?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}${HOME}`,
+    cancel_url: `${origin}/pricing`,
   });
   if (!checkout.url) throw new Error("Stripe returned no checkout address");
   return checkout.url;
@@ -186,7 +185,7 @@ export async function saveApplySubscription(s: Stripe.Subscription): Promise<str
   const status = s.status === "active" || s.status === "trialing" ? "active" : s.status === "past_due" || s.status === "unpaid" ? "unpaid" : "ended";
   const paidUntil = new Date(item.current_period_end * 1000);
   const fields = {
-    plan: item.price.recurring?.interval_count === 3 ? "quarter" : "month",
+    plan: item.price.recurring?.interval === "year" ? "year" : "month",
     status,
     paidUntil,
     endsAt: s.cancel_at ? new Date(s.cancel_at * 1000) : s.cancel_at_period_end ? paidUntil : null,

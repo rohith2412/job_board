@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("auto apply in the demo database", () => {
     return answer.no ?? "ok";
   };
   const notice = async (over = {}) => {
-    const sub = { id: `sub_${who}`, status: "active", customer: "cus_1", cancel_at: null, cancel_at_period_end: false, metadata: { product: "auto_apply", account: who }, items: { data: [{ current_period_end: now + 30 * DAY, price: { recurring: { interval_count: 1 } } }] }, ...over };
+    const sub = { id: `sub_${who}`, status: "active", customer: "cus_1", cancel_at: null, cancel_at_period_end: false, metadata: { product: "auto_apply", account: who }, items: { data: [{ current_period_end: now + 30 * DAY, price: { recurring: { interval: "month", interval_count: 1 } } }] }, ...over };
     fake.subs[sub.id] = sub;
     const { default: Stripe } = await vi.importActual<typeof import("stripe")>("stripe");
     const payload = JSON.stringify({ id: "evt_1", object: "event", type: "customer.subscription.updated", data: { object: sub } });
@@ -112,7 +112,7 @@ describe.skipIf(!enabled)("auto apply in the demo database", () => {
 
   it("turns Premium on from Stripe's notice, in one browser at a time, and off when it ends", async () => {
     expect((await post("checkout", { plan: "month" })).url).toBe("https://checkout.stripe.test/pay");
-    expect(fake.created[0]).toMatchObject({ metadata: { product: "auto_apply", account: who }, line_items: [{ price_data: { unit_amount: 1200, recurring: { interval: "month", interval_count: 1 } } }] });
+    expect(fake.created[0]).toMatchObject({ metadata: { product: "auto_apply", account: who }, line_items: [{ price_data: { unit_amount: 1200, recurring: { interval: "month" } } }] });
     expect((await notice()).status).toBe(200);
     expect(await post("start", { browser: B1 })).toMatchObject({ tier: "premium", left: 50, monthLeft: 1000 });
     expect(await post("pass", { browser: B1, host: "careers.example.com" })).toHaveProperty("pass");
@@ -127,12 +127,20 @@ describe.skipIf(!enabled)("auto apply in the demo database", () => {
     expect(await EmailSubscription.exists({ account: who })).toBeNull();
   });
 
+  it("sells a year for $99", async () => {
+    await post("checkout", { plan: "year" });
+    expect(fake.created[0]).toMatchObject({ line_items: [{ price_data: { unit_amount: 9900, recurring: { interval: "year" } } }] });
+    expect((await post("checkout", { plan: "quarter" })).error).toBe("Pick a plan");
+    expect((await access()).prices).toBe("$12 a month or $99 a year");
+  });
+
   it("only turns on for the account that paid, and is stopped when the account is deleted", async () => {
-    fake.sessions.cs_1 = { payment_status: "paid", subscription: { id: "sub_x", status: "active", customer: "cus_2", metadata: { product: "auto_apply", account: who }, items: { data: [{ current_period_end: now + 90 * DAY, price: { recurring: { interval_count: 3 } } }] } } };
+    fake.sessions.cs_1 = { payment_status: "paid", subscription: { id: "sub_x", status: "active", customer: "cus_2", metadata: { product: "auto_apply", account: who }, items: { data: [{ current_period_end: now + 365 * DAY, price: { recurring: { interval: "year", interval_count: 1 } } }] } } };
     fake.subs.sub_x = { ...(fake.sessions.cs_1 as { subscription: object }).subscription };
     expect(await lib.finishApplyCheckout("other@example.com", "cs_1")).toBe(false);
     expect(await lib.finishApplyCheckout(who, "cs_1")).toBe(true);
     expect((await access()).tier).toBe("premium");
+    expect((await lib.applyAccess()).plan?.plan).toBe("year");
     await lib.forgetApply(who);
     expect(fake.subs.sub_x).toMatchObject({ status: "canceled" });
     expect((await access()).tier).toBe("free");
