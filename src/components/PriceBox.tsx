@@ -3,7 +3,7 @@ import { display } from "@/lib/landing-style";
 
 // The part of a job application each plan takes off your hands, drawn with real companies' logos. Everything but the
 // logos is plain bars, so there is nothing to dig out of the page's code.
-const ROW = "flex h-[52px] items-center gap-3.5 border-b border-gray-900/10 px-5 last:border-b-0 lg:px-7 dark:border-white/15";
+const ROW = "flex h-[52px] items-center gap-3.5 border-b border-gray-900/10 px-5 last:border-b-0 max-lg:nth-2:border-b-0 lg:px-7 dark:border-white/15";
 const Logo = ({ src }: { src?: string }) => (
   <span className="grid h-9 w-9 shrink-0 place-items-center bg-white ring-1 ring-gray-900/10">
     {/* eslint-disable-next-line @next/next/no-img-element -- logos come from many hosts */}
@@ -21,7 +21,7 @@ export const EmailsPicture = ({ logos }: { logos: string[] }) => [0, 1, 2].map((
 ));
 
 export const ApplyPicture = ({ logos }: { logos: string[] }) => [3, 4, 5].map((at, i) => (
-  <div key={at} className={ROW}>
+  <div key={at} className={`${ROW} ${i === 1 ? "max-lg:hidden" : ""}`}>
     <Logo src={logos[at]} />
     {i < 2 ? (
       <span className="flex flex-1 items-center justify-between text-lg text-gray-900 dark:text-white">
@@ -38,9 +38,9 @@ export const ApplyPicture = ({ logos }: { logos: string[] }) => [3, 4, 5].map((a
 ));
 
 export const AllPicture = ({ logos }: { logos: string[] }) => (
-  <div className="grid h-full grid-cols-6 grid-rows-3 gap-px bg-black/20">
+  <div className="grid h-full grid-cols-6 grid-rows-2 lg:grid-rows-3 gap-px bg-black/20">
     {Array.from({ length: 18 }, (_, i) => (
-      <span key={i} className={`grid place-items-center ${logos[i] ? "bg-white" : "bg-[#5dd79a]"}`}>
+      <span key={i} className={`grid place-items-center ${i > 11 ? "max-lg:hidden" : ""} ${logos[i] ? "bg-white" : "bg-[#5dd79a]"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- logos come from many hosts */}
         {logos[i] && <img src={logos[i]} alt="" width={32} height={32} className="h-8 w-8 object-contain" />}
       </span>
@@ -56,8 +56,8 @@ export default function PriceBox({ id, title, line, items, picture, green, child
       aria-labelledby={`${id}-title`}
       className={`flex flex-col ${green ? "bg-[#5dd79a] text-black" : "bg-white text-gray-900 dark:bg-black dark:text-white"}`}
     >
-      <div aria-hidden="true" className={`h-[157px] overflow-hidden border-b ${green ? "border-black/20" : "border-gray-900/15 dark:border-white/20"}`}>{picture}</div>
-      <div className="flex flex-1 flex-col px-5 pb-7 pt-5 lg:px-7">
+      <div aria-hidden="true" className={`h-[105px] overflow-hidden lg:h-[157px] border-b ${green ? "border-black/20" : "border-gray-900/15 dark:border-white/20"}`}>{picture}</div>
+      <div className="flex flex-1 flex-col px-5 pb-7 pt-3 lg:px-7 lg:pt-5">
         <h2 id={`${id}-title`} className={`${display.className} text-[28px] font-semibold leading-none tracking-[-0.04em]`}>{title}</h2>
         <p className="mt-2 text-pretty text-base leading-snug opacity-80">{line}</p>
         {children}

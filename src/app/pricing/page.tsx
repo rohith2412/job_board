@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import HomeBackground from "@/components/HomeBackground";
 import EmailPlans, { UpdateCard } from "@/components/EmailPlans";
 import PaymentCheck from "@/components/PaymentCheck";
+import PlanTabs, { type PlanTab } from "@/components/PlanTabs";
 import PriceBox, { AllPicture, ApplyPicture, EmailsPicture } from "@/components/PriceBox";
 import { LIMITS } from "@/lib/apply-plans";
 import { applyAccess } from "@/lib/apply-subscriptions";
@@ -121,27 +122,27 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const PAID = "Your last payment didn't go through. Update your card to go on.";
   const HAVE = all ? "Part of your Everything plan." : "You have this one.";
   const picture = (Picture: typeof EmailsPicture | typeof AllPicture) => <Suspense><WithLogos picture={Picture} /></Suspense>;
+  const tabs: PlanTab[] = [];
+  if (state !== "hidden")
+    tabs.push({ id: "emails", name: "Emails", box: (
+      <PriceBox id="emails" title="Hiring emails" line={unpaid ? PAID : open ? HAVE : "Write to the people who hire."} items={EMAIL_ITEMS} picture={picture(EmailsPicture)}>{unpaid ? <UpdateCard /> : open ? <Link href="/emails" className={SEE}>See the list</Link> : <EmailPlans pretend={pretend} signedIn={signedIn} chosen={text(params.plan)} />}</PriceBox>
+    ) });
+  tabs.push({ id: "auto-apply", name: "Auto apply", box: (
+      <PriceBox id="auto-apply" title="Auto apply" line={apply.unpaid ? PAID : premium ? HAVE : "Apply while you do something else."} items={APPLY_ITEMS} picture={picture(ApplyPicture)}>{apply.unpaid ? <UpdateCard what="apply" /> : premium ? <Link href="/auto-apply" className={SEE}>See my plan</Link> : <EmailPlans what="apply" pretend={pretend} signedIn={google} chosen={text(params.apply)} />}</PriceBox>
+    ) });
+  if (showAll)
+    tabs.push({ id: "everything", name: "Everything", green: true, box: (
+      <PriceBox id="everything" title="Everything" line={all ? "You have everything." : "Hiring emails and auto apply together."} items={single && !all ? [...ALL_ITEMS, "Your plan now stops, and the money left on it comes off your next bill"] : ALL_ITEMS} picture={picture(AllPicture)} green>{all ? <UpdateCard what="apply" green>Change card or cancel</UpdateCard> : <EmailPlans what="all" pretend={pretend} signedIn={google} chosen={text(params.all)} green />}</PriceBox>
+    ) });
+  // The one they came for: a plan picked before signing in, or the extension's link.
+  const first = params.all ? "everything" : params.apply || params.show === "auto-apply" ? "auto-apply" : undefined;
   return (
     <main className="black-main relative isolate min-h-[calc(100svh-var(--header-h))] overflow-x-clip bg-white dark:bg-black">
       <HomeBackground />
-      <div className="mx-auto max-w-lg px-4 pb-16 pt-8 sm:px-6 md:max-w-6xl md:pb-24 md:pt-8">
+      <div className="mx-auto max-w-lg px-4 pb-16 pt-6 sm:px-6 md:max-w-6xl md:pb-24 md:pt-8">
         <h1 className={`${display.className} -ml-[0.04em] text-[46px] font-semibold leading-[0.98] tracking-[-0.055em] text-gray-900 md:text-[60px] lg:text-[72px] dark:text-white`}>Skip the form</h1>
         <p className="mt-2 max-w-2xl text-pretty text-lg leading-snug text-gray-600 md:text-xl dark:text-zinc-300">Email the company yourself, let Reblet send your applications, or do both.</p>
-        <div className={`mt-7 grid gap-px bg-gray-900/15 ring-1 ring-gray-900/15 dark:bg-white/20 dark:ring-white/20 ${state !== "hidden" && showAll ? "lg:grid-cols-3" : "md:max-w-3xl md:grid-cols-2"}`}>
-          {state !== "hidden" && (
-            <PriceBox id="emails" title="Hiring emails" line={unpaid ? PAID : open ? HAVE : "Write to the people who hire."} items={EMAIL_ITEMS} picture={picture(EmailsPicture)}>
-              {unpaid ? <UpdateCard /> : open ? <Link href="/emails" className={SEE}>See the list</Link> : <EmailPlans pretend={pretend} signedIn={signedIn} chosen={text(params.plan)} />}
-            </PriceBox>
-          )}
-          <PriceBox id="auto-apply" title="Auto apply" line={apply.unpaid ? PAID : premium ? HAVE : "Apply while you do something else."} items={APPLY_ITEMS} picture={picture(ApplyPicture)}>
-            {apply.unpaid ? <UpdateCard what="apply" /> : premium ? <Link href="/auto-apply" className={SEE}>See my plan</Link> : <EmailPlans what="apply" pretend={pretend} signedIn={google} chosen={text(params.apply)} />}
-          </PriceBox>
-          {showAll && (
-            <PriceBox id="everything" title="Everything" line={all ? "You have everything." : "Hiring emails and auto apply together."} items={single && !all ? [...ALL_ITEMS, "Your plan now stops, and the money left on it comes off your next bill"] : ALL_ITEMS} picture={picture(AllPicture)} green>
-              {all ? <UpdateCard what="apply" green>Change card or cancel</UpdateCard> : <EmailPlans what="all" pretend={pretend} signedIn={google} chosen={text(params.all)} green />}
-            </PriceBox>
-          )}
-        </div>
+        <PlanTabs tabs={tabs} first={first} />
         <p className="mt-5 max-w-3xl text-pretty text-base leading-snug text-gray-600 dark:text-zinc-300">{APPLY_NOTE}</p>
       </div>
     </main>
